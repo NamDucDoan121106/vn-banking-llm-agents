@@ -1,0 +1,4 @@
+﻿ticker,period,report_basis,source_verified_observations,official_source_checks,all_checks_pass,dataset_promotion
+BID,2025Q3,SEPARATE,19,2,True,NOT_AUTOMATIC; disclosure-date and local-source provenance still required
+TCB,2025Q3,CONSOLIDATED,28,4,True,NOT_AUTOMATIC; disclosure-date and local-source provenance still required
+TCB,2025Q3,SEPARATE,20,2,True,NOT_AUTOMATIC; disclosure-date and local-source provenance still required

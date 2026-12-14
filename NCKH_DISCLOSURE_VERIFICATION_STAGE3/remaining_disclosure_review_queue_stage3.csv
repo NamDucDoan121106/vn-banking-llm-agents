@@ -1,0 +1,26 @@
+﻿ticker,fiscal_period,fiscal_period_end,priority,status,next_action,avoid
+ACB,2024-Q4,2024-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2025-Q1,2025-03-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2025-Q2,2025-06-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2025-Q3,2025-09-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2025-Q4,2025-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2026-Q1,2026-03-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2026-Q2,2026-06-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+ACB,2026-Q3,2026-09-30,P1_2026_Q3,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+BID,2024-Q4,2024-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+BID,2025-Q1,2025-03-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+BID,2025-Q2,2025-06-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+CTG,2024-Q4,2024-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+CTG,2025-Q1,2025-03-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+CTG,2025-Q2,2025-06-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+CTG,2025-Q4,2025-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+MBB,2024-Q4,2024-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+MBB,2025-Q1,2025-03-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+MBB,2025-Q2,2025-06-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+MBB,2025-Q4,2025-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+TCB,2024-Q4,2024-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+TCB,2025-Q4,2025-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+VCB,2026-Q3,2026-09-30,P1_2026_Q3,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+VPB,2024-Q4,2024-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+VPB,2025-Q3,2025-09-30,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp
+VPB,2025-Q4,2025-12-31,P2_FIND_PRIMARY_IR,PENDING_PRIMARY_FILING_DATE,Find bank IR/exchange primary timestamp for first quarterly report,Do not substitute a later audited report or community timestamp

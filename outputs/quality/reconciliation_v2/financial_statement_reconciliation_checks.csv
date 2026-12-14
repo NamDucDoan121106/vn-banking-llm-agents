@@ -1,0 +1,10 @@
+﻿ticker,period,report_basis,source_pdf,check_code,check_status,observed_value,expected_value,difference,detail,evidence
+BID,2025Q3,CONSOLIDATED,BID/2025Q3/BID_2025Q3_consolidated_5283ee384a66.pdf,ASSETS_VS_LIABILITIES_AND_EQUITY_TOTAL,PASS_TOTALS_MATCH_BUT_LIABILITIES_NOT_SEPARATELY_REPORTED,3071970196,3071970196,0,So sánh tổng tài sản với dòng tổng nợ phải trả và vốn chủ sở hữu; không suy diễn nợ phải trả riêng.,4;5
+BID,2025Q3,CONSOLIDATED,BID/2025Q3/BID_2025Q3_consolidated_5283ee384a66.pdf,NET_LOANS_EQUALS_GROSS_PLUS_PROVISION,INSUFFICIENT_DATA,2197470752,,,Không trích xuất đủ ba dòng net/gross/provision; không tự bù giá trị.,
+BID,2025Q3,CONSOLIDATED,BID/2025Q3/BID_2025Q3_consolidated_5283ee384a66.pdf,PAT_ATTRIBUTION,INSUFFICIENT_DATA,,,,"Thiếu dòng lợi nhuận sau thuế, NCI hoặc lợi nhuận thuộc cổ đông ngân hàng.",
+BID,2025Q3,SEPARATE,BID/2025Q3/BID_2025Q3_consolidated_7c81da61f42a.pdf,BALANCE_SHEET_ACCOUNTING_EQUATION,INSUFFICIENT_DATA,,,,Thiếu một hoặc nhiều dòng tổng trực tiếp; cần kiểm tra PDF gốc.,
+BID,2025Q3,SEPARATE,BID/2025Q3/BID_2025Q3_consolidated_7c81da61f42a.pdf,NET_LOANS_EQUALS_GROSS_PLUS_PROVISION,INSUFFICIENT_DATA,,,,Không trích xuất đủ ba dòng net/gross/provision; không tự bù giá trị.,
+TCB,2025Q3,CONSOLIDATED,TCB/2025Q3/TCB_2025Q3_consolidated_a51899f8f641.pdf,BALANCE_SHEET_ACCOUNTING_EQUATION,PASS,1129570458,1129570458,0,Tổng tài sản so với tổng nợ phải trả + tổng vốn chủ sở hữu.,5;6;6
+TCB,2025Q3,CONSOLIDATED,TCB/2025Q3/TCB_2025Q3_consolidated_a51899f8f641.pdf,NET_LOANS_EQUALS_GROSS_PLUS_PROVISION,PASS,756078003,756078003,0,Kiểm tra cho vay khách hàng ròng = cho vay gộp + dự phòng (dự phòng có dấu âm).,5;5;5
+TCB,2025Q3,SEPARATE,TCB/2025Q3/TCB_2025Q3_separate_5ba1cb5435f5.pdf,BALANCE_SHEET_ACCOUNTING_EQUATION,PASS_ARITHMETIC_BUT_ASSET_VALUE_LOW_CONFIDENCE,1064443850,1064443850,0,Tổng tài sản so với tổng nợ phải trả + tổng vốn chủ sở hữu.,5;6;6
+TCB,2025Q3,SEPARATE,TCB/2025Q3/TCB_2025Q3_separate_5ba1cb5435f5.pdf,NET_LOANS_EQUALS_GROSS_PLUS_PROVISION,INSUFFICIENT_DATA,,,,Không trích xuất đủ ba dòng net/gross/provision; không tự bù giá trị.,

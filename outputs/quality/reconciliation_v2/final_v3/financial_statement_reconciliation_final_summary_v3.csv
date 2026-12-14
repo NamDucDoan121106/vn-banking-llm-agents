@@ -1,0 +1,5 @@
+﻿ticker,period,report_basis,source_verified_observations,metric_candidates_in_review_queue,metric_candidates_source_verified,metric_candidates_still_open,source_verified_accounting_checks_pass,ocr_arithmetic_pass_not_source_verified,accounting_checks_still_open,dataset_promotion,blocking_reason
+BID,2025Q3,SEPARATE,19,6,6,0,2,0,0,BLOCKED_NOT_PRODUCTION_READY,Cần ghép ngày công bố/available_date point-in-time và chạy reconciliation với raw fundamental source; chưa promote tự động.
+TCB,2025Q3,CONSOLIDATED,28,13,13,0,2,0,0,BLOCKED_NOT_PRODUCTION_READY,Cần ghép ngày công bố/available_date point-in-time và chạy reconciliation với raw fundamental source; chưa promote tự động.
+TCB,2025Q3,SEPARATE,20,8,8,0,2,0,0,BLOCKED_NOT_PRODUCTION_READY,Cần ghép ngày công bố/available_date point-in-time và chạy reconciliation với raw fundamental source; chưa promote tự động.
+BID,2025Q3,CONSOLIDATED,0,7,0,7,0,1,2,BLOCKED_NOT_PRODUCTION_READY,Không có source-verified observations cho BID consolidated; cần bổ sung official consolidated PDF.

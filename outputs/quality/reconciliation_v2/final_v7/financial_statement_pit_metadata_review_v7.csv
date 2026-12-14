@@ -1,0 +1,3 @@
+﻿ticker,period,announce_date_candidate,announce_date_evidence,available_date_recommendation,available_date_status,raw_available_date_status
+BID,2025Q3,2025-10-30,BIDV-issued Q3 2025 disclosure document dated 2025-10-30; 27 source observations come from archive copy,2025-10-31,CONSERVATIVE_NEXT_SESSION_CANDIDATE_NOT_EXCHANGE_CALENDAR_VERIFIED,UNVERIFIED_IN_ORIGINAL_DATASET
+TCB,2025Q3,2025-10-21,Techcombank IR publication date candidate recorded in prior V5 work; confirm source timestamp in final PIT audit,2025-10-22,CONSERVATIVE_NEXT_SESSION_CANDIDATE_NOT_EXCHANGE_CALENDAR_VERIFIED,UNVERIFIED_IN_ORIGINAL_DATASET

@@ -1,0 +1,5 @@
+﻿metric_code,official_metric_definition,v6_gap,recommended_action,safe_auto_map,v7_status
+profit_before_tax,Profit before tax (PBT),No canonical PBT code in supplied 36-item catalog,Add a canonical income-statement item only after checking raw VNStock item labels and source definition,NO,CATALOG_EXTENSION_REQUIRED
+customer_deposits,Customer deposits / deposits from customers,No dedicated customer-deposits code,Add a dedicated liability item; do not map to total deposits or interbank deposits,NO,CATALOG_EXTENSION_REQUIRED
+gross_customer_loans,Loans to customers before allowance/provision,Catalog does not separate gross loans from net loans,Create distinct gross-loan balance item only if official report line and VNStock raw taxonomy can be aligned,NO,GROSS_NET_SEPARATION_REQUIRED
+loan_provision,Allowance for credit losses / loan-loss provision balance,No dedicated loan-loss provision item,Add contra-asset/provision item with explicit sign convention; do not derive from net loans unless gross and net are both verified,NO,CONTRA_ASSET_MAPPING_REQUIRED

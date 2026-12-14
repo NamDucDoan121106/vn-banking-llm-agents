@@ -1,0 +1,9 @@
+{
+  "reject_existing_output": true,
+  "reject_changed_P1_value": true,
+  "reject_unsafe_PIT": true,
+  "preserve_2016_values": true,
+  "no_PIT_promotion": true,
+  "exactly_13_matches": true,
+  "all_input_hashes_unchanged": true
+}

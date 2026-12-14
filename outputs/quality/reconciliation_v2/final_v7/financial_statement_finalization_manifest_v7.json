@@ -1,0 +1,55 @@
+{
+  "version": "v7",
+  "source_v6_observations": 94,
+  "official_fact_sidecar_rows": 94,
+  "triage_disposition_counts": {
+    "BASIS_INCOMPATIBLE_SEPARATE_VS_CONSOLIDATED_RAW": 17,
+    "SEPARATE_FACT_ONLY_CATALOG_GAP": 14,
+    "SEPARATE_FACT_ONLY_BASIS_AND_HISTORY_GAP": 8,
+    "DIRECT_MATCH_RETAIN": 13,
+    "MISSING_CANONICAL_CATALOG_ITEM": 14,
+    "MATCH_BUT_METRIC_SEMANTICS_PROVISIONAL": 2,
+    "RAW_WINDOW_DOES_NOT_COVER_REQUIRED_PERIOD": 16,
+    "YTD_SUM_MATCH_REVIEW": 6,
+    "SIGN_CONVENTION_ONLY_MATCH_REVIEW": 4
+  },
+  "raw_source_files_modified": false,
+  "raw_parquet_modified": false,
+  "automatic_promotion": false,
+  "basis_inference": {
+    "BID": {
+      "inferred_basis": "CONSOLIDATED_INFERRED_CANDIDATE",
+      "matching_metrics": [
+        "total_assets",
+        "total_equity",
+        "total_liabilities_and_equity",
+        "net_interest_income",
+        "profit_after_tax",
+        "parent_profit"
+      ],
+      "match_count": 6,
+      "confidence": "STRONG_NUMERIC_EVIDENCE_NOT_RAW_METADATA"
+    },
+    "TCB": {
+      "inferred_basis": "CONSOLIDATED_INFERRED_CANDIDATE",
+      "matching_metrics": [
+        "total_assets",
+        "total_liabilities",
+        "total_equity",
+        "total_liabilities_and_equity",
+        "net_interest_income",
+        "profit_after_tax",
+        "parent_profit"
+      ],
+      "match_count": 7,
+      "confidence": "STRONG_NUMERIC_EVIDENCE_NOT_RAW_METADATA"
+    }
+  },
+  "notes": [
+    "BID/TCB consolidated basis is inferred from exact numeric matches; not stored in raw dataset.",
+    "Separate reports are valid official facts but are incompatible with the inferred consolidated raw feed.",
+    "NCI sign normalization is diagnostic only.",
+    "24 historical rows are outside the 8-quarter raw coverage window.",
+    "No Parquet promotion or source-data mutation was performed."
+  ]
+}

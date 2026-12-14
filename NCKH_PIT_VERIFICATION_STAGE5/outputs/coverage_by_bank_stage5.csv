@@ -1,0 +1,8 @@
+﻿ticker,quarters,raw_rows,quarters_with_publication_date,quarters_with_independent_session,quarters_with_HOSE_OFFICIAL_SESSION,rows_with_independent_session_metadata,rows_with_PDF_figure_verified_and_session,raw_feed_pit_eligible_rows
+ACB,8,288,0,0,0,0,0,0
+BID,8,288,5,2,1,72,6,0
+CTG,8,288,4,0,0,0,0,0
+MBB,8,288,4,1,0,36,0,0
+TCB,8,288,6,1,1,36,7,0
+VCB,8,288,7,0,0,0,0,0
+VPB,8,288,5,0,0,0,0,0

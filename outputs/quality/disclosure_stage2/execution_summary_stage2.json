@@ -1,0 +1,9 @@
+{
+  "input_rows": 2016,
+  "output_rows": 2016,
+  "dated_bank_quarters": 23,
+  "dated_rows": 828,
+  "external_trade_sessions_proved": 2,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED_UNVERIFIED_VALUES_AND_INCOMPLETE_INDEPENDENT_CALENDAR"
+}

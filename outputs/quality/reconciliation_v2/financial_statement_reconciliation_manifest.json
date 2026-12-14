@@ -1,0 +1,37 @@
+{
+  "created_at_utc": "2026-11-01T16:51:53.613109+00:00",
+  "python_version": "3.14.5",
+  "period": "2025Q3",
+  "tickers_filter": [
+    "BID",
+    "TCB"
+  ],
+  "inputs": {
+    "financial_report_ocr_pages.csv": {
+      "sha256": "1e9d5c9c5c3289f577417952f61cbdf409190c15929aeb27fac1f3ac0d0d032a",
+      "rows": 225
+    },
+    "financial_report_ocr_status.csv": {
+      "sha256": "b0da881e2d51074193435a46082adf3fe752859f7e5ebfaac7f7c71ec4c99f7b",
+      "rows": 4
+    }
+  },
+  "documents_processed": 4,
+  "metric_candidate_rows": 34,
+  "metric_status_counts": {
+    "OCR_CANDIDATE_NOT_VERIFIED": 25,
+    "MANUAL_REVIEW_REQUIRED_AMBIGUOUS_OCR_ROW": 8,
+    "LOW_CONFIDENCE_LAYOUT_FALLBACK": 1
+  },
+  "reconciliation_check_rows": 9,
+  "check_status_counts": {
+    "PASS_TOTALS_MATCH_BUT_LIABILITIES_NOT_SEPARATELY_REPORTED": 1,
+    "INSUFFICIENT_DATA": 5,
+    "PASS": 2,
+    "PASS_ARITHMETIC_BUT_ASSET_VALUE_LOW_CONFIDENCE": 1
+  },
+  "production_approval": "NOT_GRANTED_SOURCE_REVIEW_REQUIRED",
+  "source_pdfs_modified": false,
+  "ocr_csv_inputs_modified": false,
+  "existing_parquet_modified": false
+}

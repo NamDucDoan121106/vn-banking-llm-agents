@@ -1,0 +1,27 @@
+{
+  "stage": "STAGE4_SOURCE_FIGURE_AUDIT",
+  "evidence_review_date": "2026-11-25",
+  "bank_quarters": 56,
+  "bank_quarters_with_publication_date": 31,
+  "undated_bank_quarters": 25,
+  "raw_rows": 2016,
+  "rows_with_publication_date_metadata": 1116,
+  "reconciliation_observations": 94,
+  "external_document_figures_checked": 13,
+  "document_figures_matching_raw_numeric": 13,
+  "review_observations_not_advanced_to_figure_check": 81,
+  "internal_accounting_controls_passed": 6,
+  "raw_feed_report_basis_provenance_verified": 0,
+  "raw_values_verified_for_pit": 0,
+  "first_usable_session_verified_for_13_candidates": 0,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "critical_note": "Figure-level numeric check of 13 PDF values is not a verification of VNStock raw-source provenance, point-in-time data availability, or fitness for backtest.",
+  "inputs_sha256": {
+    "meta": "e75c81f5408f64f5cb26b44039ba20c194a7ea88b12cab0b2baa2c805cf79ca8",
+    "register": "16733c8c015bc2c7d58ea3ee58aa13eef2b67d965f8df5dcad4bd4ad93bf81ad",
+    "review": "2a547cb9d5550cc3561501e5725e31f232c7954c0efc719ccfccbe5458133f77",
+    "triage": "ca1ef3a25668a5e713e1204d9959ebe8071336c5a43e8782d4e906b4ab24aebf",
+    "figures": "b9cdb617a6aaaef45b39b391bc756b8c70e228e30572ae591ccba39b7b64536c"
+  }
+}

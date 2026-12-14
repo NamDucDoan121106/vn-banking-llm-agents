@@ -1,0 +1,10 @@
+{
+  "coverage_by_bank_stage4.csv": "2ef3150d484dfdd662b7624e9233ea6a94ac431c16a082f02ab47c892f9ce66d",
+  "document_figure_to_raw_audit_stage4.csv": "46b11c7c1d486a43246a8bb69e362163aacf1d17268e0c537978791876ed346d",
+  "execution_summary_stage4.json": "7769241cb2221ea91059f446322a4e73f45e8ed62a04e1a351525e263bfe8e5b",
+  "financial_value_reconciliation_stage4.csv": "76efc37a0ba9c98c8993401a2290cf7ef363b866cfa42edf5286b10702ea0a02",
+  "fundamental_research_stage4_EXPLORATORY_ONLY.csv": "ea1a59fc86808c0a3f5f6f623538caae07afd2c08ab120c4b745fa6ba6b6dd10",
+  "internal_accounting_controls_stage4.csv": "a9889f9ce167ab3b485cfea622d1b9f4c319df9ab02938782d8bd3132b616d6f",
+  "review_raw_source_provenance_13_candidates.csv": "d4333a793bb3f93f2d489b50b4acc27f136a689dbeeb37fa33c4832415bc1715",
+  "unresolved_reconciliation_queue_stage4.csv": "334eed4cc2fe78fe4f36e83bb5b07057c0c5c9e085c9d572c602a28b56a43e33"
+}

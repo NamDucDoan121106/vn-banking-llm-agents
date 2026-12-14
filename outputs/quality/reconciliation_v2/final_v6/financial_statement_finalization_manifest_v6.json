@@ -1,0 +1,27 @@
+{
+  "version": "v6",
+  "input_dir": "outputs\\quality\\reconciliation_v2\\final_v5",
+  "fundamental_parquet": "data\\research\\fund_quarterly_unverified.parquet",
+  "fundamental_rows": 2016,
+  "source_observations": 94,
+  "alignment_rows": 94,
+  "alignment_status_counts": {
+    "NOT_MAPPED_IN_FUNDAMENTAL_CATALOG": 28,
+    "HISTORICAL_OR_REQUIRED_RAW_PERIODS_UNAVAILABLE": 24,
+    "NUMERIC_MISMATCH": 15,
+    "DIRECT_MATCH": 13,
+    "NUMERIC_MISMATCH_AFTER_SCOPE_CORRECT_AGGREGATION": 6,
+    "YTD_SUM_MATCH_CANDIDATE": 6,
+    "NUMERIC_MATCH_BUT_CROSSWALK_PROVISIONAL": 2
+  },
+  "raw_report_basis_present": false,
+  "raw_period_scope_present": false,
+  "availability_columns_present": {
+    "announce_date": true,
+    "available_date": true,
+    "availability_status": true
+  },
+  "automatic_promotion": false,
+  "source_files_modified": false,
+  "tolerance_vnd_million": 0.5
+}

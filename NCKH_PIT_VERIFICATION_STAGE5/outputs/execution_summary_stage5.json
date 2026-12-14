@@ -1,0 +1,34 @@
+{
+  "stage": "STAGE5_PIT_LINEAGE_AND_EXCHANGE_SESSIONS",
+  "as_of_review_date": "2026-11-25",
+  "bank_quarters": 56,
+  "bank_quarters_with_publication_date": 31,
+  "bank_quarters_with_independently_verified_session": 4,
+  "bank_quarters_with_independently_verified_OFFICIAL_HOSE_session": 2,
+  "bank_quarters_with_independent_secondary_session_inherited": 2,
+  "new_bank_quarters_with_official_HOSE_session": 2,
+  "raw_rows": 2016,
+  "rows_with_official_publication_metadata": 1116,
+  "rows_with_independently_verified_session_metadata": 144,
+  "document_figures_matched": 13,
+  "document_figures_with_official_HOSE_verified_session": 13,
+  "reconciliation_observations_retained": 94,
+  "raw_feed_historical_snapshots_verified": 0,
+  "document_first_version_at_release_verified": 0,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "status_breakdown": {
+    "EXPLORATORY_ONLY": 1103,
+    "MISSING_RELEASE_DATE": 900,
+    "REVIEW_PILOT_13_NOT_BACKTEST": 13
+  },
+  "caution": "Session + current PDF numeric match DOES NOT prove retrospective VNStock feed history or unchanged original document at publication. No Stage5 Fundamental rows approved for PIT training/backtest.",
+  "model_decision_rule": "At or after 16:00 Asia/Ho_Chi_Minh at VERIFIED session, for exploratory document-origin candidates only; not a real filing timestamp. Next execution session must be verified separately.",
+  "inputs_sha256": {
+    "metadata_stage4": "ea1a59fc86808c0a3f5f6f623538caae07afd2c08ab120c4b745fa6ba6b6dd10",
+    "disclosure_stage3": "16733c8c015bc2c7d58ea3ee58aa13eef2b67d965f8df5dcad4bd4ad93bf81ad",
+    "figure_stage4": "46b11c7c1d486a43246a8bb69e362163aacf1d17268e0c537978791876ed346d",
+    "reconciliation_stage4": "76efc37a0ba9c98c8993401a2290cf7ef363b866cfa42edf5286b10702ea0a02",
+    "new_and_inherited_sessions": "16ef85d9e4d72b8870dd79b5c0c8fe3b28ca9ae00366ec14fefffc4e61f1c12d"
+  }
+}

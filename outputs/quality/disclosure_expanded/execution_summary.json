@@ -1,0 +1,9 @@
+{
+  "input_rows": 2016,
+  "output_rows": 2016,
+  "official_filing_bank_quarters": 18,
+  "matched_raw_rows_with_official_filing_date": 648,
+  "candidate_safe_sessions_populated": 16,
+  "point_in_time_promoted_rows": 0,
+  "status": "BLOCKED_UNVERIFIED_RAW_VALUES_AND_MISSING_INDEPENDENT_EXCHANGE_CALENDAR"
+}

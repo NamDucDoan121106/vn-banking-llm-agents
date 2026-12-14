@@ -1,0 +1,65 @@
+{
+  "created_at_utc": "2026-11-02T02:55:02.881807+00:00",
+  "period": "2025Q3",
+  "scope": [
+    "BID separate",
+    "TCB consolidated",
+    "TCB separate"
+  ],
+  "source_observation_count": 67,
+  "official_source_check_count": 8,
+  "official_source_checks_all_pass": true,
+  "review_queue_rows": 39,
+  "review_queue_source_verified_metrics": 27,
+  "review_queue_open_metrics": 7,
+  "review_queue_source_verified_checks": 3,
+  "review_queue_open_checks": 2,
+  "final_reconciliation_check_count": 9,
+  "final_source_verified_pass_count": 6,
+  "final_arithmetic_only_pass_count": 1,
+  "final_open_check_count": 2,
+  "accounting_identity_validation_count": 8,
+  "accounting_identity_validation_failures": [],
+  "inputs": [
+    {
+      "path": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\reconciliation_v2\\financial_statement_source_overrides_v2.csv",
+      "sha256": "f323b15277b5861a3e2d1474d96797c776393fb3efb86f526ac7b3eab249d7ab"
+    },
+    {
+      "path": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\reconciliation_v2\\financial_statement_source_verified_checks_v2.csv",
+      "sha256": "f609fb0ec953140592192358e70b481d4e560b8795240c38775b9be859acca01"
+    },
+    {
+      "path": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\reconciliation_v2\\financial_statement_review_queue.csv",
+      "sha256": "ab5cdd54497e96ffacf9d42b5dcf8d56a2f73daa84f303134c4619a57c2cea42"
+    },
+    {
+      "path": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\reconciliation_v2\\financial_statement_reconciliation_checks.csv",
+      "sha256": "f02d44252a86f4e0ed5d0e2645ae97659857cacc120989bba202eb69da7c0036"
+    },
+    {
+      "path": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\reconciliation_v2\\financial_statement_reconciliation_summary.csv",
+      "sha256": "162aff29e086c31c492b5311b2f67576fb075eeb13dd5e8133d87d53b23baf44"
+    }
+  ],
+  "outputs": [
+    "financial_statement_source_verified_observations_v3.csv",
+    "financial_statement_source_verified_checks_v3.csv",
+    "financial_statement_review_decisions_v3.csv",
+    "financial_statement_reconciliation_final_checks_v3.csv",
+    "financial_statement_reconciliation_final_summary_v3.csv",
+    "financial_statement_reconciliation_final_report_v3.md"
+  ],
+  "safety": {
+    "source_pdfs_modified": false,
+    "ocr_files_modified": false,
+    "original_reconciliation_files_modified": false,
+    "parquet_modified": false,
+    "automatic_dataset_promotion": false
+  },
+  "notes": [
+    "BID consolidated is not source verified and must not borrow BID separate figures.",
+    "Report signed/disclosure date does not necessarily prove website available timestamp; join the disclosure-date ledger before point-in-time use.",
+    "All figures are VND million; balance values are as of 2025-09-30; income values keep Q3 standalone and 9M YTD columns distinct."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "version": "v5",
+  "source_observations": 94,
+  "v4_review_decision_rows": 39,
+  "v4_source_verified_check_rows": 12,
+  "v4_metric_candidates_verified": 34,
+  "v4_metric_candidates_total": 34,
+  "fundamental_rows": 2016,
+  "alignment_rows": 94,
+  "alignment_status_counts": {
+    "NOT_MAPPED_IN_FUNDAMENTAL_CATALOG": 28,
+    "VALUE_MISMATCH": 27,
+    "NO_MATCHING_RAW_FUNDAMENTAL_ROW": 24,
+    "VALUE_MATCH_CANDIDATE": 13,
+    "VALUE_MATCH_BUT_CROSSWALK_PROVISIONAL": 2
+  },
+  "raw_dataset_has_report_basis": false,
+  "automatic_promotion": false,
+  "source_parquet_modified": false,
+  "output_dir": "outputs\\quality\\reconciliation_v2\\final_v5",
+  "official_publication_dates": {
+    "BID": "2025-10-30",
+    "TCB": "2025-10-21"
+  }
+}

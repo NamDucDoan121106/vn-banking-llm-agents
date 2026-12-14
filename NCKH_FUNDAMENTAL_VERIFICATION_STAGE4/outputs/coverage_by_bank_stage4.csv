@@ -1,0 +1,8 @@
+﻿ticker,bank_quarters,bank_quarters_with_official_publication_date,fundamental_raw_rows,rows_with_date_metadata,document_reference_values_checked,raw_feed_verified_for_pit,pit_eligible_rows
+ACB,8,0,288,0,0,0,0
+BID,8,5,288,180,6,0,0
+CTG,8,4,288,144,0,0,0
+MBB,8,4,288,144,0,0,0
+TCB,8,6,288,216,7,0,0
+VCB,8,7,288,252,0,0,0
+VPB,8,5,288,180,0,0,0

@@ -1,0 +1,26 @@
+﻿ticker,fiscal_period,fiscal_period_end,status,next_action,pit_eligible
+ACB,2024-Q4,2024-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2025-Q1,2025-03-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2025-Q2,2025-06-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2025-Q3,2025-09-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2025-Q4,2025-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2026-Q1,2026-03-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2026-Q2,2026-06-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+ACB,2026-Q3,2026-09-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+BID,2024-Q4,2024-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+BID,2025-Q1,2025-03-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+BID,2025-Q2,2025-06-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+CTG,2024-Q4,2024-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+CTG,2025-Q1,2025-03-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+CTG,2025-Q2,2025-06-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+CTG,2025-Q4,2025-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+MBB,2024-Q4,2024-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+MBB,2025-Q1,2025-03-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+MBB,2025-Q2,2025-06-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+MBB,2025-Q4,2025-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+TCB,2024-Q4,2024-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+TCB,2025-Q4,2025-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+VCB,2026-Q3,2026-09-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+VPB,2024-Q4,2024-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+VPB,2025-Q3,2025-09-30,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False
+VPB,2025-Q4,2025-12-31,PENDING_PRIMARY_DISCLOSURE,Find original bank/exchange filing with dated release; do not infer date from quarter end.,False

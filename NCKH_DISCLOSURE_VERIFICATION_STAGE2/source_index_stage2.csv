@@ -1,0 +1,11 @@
+﻿claim,url,scope
+"HOSE trading rules weekdays, excluding holidays",https://www.hsx.vn/vi/tin-tuc/hose-thong-bao-lich-nghi-giao-dich-nam-2026/2437411,calendar rules; not an independent daily session dataset
+BID traded on 2026-11-02,https://www.vcbs.com.vn/trung-tam-phan-tich/lich-su-giao-dich?page=2&stock_symbol=BID,single ticker session
+MBB traded on 2026-11-02,https://web.stockbiz.vn/Stocks/MBB/HistoricalQuotes.aspx,single ticker session
+ACB bank lists BCTC by year,https://acb.com.vn/nha-dau-tu/bao-cao-tai-chinh,"presence of reports, not historical disclosure timestamps"
+VPB audited FY2024 report released 2025-03-10,https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh/vas/2024/bao-cao-tai-chinh-kiem-toan-nam-2024,not the same as Q4/2024 release
+VPB 2025-Q1 published 2025-04-22 display 17:00,https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh/vas/2025/bao-cao-tai-chinh-quy-1-nam-2025,bank official IR publication; timezone not independently confirmed
+VPB 2025-Q2 published 2025-07-22 display 10:15,https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh/vas/2025/bao-cao-tai-chinh-quy-2-nam-2025,bank official IR publication; timezone not independently confirmed
+VPB 2026-Q1 published 2026-04-17 display 03:00,https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh,bank official IR publication; timezone not independently confirmed
+VPB 2026-Q2 published 2026-07-17 display 04:00,https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh,bank official IR publication; timezone not independently confirmed
+VPB 2026-Q3 published 2026-10-19 display 01:00,https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh,bank official IR publication; timezone not independently confirmed

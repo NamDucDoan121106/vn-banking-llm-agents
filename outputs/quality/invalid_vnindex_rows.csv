@@ -1,0 +1,4 @@
+date,open,high,low,close,volume,invalid_low,invalid_high,invalid_low_range,invalid_volume
+2021-02-17,1127.46,1151.54,1127.46,1155.78,459215000,False,True,False,False
+2021-12-10,1469.83,1475.85,1469.68,1463.54,780120100,False,False,True,False
+2023-05-15,1074.82,1076.32,1067.15,1065.71,791524900,False,False,True,False

@@ -1,0 +1,35 @@
+tickers:
+  state_owned:
+    - VCB
+    - BID
+    - CTG
+  private:
+    - MBB
+    - ACB
+    - TCB
+    - VPB
+
+dates:
+  start_date: "2020-01-01"
+  end_date: "2026-09-30"
+
+trading:
+  horizon_h: 5
+  decision_every_n_days: 5
+data:
+  prices_source: "kbs"
+  fallback_sources:
+    - "vci"
+  fundamentals_delay_days_quarter: 45
+  fundamentals_delay_days_annual: 90
+  research_dir: "data/research"
+  processed_dir: "data/processed"
+  require_verified_disclosure_dates: true
+  allow_unverified_fundamentals_for_backtest: false
+
+llm:
+  provider: "ollama"
+  temperature: 0.0
+  roles:
+    agent: "qwen2.5:3b"
+    judge: "qwen2.5:3b"

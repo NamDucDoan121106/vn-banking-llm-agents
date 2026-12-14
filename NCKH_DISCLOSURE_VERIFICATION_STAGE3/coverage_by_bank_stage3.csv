@@ -1,0 +1,8 @@
+﻿ticker,bank_quarters,dated,undated,independently_observed_session,raw_rows_dated
+ACB,8,0,8,0,0
+BID,8,5,3,1,180
+CTG,8,4,4,0,144
+MBB,8,4,4,1,144
+TCB,8,6,2,0,216
+VCB,8,7,1,0,252
+VPB,8,5,3,0,180

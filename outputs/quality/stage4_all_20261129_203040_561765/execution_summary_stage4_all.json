@@ -1,0 +1,45 @@
+{
+  "stage": "4_ALL",
+  "run_status": "PASS_TECHNICAL",
+  "raw_rows": 2016,
+  "p1_numeric_matches": 13,
+  "p2_reconciled": 12,
+  "reconciled_observations": 25,
+  "total_observations": 94,
+  "dated_bank_quarters": 31,
+  "total_bank_quarters": 56,
+  "observed_trade_bank_quarters": 4,
+  "raw_values_modified": 0,
+  "parquet_integration": "PASS",
+  "raw_vintage_verified_rows": 0,
+  "p3_pending": 69,
+  "p3_breakdown": {
+    "BASIS_AND_MAPPING": 14,
+    "MAPPING": 14,
+    "REPORT_BASIS": 17,
+    "BASIS_AND_HISTORY": 8,
+    "HISTORY": 16
+  },
+  "undated_bank_quarters": 25,
+  "undated_by_ticker": {
+    "ACB": 8,
+    "BID": 3,
+    "CTG": 4,
+    "MBB": 4,
+    "TCB": 2,
+    "VCB": 1,
+    "VPB": 3
+  },
+  "bank_quarters_without_observed_trade_evidence": 52,
+  "full_exchange_calendar_verified": false,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "source_sha256": {
+    "C:\\Users\\USER\\Downloads\\28102026\\NCKH_DISCLOSURE_VERIFICATION_STAGE3\\fundamental_research_metadata_stage3.csv": "e75c81f5408f64f5cb26b44039ba20c194a7ea88b12cab0b2baa2c805cf79ca8",
+    "C:\\Users\\USER\\Downloads\\28102026\\NCKH_DISCLOSURE_VERIFICATION_STAGE3\\financial_disclosure_evidence_register_stage3.csv": "16733c8c015bc2c7d58ea3ee58aa13eef2b67d965f8df5dcad4bd4ad93bf81ad",
+    "C:\\Users\\USER\\Downloads\\28102026\\NCKH_DISCLOSURE_VERIFICATION_STAGE3\\financial_value_reconciliation_TRIAGE_stage3.csv": "ca1ef3a25668a5e713e1204d9959ebe8071336c5a43e8782d4e906b4ab24aebf",
+    "C:\\Users\\USER\\Downloads\\28102026\\NCKH_DISCLOSURE_VERIFICATION_STAGE3\\financial_value_reconciliation_review_stage2_UNCHANGED.csv": "2a547cb9d5550cc3561501e5725e31f232c7954c0efc719ccfccbe5458133f77",
+    "C:\\Users\\USER\\Downloads\\28102026\\data\\research\\fund_quarterly_unverified.parquet": "06f9f7830316df7f98ada070e1d2e7f875b63833a806ae6a8c907889179918eb"
+  },
+  "notes": "Stage 4A/B replay reviewed evidence snapshots. Stage 4C/D generate pending review queues only. No new external verification, no PIT approval."
+}

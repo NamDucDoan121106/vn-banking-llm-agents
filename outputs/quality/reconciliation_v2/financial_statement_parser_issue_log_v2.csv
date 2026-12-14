@@ -1,0 +1,5 @@
+﻿ticker,report_basis,metric_code,period_scope,old_parser_value,official_value,diagnosis,action
+TCB,CONSOLIDATED,parent_profit,YTD_9M_2025,18151863,18614668,The 2-token row was incorrectly mapped as Q3-2025 and YTD-2025. The second token is actually the 9M-2024 comparative; use the official 4-column statement.,Do not accept two-token 4-column income rows without column-position evidence.
+TCB,SEPARATE,profit_after_tax,Q3_STANDALONE_2025,4868049,4888049,"OCR digit substitution; original PDF searchable official statement reads 4,888,049.",Use official-source observation; keep OCR line for traceability.
+TCB,SEPARATE,profit_after_tax,YTD_9M_2025,16995680,14772701,"The extracted 16,995,680 is the 9M-2024 comparative, not current 9M-2025.",Use official-source 4-column alignment.
+BID,SEPARATE,net_interest_income,Q3_STANDALONE_2025,malformed OCR row,14704185,OCR mangled the label/amount row; official BIDV report provides the four amounts clearly.,Use source-backed 4-column values.

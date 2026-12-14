@@ -1,0 +1,15 @@
+{
+  "stage": "STAGE5_PARQUET_APPLY",
+  "raw_rows": 2016,
+  "rows_with_verified_independent_session": 144,
+  "matched_PDF_figures": 13,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "input_parquet_path": "C:\\Users\\USER\\Downloads\\28102026\\data\\research\\fund_quarterly_unverified.parquet",
+  "input_parquet_sha256": "06f9f7830316df7f98ada070e1d2e7f875b63833a806ae6a8c907889179918eb",
+  "input_audit_path": "C:\\Users\\USER\\Downloads\\28102026\\NCKH_PIT_VERIFICATION_STAGE5\\outputs\\fundamental_stage5_EXPLORATORY_ONLY.csv",
+  "input_audit_sha256": "0f3adcb5900dd4fe7718dfeb57ee056402ce07f9aa2c6eac3a1cfae9beb24aeb",
+  "output_parquet_path": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\fundamental_stage5\\run_001\\fundamental_stage5_EXPLORATORY_ONLY.parquet",
+  "output_parquet_sha256": "bb87e5f3437bc2479291f9307e93f5dd7aaa660a86c0007dfb98fb3c0f1f83b4",
+  "note": "Exploratory-only copy. All available_date, value_verified and pit_eligible unset. No silent PIT promotion."
+}

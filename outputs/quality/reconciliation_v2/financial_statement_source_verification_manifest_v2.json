@@ -1,0 +1,17 @@
+{
+  "created_at_utc": "2026-11-01T16:51:57.885157+00:00",
+  "period": "2025Q3",
+  "source_verified_observations": 67,
+  "source_verified_checks": 8,
+  "official_sources": [
+    "https://techcombank.com/content/dam/techcombank/public-site/documents/techcombank-vas-consolidated-financial-statements-3q25-searchable.pdf",
+    "https://techcombank.com/content/dam/techcombank/public-site/documents/techcombank-vas-separate-financial-statements-3q25-searchable.pdf",
+    "https://bidv.com.vn/wps/wcm/connect/145737da-3936-46cf-9f8a-c69230b2b146/20251030%2B-%2BBID%2B-%2BInterim%2BSeparate%2BFinancial%2BStatements%2BQuarter%2BIII%2B2025.pdf?CACHEID=ROOTWORKSPACE-145737da-3936-46cf-9f8a-c69230b2b146-pEUq0zx&MOD=AJPERES"
+  ],
+  "input_candidates_rows": 34,
+  "input_original_checks_rows": 9,
+  "original_files_modified": false,
+  "source_pdfs_modified": false,
+  "existing_parquet_modified": false,
+  "warning": "Only values in this additive source ledger are source-checked. BID consolidated remains OCR candidate only; no data promoted to official research Parquet."
+}

@@ -1,0 +1,7 @@
+﻿ticker,fiscal_period,check,left_vnd_million,right_vnd_million,difference_vnd_million,pass_internal_numeric_only,source_provenance_verified,pit_verified
+BID,2025-Q3,BS_EQUATION,3071970196.0,3071970196.0,0.0,True,False,False
+BID,2025-Q3,BS_ASSETS_EQ_LIABILITIES_AND_EQUITY,3071970196.0,3071970196.0,0.0,True,False,False
+BID,2025-Q3,PAT_ATTRIBUTION,6086910.0,6086910.0,0.0,True,False,False
+TCB,2025-Q3,BS_EQUATION,1129570458.0,1129570458.0,0.0,True,False,False
+TCB,2025-Q3,BS_ASSETS_EQ_LIABILITIES_AND_EQUITY,1129570458.0,1129570458.0,0.0,True,False,False
+TCB,2025-Q3,PAT_ATTRIBUTION,6613525.0,6613525.0,0.0,True,False,False

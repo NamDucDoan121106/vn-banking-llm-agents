@@ -1,0 +1,335 @@
+"""Multi-Agent & Hybrid Ablation Runner (M1..M5) on Out-of-Sample Walk-Forward Window.
+
+Supports:
+- `--mode rule`: full 1,172-session OOS evaluation using deterministic specialist
+  agents, Regime exposure control, Turnover Hysteresis, and ML Logistic prior.
+- `--mode llm`: live LLM Multi-Agent evaluation (Ollama/Gemini/OpenAI/Anthropic)
+  on a configurable slice of recent rebalance dates with SHA-256 caching and full
+  JSONL reasoning traces.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import pandas as pd
+
+from src.agents.orchestrator import (
+    MultiAgentOrchestrator,
+    allocate_weights_with_hysteresis,
+    save_snapshots_jsonl,
+)
+from src.agents.schemas import MultiAgentSnapshot
+from src.backtest.engine import BacktestConfig, run_backtest
+from src.llm.client import LLMClient, get_llm_client_from_config
+from src.regime.detector import detect_market_regimes
+from src.utils.config import load_config
+from src.utils.logger import setup_logger
+from src.utils.paths import FIGURES_DIR, LOGS_DIR, RESEARCH_DATA_DIR, TABLES_DIR
+
+logger = setup_logger("multi_agent_ablation")
+
+
+def _evaluate_orchestrator_on_dates(
+    orchestrator: MultiAgentOrchestrator,
+    panel_df: pd.DataFrame,
+    rebalance_dates: List[pd.Timestamp],
+    fundamental_df: Optional[pd.DataFrame] = None,
+    news_df: Optional[pd.DataFrame] = None,
+    ml_prior_col: Optional[str] = None,
+    checkpoint_jsonl: Optional[Path] = None,
+) -> Tuple[pd.DataFrame, List[MultiAgentSnapshot]]:
+    """Run Multi-Agent evaluation on every rebalance date with optional JSONL checkpointing."""
+    all_snapshots: List[MultiAgentSnapshot] = []
+    score_rows: List[Dict[str, Any]] = []
+
+    if checkpoint_jsonl is not None:
+        checkpoint_jsonl.parent.mkdir(parents=True, exist_ok=True)
+        checkpoint_jsonl.write_text("", encoding="utf-8")
+
+    for d in rebalance_dates:
+        day_panel = panel_df[panel_df["date"] == d]
+        snaps = orchestrator.evaluate_day(
+            day_panel=day_panel,
+            fundamental_df=fundamental_df,
+            news_df=news_df,
+            ml_prior_col=ml_prior_col,
+        )
+        all_snapshots.extend(snaps)
+        if checkpoint_jsonl is not None and snaps:
+            with checkpoint_jsonl.open("a", encoding="utf-8") as ck_f:
+                for snap in snaps:
+                    ck_f.write(snap.model_dump_json() + "\n")
+        for snap in snaps:
+            score_rows.append({
+                "date": pd.to_datetime(snap.as_of),
+                "ticker": snap.ticker,
+                "judge_score": snap.judge.target_score,
+                "judge_action": snap.judge.action,
+                "judge_conviction": snap.judge.conviction,
+                "max_equity_exposure": snap.regime.max_equity_exposure,
+                "market_regime": snap.regime.regime,
+                "tech_score": snap.technical.score,
+                "news_score": snap.news.score,
+                "fund_pit_status": snap.fundamental.pit_status,
+            })
+
+    return pd.DataFrame(score_rows), all_snapshots
+
+
+def _save_ablation_plot(nav_curves: Dict[str, pd.DataFrame], figures_dir: Path) -> None:
+    try:
+        import matplotlib.pyplot as plt
+
+        figures_dir.mkdir(parents=True, exist_ok=True)
+        plt.figure(figsize=(12, 6))
+        for label, df_nav in nav_curves.items():
+            if df_nav.empty:
+                continue
+            norm = df_nav["nav"] / df_nav["nav"].iloc[0]
+            plt.plot(df_nav["date"], norm, label=label, linewidth=1.7)
+        plt.title("Ablation Study: Benchmarks vs ML vs Regime-Gated Multi-Agent (HOSE OOS)")
+        plt.xlabel("Date")
+        plt.ylabel("Normalized NAV (Start = 1.0)")
+        plt.legend(loc="best", fontsize=8)
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.savefig(figures_dir / "multi_agent_ablation_curves.png", dpi=180)
+        plt.close()
+    except Exception as exc:
+        logger.warning(f"Could not save ablation plot: {exc}")
+
+
+def run_multi_agent_ablation(
+    mode: str = "rule",
+    tech_path: Optional[Path] = None,
+    oos_pred_path: Optional[Path] = None,
+    news_path: Optional[Path] = None,
+    use_news: bool = True,
+    tables_dir: Optional[Path] = None,
+    figures_dir: Optional[Path] = None,
+    logs_dir: Optional[Path] = None,
+    provider: Optional[str] = None,
+    model_name: Optional[str] = None,
+    judge_model_name: Optional[str] = None,
+    max_rebalance_dates: Optional[int] = None,
+    decision_every_n_days: Optional[int] = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame, List[MultiAgentSnapshot]]:
+    """Run end-to-end M1..M5 ablation over the Walk-Forward OOS period."""
+    cfg = load_config()
+    rebal_n = int(decision_every_n_days or cfg.get("trading", {}).get("decision_every_n_days", 5))
+
+    src_tech = Path(tech_path) if tech_path else RESEARCH_DATA_DIR / "technical_features_v1_1.parquet"
+    src_oos = Path(oos_pred_path) if oos_pred_path else TABLES_DIR / "track_a_oos_predictions.parquet"
+    out_tables = Path(tables_dir) if tables_dir else TABLES_DIR
+    out_figs = Path(figures_dir) if figures_dir else FIGURES_DIR
+    out_logs = Path(logs_dir) if logs_dir else LOGS_DIR
+    out_tables.mkdir(parents=True, exist_ok=True)
+
+    tech_df = pd.read_parquet(src_tech)
+    tech_df["date"] = pd.to_datetime(tech_df["date"]).dt.normalize()
+    oos_preds = pd.read_parquet(src_oos)
+    oos_preds["date"] = pd.to_datetime(oos_preds["date"]).dt.normalize()
+
+    # Merge OOS ML predictions onto full technical features strictly within OOS window
+    pred_cols = [c for c in oos_preds.columns if c.startswith("pred_")]
+    merged = tech_df.merge(
+        oos_preds[["date", "ticker"] + pred_cols],
+        on=["date", "ticker"],
+        how="inner",
+        validate="one_to_one",
+    )
+    merged = detect_market_regimes(merged)
+    merged = merged.sort_values(["date", "ticker"]).reset_index(drop=True)
+
+    news_df: Optional[pd.DataFrame] = None
+    if use_news:
+        resolved_news = Path(news_path) if news_path else RESEARCH_DATA_DIR / "news_clean.parquet"
+        if resolved_news.is_file():
+            news_df = pd.read_parquet(resolved_news)
+            logger.info(f"Loaded PIT news dataset: {resolved_news} ({len(news_df)} rows)")
+
+    oos_dates = pd.DatetimeIndex(sorted(merged["date"].unique()))
+    rebalance_dates = [oos_dates[i] for i in range(0, len(oos_dates), rebal_n)]
+    if max_rebalance_dates is not None and max_rebalance_dates > 0:
+        rebalance_dates = rebalance_dates[-max_rebalance_dates:]
+        min_d = rebalance_dates[0]
+        merged = merged[merged["date"] >= min_d].copy()
+
+    oos_market = merged[["date", "ticker", "Open", "Close", "Volume", "VNI_Close"]].copy()
+    bt_cfg = BacktestConfig(allow_unverified_fundamentals=False)
+    all_tickers = sorted(oos_market["ticker"].unique().tolist())
+
+    llm_client: Optional[LLMClient] = None
+    judge_llm_client: Optional[LLMClient] = None
+    if mode == "llm":
+        eff_provider = provider or cfg.get("llm", {}).get("provider", "ollama")
+        roles_cfg = cfg.get("llm", {}).get("roles", {})
+        if provider or model_name:
+            llm_client = LLMClient(
+                provider=eff_provider,
+                model_name=model_name or roles_cfg.get("agent", "qwen2.5:3b"),
+                temperature=0.0,
+            )
+        else:
+            llm_client = get_llm_client_from_config("agent")
+
+        if provider or judge_model_name or model_name:
+            judge_llm_client = LLMClient(
+                provider=eff_provider,
+                model_name=judge_model_name or model_name or roles_cfg.get("judge", "qwen2.5:3b"),
+                temperature=0.0,
+            )
+        else:
+            judge_llm_client = get_llm_client_from_config("judge")
+
+    metrics_rows: List[Dict[str, Any]] = []
+    nav_curves: Dict[str, pd.DataFrame] = {}
+
+    # M1: Buy & Hold 7 Banks
+    ew_w = 1.0 / len(all_tickers)
+    sig_m1 = pd.DataFrame([
+        {"date": rebalance_dates[0], "ticker": t, "target_weight": ew_w}
+        for t in all_tickers
+    ])
+    res_m1 = run_backtest(oos_market, sig_m1, bt_cfg)
+    nav_curves["M1_BuyHold_7Banks"] = res_m1.daily_nav
+    metrics_rows.append({"strategy": "M1_BuyHold_7Banks", **res_m1.metrics})
+
+    # M2 & M3: ML Logistic Baseline (raw vs Regime + Hysteresis)
+    if "pred_ML_Logistic" in merged.columns:
+        sig_m2 = allocate_weights_with_hysteresis(
+            merged.assign(_no_cap=1.0),
+            rebalance_dates=rebalance_dates,
+            score_col="pred_ML_Logistic",
+            exposure_col="_no_cap",
+            top_k=2,
+            entry_threshold=0.0,
+            hold_threshold=0.0,
+            switch_margin=0.0,
+        )
+        res_m2 = run_backtest(oos_market, sig_m2, bt_cfg)
+        nav_curves["M2_ML_Logistic_PosFilter"] = res_m2.daily_nav
+        metrics_rows.append({"strategy": "M2_ML_Logistic_PosFilter", **res_m2.metrics})
+
+        sig_m3 = allocate_weights_with_hysteresis(
+            merged,
+            rebalance_dates=rebalance_dates,
+            score_col="pred_ML_Logistic",
+            exposure_col="max_equity_exposure",
+            top_k=2,
+            entry_threshold=0.01,
+            hold_threshold=-0.015,
+            switch_margin=0.04,
+        )
+        res_m3 = run_backtest(oos_market, sig_m3, bt_cfg)
+        nav_curves["M3_ML_Regime_Hysteresis"] = res_m3.daily_nav
+        metrics_rows.append({"strategy": "M3_ML_Regime_Hysteresis", **res_m3.metrics})
+
+    # M4: Multi-Agent (without ML prior)
+    orch_m4 = MultiAgentOrchestrator(
+        mode=mode,
+        llm_client=llm_client,
+        judge_llm_client=judge_llm_client,
+    )  # type: ignore[arg-type]
+    df_m4, snaps_m4 = _evaluate_orchestrator_on_dates(
+        orchestrator=orch_m4,
+        panel_df=merged,
+        rebalance_dates=rebalance_dates,
+        fundamental_df=None,  # Stage 5 PIT=BLOCKED
+        news_df=news_df,
+        ml_prior_col=None,
+    )
+    sig_m4 = allocate_weights_with_hysteresis(
+        df_m4,
+        rebalance_dates=rebalance_dates,
+        score_col="judge_score",
+        exposure_col="max_equity_exposure",
+        top_k=2,
+        entry_threshold=0.06,
+        hold_threshold=-0.10,
+        switch_margin=0.22,
+    )
+    res_m4 = run_backtest(oos_market, sig_m4, bt_cfg)
+    nav_curves[f"M4_MultiAgent_{mode}"] = res_m4.daily_nav
+    metrics_rows.append({"strategy": f"M4_MultiAgent_{mode}", **res_m4.metrics})
+
+    # M5: Hybrid ML + Multi-Agent
+    orch_m5 = MultiAgentOrchestrator(
+        mode=mode,
+        llm_client=llm_client,
+        judge_llm_client=judge_llm_client,
+    )  # type: ignore[arg-type]
+    ckpt_path = out_logs / f"multi_agent_traces_m5_{mode}.jsonl" if mode == "llm" else None
+    df_m5, snaps_m5 = _evaluate_orchestrator_on_dates(
+        orchestrator=orch_m5,
+        panel_df=merged,
+        rebalance_dates=rebalance_dates,
+        fundamental_df=None,
+        news_df=news_df,
+        ml_prior_col="pred_ML_Logistic" if "pred_ML_Logistic" in merged.columns else None,
+        checkpoint_jsonl=ckpt_path,
+    )
+    sig_m5 = allocate_weights_with_hysteresis(
+        df_m5,
+        rebalance_dates=rebalance_dates,
+        score_col="judge_score",
+        exposure_col="max_equity_exposure",
+        top_k=2,
+        entry_threshold=0.06,
+        hold_threshold=-0.10,
+        switch_margin=0.22,
+    )
+    res_m5 = run_backtest(oos_market, sig_m5, bt_cfg)
+    nav_curves[f"M5_Hybrid_ML_MultiAgent_{mode}"] = res_m5.daily_nav
+    metrics_rows.append({"strategy": f"M5_Hybrid_ML_MultiAgent_{mode}", **res_m5.metrics})
+
+    metrics_df = pd.DataFrame(metrics_rows)
+    metrics_df.to_csv(out_tables / "multi_agent_ablation_metrics.csv", index=False, encoding="utf-8-sig")
+    df_m5.to_csv(out_tables / "multi_agent_decisions_m5.csv", index=False, encoding="utf-8-sig")
+    save_snapshots_jsonl(snaps_m5, out_logs / f"multi_agent_traces_m5_{mode}.jsonl")
+    _save_ablation_plot(nav_curves, out_figs)
+
+    logger.info(
+        f"Multi-Agent ablation ({mode}) completed on {len(rebalance_dates)} rebalance dates; "
+        f"traces={len(snaps_m5)}"
+    )
+    return metrics_df, df_m5, snaps_m5
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run Multi-Agent & Hybrid Ablation.")
+    parser.add_argument("--mode", choices=["rule", "llm"], default="rule")
+    parser.add_argument("--provider", default=None)
+    parser.add_argument("--model", default=None)
+    parser.add_argument("--judge-model", default=None)
+    parser.add_argument("--max-dates", type=int, default=None)
+    parser.add_argument("--news-path", type=Path, default=None)
+    parser.add_argument("--no-news", action="store_true", help="Disable news input for clean ablation")
+    args = parser.parse_args()
+
+    metrics_df, _, snaps = run_multi_agent_ablation(
+        mode=args.mode,
+        provider=args.provider,
+        model_name=args.model,
+        judge_model_name=args.judge_model,
+        max_rebalance_dates=args.max_dates,
+        news_path=args.news_path,
+        use_news=not args.no_news,
+    )
+    cols = [
+        "strategy", "total_return", "cagr", "sharpe_ratio", "sortino_ratio",
+        "max_drawdown", "excess_return", "n_executed_trades", "total_costs_pct",
+    ]
+    show = [c for c in cols if c in metrics_df.columns]
+    print("\n=== MULTI-AGENT ABLATION METRICS ===")
+    print(metrics_df[show].to_string(index=False))
+    if snaps:
+        print("\n=== SAMPLE MULTI-AGENT TRACE (LAST SNAPSHOT) ===")
+        print(snaps[-1].model_dump_json(indent=2))
+
+
+if __name__ == "__main__":
+    main()

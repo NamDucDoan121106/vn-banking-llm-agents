@@ -1,0 +1,15 @@
+﻿statement_type,item_code,item_name,unit
+balance,BS_DERIVATIVES_AND_OTHER_FINANCIAL_ASSETS,Các công cụ tài chính phái sinh và các tài sản tài chính khác,VNĐ
+balance,BS_EQUITY,VỐN CHỦ SỞ HỮU,VNĐ
+balance,BS_FIXED_ASSETS,Tài sản cố định,VNĐ
+balance,BS_LOANS_TO_CUSTOMERS,Cho vay khách hàng,VNĐ
+balance,BS_OTHER_ASSETS,Tài sản Có khác,VNĐ
+balance,BS_PLACEMENTS_AND_LOANS_TO_CREDIT_INSTITUTIONS,Tiền gửi tại các TCTD khác và cho vay các TCTD khác,VNĐ
+balance,BS_TOTAL_ASSETS,TỔNG CỘNG TÀI SẢN,VNĐ
+balance,BS_TOTAL_LIABILITIES_AND_EQUITY,TỔNG CỘNG NGUỒN VỐN,VNĐ
+income,IS_CORPORATE_INCOME_TAX_EXPENSES,CHI PHÍ THUẾ THU NHẬP DOANH NGHIỆP,VNĐ
+income,IS_NET_FEE_AND_COMMISSION_INCOME,Lãi thuần từ hoạt động dịch vụ,VNĐ
+income,IS_NET_INTEREST_INCOME,Thu nhập lãi thuần,VNĐ
+income,IS_NET_OTHER_INCOME,Lãi thuần từ hoạt động khác,VNĐ
+income,IS_NET_PROFIT_AFTER_TAX,LỢI NHUẬN SAU THUẾ THU NHẬP DOANH NGHIỆP,VNĐ
+income,IS_PROFIT_AFTER_TAX_FOR_SHAREHOLDERS_OF_PARENT_COMPANY,Lợi nhuận sau thuế của cổ đông công ty mẹ,VNĐ

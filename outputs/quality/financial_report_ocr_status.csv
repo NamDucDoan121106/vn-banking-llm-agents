@@ -1,0 +1,75 @@
+﻿ticker,period,source_pdf,source_sha256,ocr_pdf,ocr_text,ocr_status,page_count,pages_with_text,total_text_characters,basis_candidate,consolidated_evidence_pages,separate_evidence_pages,ambiguous_basis_pages,period_2025q3_evidence_pages,numeric_metric_candidate_lines,error,ocr_command_tail
+BID,2025Q3,BID/2025Q3/BID_2025Q3_consolidated_5283ee384a66.pdf,5283ee384a660d7b7c419a98d3960fe6c30dedf14fd36058443a869442586262,data/processed/financial_report_ocr/BID/2025Q3/BID_2025Q3_consolidated_5283ee384a66_ocr.pdf,data/processed/financial_report_ocr/BID/2025Q3/BID_2025Q3_consolidated_5283ee384a66_ocr.txt,OCR_CREATED,37,37,86295,CONSOLIDATED_EVIDENCE,3;4;6;7;8;9;10;12;13;14;15;18;19;20;21;22;23;24;25;27;28;29;30;34,,1;17;36;37,1;3;5;6;8;9;20;21;22;23;24;25;27;35,23,,"
+Starting processing with 2 workers concurrently
+    1 skipping all processing on this page
+    2 skipping all processing on this page
+   37 [tesseract] lots of diacritics - possibly poor OCR
+Parsing 35 pages with HocrParser
+Postprocessing...
+Speculative PDF/A-2b conversion was not used: it contains 3 construct(s) pikepdf's validator does not check, so it could not be confirmed as PDF/A; using Ghostscript
+Auto mode: could not produce PDF/A, outputting regular PDF
+Image optimization ratio: 1.00 savings: 0.0%
+Total file size ratio: 2.72 savings: 63.3%
+Output file is a PDF (auto mode)
+"
+BID,2025Q3,BID/2025Q3/BID_2025Q3_consolidated_7c81da61f42a.pdf,7c81da61f42a76846b678da8891e14ad63828738df58c283ccc73b0dd4c715e9,data/processed/financial_report_ocr/BID/2025Q3/BID_2025Q3_consolidated_7c81da61f42a_ocr.pdf,data/processed/financial_report_ocr/BID/2025Q3/BID_2025Q3_consolidated_7c81da61f42a_ocr.txt,OCR_CREATED,35,35,78275,SEPARATE_EVIDENCE,,3;4;6;7;8;10;11;13;14;15;16;17;18;19;20;21;22;24;25;26;28;30;32;33,1;34;35,1;3;4;6;19;20;21;22;23;24;26;27;29,20,,"
+Starting processing with 2 workers concurrently
+    1 skipping all processing on this page
+    2 skipping all processing on this page
+   35 [tesseract] lots of diacritics - possibly poor OCR
+Parsing 33 pages with HocrParser
+Postprocessing...
+Speculative PDF/A-2b conversion was not used: it contains 3 construct(s) pikepdf's validator does not check, so it could not be confirmed as PDF/A; using Ghostscript
+Auto mode: could not produce PDF/A, outputting regular PDF
+Image optimization ratio: 1.00 savings: 0.0%
+Total file size ratio: 2.91 savings: 65.7%
+Output file is a PDF (auto mode)
+"
+TCB,2025Q3,TCB/2025Q3/TCB_2025Q3_consolidated_a51899f8f641.pdf,a51899f8f6412e8c1577f4ea0ae4ea464646439415c82b8b3d748745d719e415,data/processed/financial_report_ocr/TCB/2025Q3/TCB_2025Q3_consolidated_a51899f8f641_ocr.pdf,data/processed/financial_report_ocr/TCB/2025Q3/TCB_2025Q3_consolidated_a51899f8f641_ocr.txt,OCR_CREATED,82,82,164743,CONSOLIDATED_EVIDENCE,2;5;6;7;8;17;22;23;24;25;26;27;29;31;32;34;35;36;57;74,,14,1;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;37;38;39;40;41;42;43;44;45;46;47;48;49;50;51;52;53;54;55;57;58;60;61;62;63;64;65;66;71;72;73;74;75;77;79;81;82,28,,"
+Starting processing with 2 workers concurrently
+Parsing 82 pages with HocrParser
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Postprocessing...
+Speculative PDF/A conversion succeeded - skipping Ghostscript
+Image optimization ratio: 1.00 savings: 0.0%
+Total file size ratio: 0.09 savings: -1005.5%
+Output file is a PDF/A-2b (auto mode achieved PDF/A)
+The output file size is 11.04� larger than the input file.
+Possible reasons for this include:
+--deskew was issued, causing transcoding.
+Optimization was disabled.
+PDF/A conversion was enabled. (Try `--output-type pdf`.)
+
+"
+TCB,2025Q3,TCB/2025Q3/TCB_2025Q3_separate_5ba1cb5435f5.pdf,5ba1cb5435f57430b05a01e258b45597447689a6907d0d596c407845cfc25370,data/processed/financial_report_ocr/TCB/2025Q3/TCB_2025Q3_separate_5ba1cb5435f5_ocr.pdf,data/processed/financial_report_ocr/TCB/2025Q3/TCB_2025Q3_separate_5ba1cb5435f5_ocr.txt,OCR_CREATED,71,71,141497,SEPARATE_EVIDENCE,,2;5;6;7;8;13;15;22;23;24;25;27;28;29;30;47;63,,1;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;37;38;39;40;41;42;43;44;45;46;47;49;50;51;52;53;54;55;59;60;61;62;63;64;66;68;70;71,14,,"
+Starting processing with 2 workers concurrently
+    1 [tesseract] lots of diacritics - possibly poor OCR
+   29 [tesseract] lots of diacritics - possibly poor OCR
+Parsing 71 pages with HocrParser
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Suppressing OCR output text with improbable aspect ratio
+Postprocessing...
+Removed XMP metadata that is not permitted in PDF/A: dc:creator
+Speculative PDF/A conversion succeeded - skipping Ghostscript
+Image optimization ratio: 1.00 savings: 0.0%
+Total file size ratio: 0.09 savings: -1021.6%
+Output file is a PDF/A-2b (auto mode achieved PDF/A)
+The output file size is 11.22� larger than the input file.
+Possible reasons for this include:
+--deskew was issued, causing transcoding.
+Optimization was disabled.
+PDF/A conversion was enabled. (Try `--output-type pdf`.)
+
+"

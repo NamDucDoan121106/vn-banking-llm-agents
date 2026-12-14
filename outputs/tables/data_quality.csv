@@ -1,0 +1,4 @@
+﻿ticker,total_rows,start_date,end_date,missing_values,invalid_price_nonpositive,invalid_high_low,invalid_open_close_bound,extreme_daily_return_gt_8pct,zero_volume,large_gaps_gt_5_days,status
+VCB,5,2023-01-02,2023-01-06,0,0,0,0,0,0,0,PASSED
+MBB,5,2023-01-02,2023-01-06,0,0,0,0,0,0,0,PASSED
+VNINDEX,5,2023-01-02,2023-01-06,0,0,0,0,0,0,0,PASSED

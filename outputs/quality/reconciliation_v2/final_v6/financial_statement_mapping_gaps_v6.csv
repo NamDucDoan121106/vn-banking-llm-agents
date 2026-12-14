@@ -1,0 +1,5 @@
+﻿metric_code,reason,catalog_contains_equivalent_code,automatic_mapping
+profit_before_tax,The supplied 36-item catalog has no canonical profit-before-tax code.,False,False
+customer_deposits,The supplied 36-item catalog has no dedicated customer-deposits code.,False,False
+gross_customer_loans,The supplied catalog does not separate gross customer loans from net loans.,False,False
+loan_provision,The supplied catalog has no dedicated loan-loss provision balance item.,False,False

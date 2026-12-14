@@ -1,0 +1,10 @@
+{
+  "input": "C:\\Users\\USER\\Downloads\\28102026\\data\\research\\fund_quarterly_unverified.parquet",
+  "audit_input": "C:\\Users\\USER\\Downloads\\28102026\\NCKH_FUNDAMENTAL_VERIFICATION_STAGE4\\outputs\\fundamental_research_stage4_EXPLORATORY_ONLY.csv",
+  "output": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\quality\\fundamental_stage4\\run_002\\fundamental_stage4_EXPLORATORY_ONLY.parquet",
+  "rows": 2016,
+  "pdf_figures_matched": 13,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "note": "Exploratory dataset only: no available_date and no verified raw feed provenance."
+}

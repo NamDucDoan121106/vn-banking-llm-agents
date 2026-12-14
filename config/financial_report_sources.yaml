@@ -1,0 +1,69 @@
+# Official IR pages only. Domains are allowlisted to prevent accidental third-party downloads.
+# The collector does not bypass login, CAPTCHA, paywalls, robots controls, or access restrictions.
+request_delay_seconds: 1.5
+respect_robots_txt: true
+auto_render_js_fallback: true
+max_pages_per_bank: 18
+max_depth: 2
+
+default_tickers:
+  - ACB
+  - BID
+  - CTG
+  - MBB
+  - TCB
+  - VPB
+  # Add VCB explicitly with --tickers VCB when required.
+
+output_paths:
+  download_root: data/raw/financial_report
+  quality_root: outputs/quality
+  candidates_csv: outputs/quality/financial_report_candidates.csv
+  metadata_csv: outputs/quality/financial_report_metadata.csv
+  download_log_csv: outputs/quality/financial_report_download_log.csv
+  coverage_csv: outputs/quality/financial_report_coverage.csv
+
+banks:
+  ACB:
+    allowed_domains: [acb.com.vn]
+    start_urls:
+      - https://acb.com.vn/nha-dau-tu/bao-cao-tai-chinh
+      - https://acb.com.vn/en/investors/financial-statements
+  BID:
+    allowed_domains: [bidv.com.vn]
+    start_urls:
+      - https://bidv.com.vn/vn/quan-he-nha-dau-tu/bao-cao-va-tai-lieu/
+  CTG:
+    allowed_domains: [vietinbank.vn]
+    start_urls:
+      - https://investor.vietinbank.vn/vi/tim-kiem?category=116445&category=36066&category=36151&category=36171&category=53047&category=53049&category=53050&delta=60&start=0
+      - https://investor.vietinbank.vn/vi/tim-kiem?category=116445&category=36066&category=36151&category=36171&category=53047&category=53049&category=53050&delta=60&start=60
+      - https://investor.vietinbank.vn/vi
+  MBB:
+    allowed_domains: [mbbank.com.vn]
+    start_urls:
+      - https://www.mbbank.com.vn/investor-relations
+      - https://www.mbbank.com.vn/investor-relations?tab=financial-statements
+      - https://www.mbbank.com.vn/investor-relations/disclosures
+  TCB:
+    allowed_domains: [techcombank.com]
+    start_urls:
+      - https://techcombank.com/en/investors/financial-information/financial-statements-vas
+    # Verified direct IR PDFs for the initial Q3/2025 audit batch; period matching is still enforced.
+    extra_documents:
+      - url: https://techcombank.com/content/dam/techcombank/public-site/documents/techcombank-vas-consolidated-financial-statements-3q25.pdf
+        label: Techcombank 9M25 Consolidated Financial Statements
+        context: Techcombank 9M25 Financial Statements, published 21/10/2025, consolidated financial statements for period ended 30 September 2025
+      - url: https://techcombank.com/content/dam/techcombank/public-site/documents/techcombank-vas-separate-financial-statements-3q25.pdf
+        label: Techcombank 9M25 Separate Financial Statements
+        context: Techcombank 9M25 Financial Statements, published 21/10/2025, separate financial statements for period ended 30 September 2025
+  VCB:
+    allowed_domains: [vietcombank.com.vn]
+    start_urls:
+      - https://www.vietcombank.com.vn/Nha-dau-tu
+      - https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu
+  VPB:
+    allowed_domains: [vpbank.com.vn]
+    start_urls:
+      - https://www.vpbank.com.vn/en/quan-he-nha-dau-tu/bao-cao-tai-chinh
+      - https://www.vpbank.com.vn/quan-he-nha-dau-tu/bao-cao-tai-chinh

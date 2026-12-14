@@ -1,0 +1,13 @@
+﻿ticker,fiscal_period,item_code,item_name,value,unit,statement_type,source,announce_date,available_date,availability_status
+VCB,2026-Q2,IS_BASIC_EARNINGS_PER_SHARE,Lãi cơ bản trên cổ phiếu,1740.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_CORPORATE_INCOME_TAX_EXPENSES,CHI PHÍ THUẾ THU NHẬP DOANH NGHIỆP,-2868766000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_DILUTED_EARNINGS_PER_SHARE,Lãi suy giảm trên cổ phiếu,0.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_MINORITY_INTEREST,Lợi ích của cổ đông không kiểm soát,8683000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_FEE_AND_COMMISSION_INCOME,Lãi thuần từ hoạt động dịch vụ,859682000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_GAIN_LOSS_FROM_FOREIGN_CURRENCIES_AND_GOLD_TRADING,Lãi/(lỗ) thuần từ hoạt động kinh doanh ngoại hối và vàng,2154294000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_GAIN_LOSS_FROM_INVESTMENT_SECURITIES,Lãi thuần từ mua bán chứng khoán đầu tư,2522000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_GAIN_LOSS_FROM_TRADING_SECURITIES,Lãi thuần từ mua bán chứng khoán kinh doanh,94881000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_INTEREST_INCOME,Thu nhập lãi thuần,19141761000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_OTHER_INCOME,Lãi thuần từ hoạt động khác,4058556000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_NET_PROFIT_AFTER_TAX,LỢI NHUẬN SAU THUẾ THU NHẬP DOANH NGHIỆP,14550959000000.0,VNĐ,income,VNStock,,,UNVERIFIED
+VCB,2026-Q2,IS_PROFIT_AFTER_TAX_FOR_SHAREHOLDERS_OF_PARENT_COMPANY,Lợi nhuận sau thuế của cổ đông công ty mẹ,14542276000000.0,VNĐ,income,VNStock,,,UNVERIFIED

@@ -1,0 +1,17 @@
+{
+  "bank_quarters": 56,
+  "dated_original_stage2": 23,
+  "dated_stage3": 31,
+  "new_dated_stage3": 8,
+  "remaining_undated": 25,
+  "year_end_fy_first_release_candidates_not_promoted": 2,
+  "independent_trading_sessions_validated_for_2026_11_02": 2,
+  "raw_rows": 2016,
+  "raw_rows_dated_stage3": 1116,
+  "raw_value_verified_for_pit": 0,
+  "value_review_observations_retained": 94,
+  "direct_match_reconciliation_candidates_not_pit_promoted": 13,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "evidence_date_reviewed": "2026-11-21"
+}

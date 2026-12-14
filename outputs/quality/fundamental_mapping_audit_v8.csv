@@ -1,0 +1,42 @@
+﻿item_code,legacy_alias,statement_type,official_metric_code,mapping_status,gross_net_distinction,contra_asset_flag,formula
+BS_BALANCES_WITH_SBV,,balance,bs_balances_with_sbv,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_CASH_AND_PRECIOUS_METALS,,balance,bs_cash_and_precious_metals,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_DEBT_PURCHASES,,balance,bs_debt_purchases,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_DERIVATIVES_AND_OTHER_FINANCIAL_ASSETS,,balance,bs_derivatives_and_other_financial_assets,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_EQUITY,,balance,bs_equity,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_FIXED_ASSETS,,balance,bs_fixed_assets,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_INVESTMENT_PROPERTIES,,balance,bs_investment_properties,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_INVESTMENT_SECURITIES,,balance,bs_investment_securities,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_NET_LOANS,BS_LOANS_TO_CUSTOMERS,balance,net_customer_loans,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+BS_LONG_TERM_INVESTMENTS,,balance,bs_long_term_investments,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_MINORITY_INTEREST,,balance,bs_minority_interest,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_OTHER_ASSETS,,balance,bs_other_assets,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_PLACEMENTS_AND_LOANS_TO_CREDIT_INSTITUTIONS,,balance,bs_placements_and_loans_to_credit_institutions,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_TOTAL_ASSETS,,balance,bs_total_assets,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_TOTAL_LIABILITIES,,balance,bs_total_liabilities,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_TOTAL_LIABILITIES_AND_EQUITY,,balance,bs_total_liabilities_and_equity,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_TRADING_SECURITIES,,balance,bs_trading_securities,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+BS_OFF_BALANCE_SHEET_ITEMS,,balance,bs_off_balance_sheet_items,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+CF_CASH_AND_CASH_EQUIVALENTS_AT_BEGINNING_OF_PERIOD,,cash_flow,cf_cash_and_cash_equivalents_at_beginning_of_period,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+CF_CASH_AND_CASH_EQUIVALENTS_AT_END_OF_PERIOD,,cash_flow,cf_cash_and_cash_equivalents_at_end_of_period,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+CF_EFFECT_OF_FOREIGN_EXCHANGE_DIFFERENCES,,cash_flow,cf_effect_of_foreign_exchange_differences,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+CF_NET_CASH_FLOWS_DURING_THE_PERIOD,,cash_flow,cf_net_cash_flows_during_the_period,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+CF_NET_CASH_FLOWS_FROM_FINANCING_ACTIVITIES,,cash_flow,cf_net_cash_flows_from_financing_activities,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+CF_NET_CASH_FLOWS_FROM_INVESTING_ACTIVITIES,,cash_flow,cf_net_cash_flows_from_investing_activities,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+CF_NET_CASH_FLOWS_FROM_OPERATING_ACTIVITIES,,cash_flow,cf_net_cash_flows_from_operating_activities,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_BASIC_EARNINGS_PER_SHARE,,income,is_basic_earnings_per_share,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+IS_CORPORATE_INCOME_TAX_EXPENSES,,income,is_corporate_income_tax_expenses,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+IS_DILUTED_EARNINGS_PER_SHARE,,income,is_diluted_earnings_per_share,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+IS_MINORITY_INTEREST,,income,is_minority_interest,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+IS_NET_FEE_AND_COMMISSION_INCOME,,income,is_net_fee_and_commission_income,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_NET_GAIN_LOSS_FROM_FOREIGN_CURRENCIES_AND_GOLD_TRADING,,income,is_net_gain_loss_from_foreign_currencies_and_gold_trading,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_NET_GAIN_LOSS_FROM_INVESTMENT_SECURITIES,,income,is_net_gain_loss_from_investment_securities,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_NET_GAIN_LOSS_FROM_TRADING_SECURITIES,,income,is_net_gain_loss_from_trading_securities,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_NET_INTEREST_INCOME,,income,is_net_interest_income,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_NET_OTHER_INCOME,,income,is_net_other_income,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_NET_PROFIT_AFTER_TAX,,income,is_net_profit_after_tax,CANONICAL_CONFIRMED,NET,NO,Raw line item from financial statement
+IS_PROFIT_AFTER_TAX_FOR_SHAREHOLDERS_OF_PARENT_COMPANY,,income,is_profit_after_tax_for_shareholders_of_parent_company,CANONICAL_CONFIRMED,N/A,NO,Raw line item from financial statement
+IS_PROFIT_BEFORE_TAX,,income,profit_before_tax,CANONICAL_CONFIRMED,N/A,NO,IS_NET_PROFIT_AFTER_TAX + IS_CORPORATE_INCOME_TAX_EXPENSES
+BS_CUSTOMER_DEPOSITS,,balance,customer_deposits,CANONICAL_CONFIRMED,N/A,NO,Khoản mục II trong Nợ phải trả (Báo cáo CĐKT ngân hàng)
+BS_GROSS_LOANS,,balance,gross_customer_loans,CANONICAL_CONFIRMED,GROSS,NO,BS_NET_LOANS + BS_LOAN_LOSS_PROVISION
+BS_LOAN_LOSS_PROVISION,,balance,loan_provision,CANONICAL_CONFIRMED,N/A,YES,BS_GROSS_LOANS - BS_NET_LOANS (Lưu trữ dưới dạng số dư dương quy ước)

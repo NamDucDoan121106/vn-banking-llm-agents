@@ -1,0 +1,57 @@
+﻿ticker,fiscal_period,fiscal_period_end,publication_date_evidence,date_evidence_level,source_url,source_kind,report_basis_supported,evidence_summary,source_review_status,candidate_date_secondary,secondary_url,source_verified_for_filing_date,source_verified_for_values,point_in_time_eligible,next_observed_session_candidate,session_calendar_source,disclosure_date_event_type
+ACB,2024-Q4,2024-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+ACB,2025-Q1,2025-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+ACB,2025-Q2,2025-06-30,,PENDING,,,,Secondary archive labels HOSE filing date; verify against primary HOSE/ACB record before promotion,SECONDARY_EXCHANGE_INDEX_UNCONFIRMED,2025-07-24,https://stock.hoana.vn/bao-cao-tai-chinh/ACB,False,False,False,,,
+ACB,2025-Q3,2025-09-30,,PENDING,,,,Secondary HOSE-index date 2025-10-22; ACB also issued earnings press release on 2025-10-22; neither alone authenticates bank financial-statement filing time,SECONDARY_EXCHANGE_INDEX_UNCONFIRMED,2025-10-22,https://stock.hoana.vn/bao-cao-tai-chinh/ACB,False,False,False,,,
+ACB,2025-Q4,2025-12-31,,PENDING,,,,Secondary archive labels HOSE filing date; verify against primary HOSE/ACB record before promotion,SECONDARY_EXCHANGE_INDEX_UNCONFIRMED,2026-01-26,https://stock.hoana.vn/bao-cao-tai-chinh/ACB,False,False,False,,,
+ACB,2026-Q1,2026-03-31,,PENDING,,,,Secondary archive labels HOSE filing date; verify against primary HOSE/ACB record before promotion,SECONDARY_EXCHANGE_INDEX_UNCONFIRMED,2026-04-22,https://stock.hoana.vn/bao-cao-tai-chinh/ACB,False,False,False,,,
+ACB,2026-Q2,2026-06-30,,PENDING,,,,Secondary archive labels HOSE filing date; verify against primary HOSE/ACB record before promotion,SECONDARY_EXCHANGE_INDEX_UNCONFIRMED,2026-07-22,https://stock.hoana.vn/bao-cao-tai-chinh/ACB,False,False,False,,,
+ACB,2026-Q3,2026-09-30,,PENDING,,,,Secondary archive labels HOSE filing date; verify against primary HOSE/ACB record before promotion,SECONDARY_EXCHANGE_INDEX_UNCONFIRMED,2026-10-27,https://stock.hoana.vn/bao-cao-tai-chinh/ACB,False,False,False,,,
+BID,2024-Q4,2024-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+BID,2025-Q1,2025-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+BID,2025-Q2,2025-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+BID,2025-Q3,2025-09-30,2025-10-30,OFFICIAL_DISCLOSURE_CONFIRMED,https://bidv.com.vn/wps/wcm/connect/145737da-3936-46cf-9f8a-c69230b2b146/20251030%2B-%2BBID%2B-%2BInterim%2BSeparate%2BFinancial%2BStatements%2BQuarter%2BIII%2B2025.pdf?CACHEID=ROOTWORKSPACE-145737da-3936-46cf-9f8a-c69230b2b146-pEUq0zx&MOD=AJPERES,OFFICIAL_BANK_PDF,BOTH_REPORT_TYPES_DISCLOSED,Official disclosure says published on BIDV website 30/10/2025,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+BID,2025-Q4,2025-12-31,2026-01-30,OFFICIAL_IR_LISTING_DATE,https://bidv.com.vn/vn/quan-he-nha-dau-tu/bao-cao-va-tai-lieu,BANK_IR,BOTH,BIDV financial-report listing dated the corresponding quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+BID,2026-Q1,2026-03-31,2026-04-24,OFFICIAL_IR_LISTING_DATE,https://bidv.com.vn/vn/quan-he-nha-dau-tu/bao-cao-va-tai-lieu,BANK_IR,BOTH,BIDV financial-report listing dated the corresponding quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+BID,2026-Q2,2026-06-30,2026-07-30,OFFICIAL_IR_LISTING_DATE,https://bidv.com.vn/vn/quan-he-nha-dau-tu/bao-cao-va-tai-lieu,BANK_IR,BOTH,BIDV financial-report listing dated the corresponding quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+BID,2026-Q3,2026-09-30,2026-10-30,OFFICIAL_IR_LISTING_DATE,https://bidv.com.vn/vn/quan-he-nha-dau-tu/bao-cao-va-tai-lieu,BANK_IR,BOTH,BIDV financial-report listing dated the corresponding quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+CTG,2024-Q4,2024-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+CTG,2025-Q1,2025-03-31,,PENDING,,,,"CTG notice states website published 29/04/2025, PDF visual screenshot not independently retrieved in this run",OFFICIAL_PDF_TEXT_VISUAL_REVIEW_PENDING,2025-04-29,https://investor.vietinbank.vn/Handlers/DownloadAttachedFile.ashx?NewsID=86848,False,False,False,,,
+CTG,2025-Q2,2025-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+CTG,2025-Q3,2025-09-30,2025-10-30,OFFICIAL_DISCLOSURE_CONFIRMED,https://investor.vietinbank.vn/Handlers/DownloadAttachedFile.ashx?NewsID=86965,OFFICIAL_BANK_PDF,BOTH_REPORT_TYPES_DISCLOSED,Official disclosure says published on investor website 30/10/2025,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+CTG,2025-Q4,2025-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+CTG,2026-Q1,2026-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+CTG,2026-Q2,2026-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+CTG,2026-Q3,2026-09-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+MBB,2024-Q4,2024-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+MBB,2025-Q1,2025-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+MBB,2025-Q2,2025-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+MBB,2025-Q3,2025-09-30,2025-10-26,OFFICIAL_DISCLOSURE_CONFIRMED,https://www.mbbank.com.vn/nha-dau-tu/thong-bao/bao-cao-tai-chinh-hop-nhat-va-rieng-le-quy-32025-2025-10-26-11-5-30,OFFICIAL_BANK_IR_PAGE,BOTH_REPORT_TYPES_DISCLOSED,Ngày đăng: 26/10/2025; MB công bố báo cáo hợp nhất và riêng lẻ,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+MBB,2025-Q4,2025-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+MBB,2026-Q1,2026-03-31,2026-04-28,OFFICIAL_FILING_DATE,https://www.mbbank.com.vn/nha-dau-tu/thong-bao/bao-cao-tai-chinh-hop-nhat-va-rieng-le-quy-1-nam-2026-2026-4-28-14-56-12,BANK_IR,BOTH,MB official announcement explicitly states disclosure date of consolidated and separate Q financial reports,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+MBB,2026-Q2,2026-06-30,2026-07-30,OFFICIAL_FILING_DATE,https://www.mbbank.com.vn/nha-dau-tu/thong-bao/bao-cao-tai-chinh-hop-nhat-va-rieng-le-quy-2-nam-2026,BANK_IR,BOTH,MB official announcement explicitly states disclosure date of consolidated and separate Q financial reports,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+MBB,2026-Q3,2026-09-30,2026-10-30,OFFICIAL_FILING_DATE,https://www.mbbank.com.vn/nha-dau-tu/thong-bao/bao-cao-tai-chinh-hop-nhat-va-rieng-le-quy-3-nam-2026,BANK_IR,BOTH,MB official announcement explicitly states disclosure date of consolidated and separate Q financial reports,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+TCB,2024-Q4,2024-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+TCB,2025-Q1,2025-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+TCB,2025-Q2,2025-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+TCB,2025-Q3,2025-09-30,2025-10-21,OFFICIAL_RELEASE_DATE_CONFIRMED,https://techcombank.com/nha-dau-tu/thong-tin-tai-chinh/bao-cao-tai-chinh-vas,OFFICIAL_BANK_IR_PAGE,REPORT_TYPE_ON_PAGE_NEEDS_ATTACHMENT_CHECK,BCTC 9 tháng đầu năm 2025 Techcombank – phát hành ngày 21/10/2025,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+TCB,2025-Q4,2025-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+TCB,2026-Q1,2026-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+TCB,2026-Q2,2026-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+TCB,2026-Q3,2026-09-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VCB,2024-Q4,2024-12-31,2025-01-24,OFFICIAL_FILING_DATE,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,BANK_IR,BOTH,Official VCB investor calendar explicitly lists disclosure of separate and consolidated quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2025-Q1,2025-03-31,2025-04-29,OFFICIAL_FILING_DATE,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,BANK_IR,BOTH,Official VCB investor calendar explicitly lists disclosure of separate and consolidated quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2025-Q2,2025-06-30,2025-07-30,OFFICIAL_FILING_DATE,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,BANK_IR,BOTH,Official VCB investor calendar explicitly lists disclosure of separate and consolidated quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2025-Q3,2025-09-30,2025-10-30,OFFICIAL_DISCLOSURE_CONFIRMED,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,OFFICIAL_BANK_IR_PAGE,BOTH_REPORT_TYPES_DISCLOSED,CBTT Báo cáo tài chính riêng và hợp nhất Quý 3/2025 — 30/10/2025,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2025-Q4,2025-12-31,2026-01-30,OFFICIAL_FILING_DATE,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,BANK_IR,BOTH,Official VCB investor calendar explicitly lists disclosure of separate and consolidated quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2026-Q1,2026-03-31,2026-04-29,OFFICIAL_FILING_DATE,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,BANK_IR,BOTH,Official VCB investor calendar explicitly lists disclosure of separate and consolidated quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2026-Q2,2026-06-30,2026-07-30,OFFICIAL_FILING_DATE,https://www.vietcombank.com.vn/vi-VN/Nha-dau-tu/Lich-su-kien,BANK_IR,BOTH,Official VCB investor calendar explicitly lists disclosure of separate and consolidated quarterly financial statements,OFFICIAL_DATE_RECORDED,,,True,False,False,,,BCTC_DISCLOSURE
+VCB,2026-Q3,2026-09-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2024-Q4,2024-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2025-Q1,2025-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2025-Q2,2025-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2025-Q3,2025-09-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2025-Q4,2025-12-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2026-Q1,2026-03-31,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2026-Q2,2026-06-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,
+VPB,2026-Q3,2026-09-30,,PENDING,,,,,PENDING_PRIMARY_FILING_DATE,,,False,False,False,,,

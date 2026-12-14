@@ -1,0 +1,26 @@
+{
+  "stage": "4A_P1",
+  "raw_rows": 2016,
+  "dated_bank_quarters": 31,
+  "remaining_undated": 25,
+  "dated_rows": 1116,
+  "source_numeric_matches": 13,
+  "visual_pdf_matches": 7,
+  "text_only_pdf_matches": 6,
+  "reconciliation_observations": 94,
+  "remaining_reconciliation_observations": 81,
+  "independently_observed_trade_bank_quarters": 4,
+  "new_observed_trade_bank_quarters": 2,
+  "parquet_integration": "NOT_RUN_CSV_ONLY",
+  "raw_vintage_verified_rows": 0,
+  "pit_eligible_rows": 0,
+  "pit_status": "BLOCKED",
+  "source_sha256": {
+    "/mnt/data/fundamental_research_metadata_stage3.csv": "e75c81f5408f64f5cb26b44039ba20c194a7ea88b12cab0b2baa2c805cf79ca8",
+    "/mnt/data/financial_disclosure_evidence_register_stage3.csv": "16733c8c015bc2c7d58ea3ee58aa13eef2b67d965f8df5dcad4bd4ad93bf81ad",
+    "/mnt/data/financial_value_reconciliation_TRIAGE_stage3.csv": "ca1ef3a25668a5e713e1204d9959ebe8071336c5a43e8782d4e906b4ab24aebf",
+    "/mnt/data/financial_value_reconciliation_review_stage2_UNCHANGED.csv": "2a547cb9d5550cc3561501e5725e31f232c7954c0efc719ccfccbe5458133f77",
+    "/mnt/data/fund_quarterly_unverified.parquet": "06f9f7830316df7f98ada070e1d2e7f875b63833a806ae6a8c907889179918eb"
+  },
+  "notes": "Numeric matches do not establish provider report basis, original vintage, full calendar or PIT availability. Evidence snapshot, not live retrieval."
+}

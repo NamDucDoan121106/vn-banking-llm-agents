@@ -1,0 +1,12 @@
+﻿feature_name,category,formula,unit
+roa_ttm,Profitability,TTM PAT / Average Total Assets,Ratio (e.g. 0.02 = 2.0%)
+roe_ttm,Profitability,TTM Parent PAT / Average Equity,Ratio (e.g. 0.18 = 18.0%)
+nim_ttm,Margin,TTM Net Interest Income / Average Earning Assets,Ratio (e.g. 0.04 = 4.0%)
+cir_proxy,Efficiency,1 - PBT / Total Operating Income,Ratio
+equity_to_assets,Capital,Equity / Total Assets,Ratio
+financial_leverage,Leverage,Total Assets / Equity,Multiple (e.g. 10.5x)
+loans_to_assets,Asset Structure,Net Customer Loans / Total Assets,Ratio
+ldr_proxy,Liquidity,Customer Loans / Customer Deposits,Ratio
+credit_growth_qoq,Growth,Loans_t / Loans_{t-1} - 1,Ratio
+asset_growth_qoq,Growth,Assets_t / Assets_{t-1} - 1,Ratio
+profit_growth_qoq,Growth,PAT_t / PAT_{t-1} - 1,Ratio

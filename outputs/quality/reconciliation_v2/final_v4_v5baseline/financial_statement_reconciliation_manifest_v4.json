@@ -1,0 +1,45 @@
+{
+  "version": "v4",
+  "period": "2025Q3",
+  "created_at_utc": "2026-11-02T02:59:04.731860+00:00",
+  "source_observation_count": 94,
+  "source_verified_check_count": 12,
+  "review_queue_row_count": 39,
+  "review_queue_metric_candidates": 34,
+  "review_queue_metric_candidates_verified": 34,
+  "review_queue_open_items": 0,
+  "final_check_count": 12,
+  "final_source_verified_pass_count": 12,
+  "accounting_identity_validation_count": 12,
+  "accounting_identity_validation_failures": [],
+  "inputs": [
+    {
+      "path": "/mnt/data/NCKH_Financial_Statement_Finalization_v4_Patch/financial_statement_source_overrides_v3.csv",
+      "sha256": "e35ceffee4171c041c8c4a13f39081c46130c0319d936757c7568aa8c664841a"
+    },
+    {
+      "path": "/mnt/data/NCKH_Financial_Statement_Finalization_v4_Patch/financial_statement_source_verified_checks_v3.csv",
+      "sha256": "680448d87040b3dbea06bde23cb288fefcc179af9191eafd54d21ef0ee9a0cfc"
+    },
+    {
+      "path": "/mnt/data/v4_test_input/financial_statement_review_queue.csv",
+      "sha256": "ab5cdd54497e96ffacf9d42b5dcf8d56a2f73daa84f303134c4619a57c2cea42"
+    },
+    {
+      "path": "/mnt/data/v4_test_input/financial_statement_reconciliation_checks.csv",
+      "sha256": "ab34452f741e3b04a3c082fbee208975159d991350239bd850bde5c6499338cf"
+    }
+  ],
+  "safety": {
+    "source_pdfs_modified": false,
+    "ocr_files_modified": false,
+    "original_reconciliation_files_modified": false,
+    "parquet_modified": false,
+    "automatic_dataset_promotion": false
+  },
+  "provenance_caveats": [
+    "BID consolidated source is a Vietstock archive copy of a BIDV-issued disclosure package, not a BIDV-hosted URL.",
+    "BIDV notice states website publication date 2025-10-30; exact intraday time unknown.",
+    "TCB signing date 2025-10-21 is not treated as website availability date."
+  ]
+}

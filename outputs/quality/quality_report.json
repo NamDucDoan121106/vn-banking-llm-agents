@@ -1,0 +1,34 @@
+{
+  "source": "data\\research\\ohlcv_long.parquet",
+  "rows": 11762,
+  "expected_tickers": [
+    "VCB",
+    "BID",
+    "CTG",
+    "MBB",
+    "ACB",
+    "TCB",
+    "VPB"
+  ],
+  "actual_tickers": [
+    "ACB",
+    "BID",
+    "CTG",
+    "MBB",
+    "TCB",
+    "VCB",
+    "VPB"
+  ],
+  "core_missing_rows": 0,
+  "hard_error_flags": 0,
+  "warning_flags": 0,
+  "cross_ticker_date_gap_rows": 5,
+  "extreme_return_flags": 0,
+  "adj_close_missing_total": 11762,
+  "caveats": [
+    "Cross-ticker gaps are relative to union of downloaded dates, not an official trading calendar.",
+    "Source download code drops invalid dates/Close and duplicate dates before saving; this audit cannot recover those source rows.",
+    "Adj Close is intentionally missing; do not substitute Close without validating adjustments.",
+    "Tests passing does not prove source accuracy or absence of corporate-action distortions."
+  ]
+}

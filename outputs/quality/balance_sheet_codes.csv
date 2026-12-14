@@ -1,0 +1,18 @@
+﻿item_code,item_name,unit
+BS_BALANCES_WITH_SBV,Tiền gửi tại Ngân hàng nhà nước Việt Nam,VNĐ
+BS_CASH_AND_PRECIOUS_METALS,Tiền và các khoản tương đương tiền,VNĐ
+BS_DEBT_PURCHASES,Hoạt động mua nợ,VNĐ
+BS_DERIVATIVES_AND_OTHER_FINANCIAL_ASSETS,Các công cụ tài chính phái sinh và các tài sản tài chính khác,VNĐ
+BS_EQUITY,VỐN CHỦ SỞ HỮU,VNĐ
+BS_FIXED_ASSETS,Tài sản cố định,VNĐ
+BS_INVESTMENT_PROPERTIES,Bất động sản đầu tư,VNĐ
+BS_INVESTMENT_SECURITIES,Chứng khoán đầu tư,VNĐ
+BS_LOANS_TO_CUSTOMERS,Cho vay khách hàng,VNĐ
+BS_LONG_TERM_INVESTMENTS,"Góp vốn, đầu tư dài hạn",VNĐ
+BS_MINORITY_INTEREST,Lợi ích của cổ đông thiểu số,VNĐ
+BS_OTHER_ASSETS,Tài sản Có khác,VNĐ
+BS_PLACEMENTS_AND_LOANS_TO_CREDIT_INSTITUTIONS,Tiền gửi tại các TCTD khác và cho vay các TCTD khác,VNĐ
+BS_TOTAL_ASSETS,TỔNG CỘNG TÀI SẢN,VNĐ
+BS_TOTAL_LIABILITIES,TỔNG NỢ PHẢI TRẢ,VNĐ
+BS_TOTAL_LIABILITIES_AND_EQUITY,TỔNG CỘNG NGUỒN VỐN,VNĐ
+BS_TRADING_SECURITIES,Chứng khoán kinh doanh,VNĐ

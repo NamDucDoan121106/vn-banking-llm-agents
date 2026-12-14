@@ -1,0 +1,18 @@
+NCKH Stage 5 verification — reviewed 2026-11-25
+===============================================
+Input: bundled Stage4 2016-row research CSV, 56 dated-quarter entries, 13 PDF figure checks, 94 financial reconciliation observations.
+New evidence: official HOSE trading session documents for TCB 2025-10-22 and BID 2025-10-31.
+Inherited independent secondary sessions: BID 2026-11-02 and MBB 2026-11-02.
+
+Rebuild (stdlib): PASS
+UNITTEST (python -m unittest discover -s . -p test_stage5.py -v): 30/30 OK
+Audit row count: 2016
+Independent-session bank-quarter count: 4
+Rows with independent-session metadata: 144
+PDF figures matched + HOSE session: 13
+PIT eligible raw rows: 0, BLOCKED as required
+Backtest guard intentionally exits nonzero: PASS
+Parquet merge exercise: PASS in mock pandas adapter, run_001 and run_002 created without overwrite
+Real Parquet read/write: NOT RUN in current runtime (pyarrow not installed); run on Windows project .venv.
+
+Note: status BLOCKED is scientifically correct. It does not indicate failure to execute Stage5.

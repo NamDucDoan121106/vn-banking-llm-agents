@@ -1,0 +1,12 @@
+{
+  "bank_quarters": 56,
+  "dated_original": 18,
+  "dated_stage2": 23,
+  "new_dated": 5,
+  "remaining_undated": 33,
+  "independent_trading_sessions_validated_for_2026_11_02": 2,
+  "raw_rows": 2016,
+  "raw_rows_dated_stage2": 828,
+  "raw_value_verified_for_pit": 0,
+  "pit_status": "BLOCKED"
+}

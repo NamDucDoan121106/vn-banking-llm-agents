@@ -1,0 +1,2 @@
+﻿event_type,n_events,mean_ar_t0,mean_car_0_to_5,mean_car_m3_to_p5,positive_car_ratio,t_stat,p_value_two_sided
+OFFICIAL_BCTC_DISCLOSURE,26,0.0024476502900600897,0.0018870982020423076,0.003023092938635465,0.5,0.3037880551762626,0.7638033927600445

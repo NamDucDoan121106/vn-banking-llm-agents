@@ -1,0 +1,21 @@
+# Các thư viện phụ thuộc cho đề tài vn-llm-agents
+--extra-index-url https://vnstocks.com/api/packages
+pandas>=2.0.0
+numpy>=1.24.0
+pyarrow>=12.0.0
+scipy>=1.11.0
+scikit-learn>=1.4.0
+xgboost>=2.0.0
+pyyaml>=6.0
+python-dotenv>=1.0.0
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+pydantic>=2.0.0
+pytest>=8.0.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+tqdm>=4.65.0
+pypdf>=4.0.0
+vnstock>=5.0.0,<6.0.0
+anthropic>=0.20.0
+google-generativeai>=0.5.0

@@ -1,0 +1,2 @@
+pypdf>=5.0.0  # Optional PDF text-layer extraction; downloader works without it.
+selenium>=4.20.0  # Optional: enable --render-js for JS-driven IR pages, using installed Chrome.

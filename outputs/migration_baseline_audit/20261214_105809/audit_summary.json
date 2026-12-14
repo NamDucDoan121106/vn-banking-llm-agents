@@ -1,0 +1,25 @@
+{
+  "audit_name": "NCKH_VNSTOCK6_READ_ONLY_BASELINE",
+  "created_at": "2026-12-14T10:58:11.012496+07:00",
+  "project_root": "C:\\Users\\USER\\Downloads\\28102026",
+  "research_dir": "C:\\Users\\USER\\Downloads\\28102026\\data\\research",
+  "output_dir": "C:\\Users\\USER\\Downloads\\28102026\\outputs\\migration_baseline_audit\\20261214_105809",
+  "python_version": "3.14.5 (tags/v3.14.5:5607950, May 10 2026, 10:43:50) [MSC v.1944 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\USER\\Downloads\\28102026\\.venv\\Scripts\\python.exe",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "pandas_version": "3.1.0",
+  "numpy_version": "2.5.4",
+  "vnstock_version": "5.2.1",
+  "files_scanned": 110,
+  "parquet_files_scanned": 52,
+  "parquet_read_ok": 52,
+  "parquet_read_error": 0,
+  "source_data_modified": false,
+  "network_accessed": false,
+  "limitations": [
+    "This script does not verify the truth or provenance of source data.",
+    "SHA-256 only establishes a file fingerprint at audit time.",
+    "Parquet inspection reads file contents but does not modify them.",
+    "The script does not access external APIs or download data."
+  ]
+}

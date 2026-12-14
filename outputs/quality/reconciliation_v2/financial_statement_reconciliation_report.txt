@@ -1,0 +1,96 @@
+FINANCIAL STATEMENT RECONCILIATION REPORT
+Documents processed: 4
+Metric rows extracted: 34
+Accounting checks: 9
+
+IMPORTANT: All extracted amounts remain OCR candidates. This report does not approve data for production Parquet.
+
+CHECK RESULTS
+- BID CONSOLIDATED | ASSETS_VS_LIABILITIES_AND_EQUITY_TOTAL | PASS_TOTALS_MATCH_BUT_LIABILITIES_NOT_SEPARATELY_REPORTED | observed=3071970196 expected=3071970196 diff=0
+  So sánh tổng tài sản với dòng tổng nợ phải trả và vốn chủ sở hữu; không suy diễn nợ phải trả riêng.
+- BID CONSOLIDATED | NET_LOANS_EQUALS_GROSS_PLUS_PROVISION | INSUFFICIENT_DATA | observed=2197470752 expected=None diff=None
+  Không trích xuất đủ ba dòng net/gross/provision; không tự bù giá trị.
+- BID CONSOLIDATED | PAT_ATTRIBUTION | INSUFFICIENT_DATA | observed=None expected=None diff=None
+  Thiếu dòng lợi nhuận sau thuế, NCI hoặc lợi nhuận thuộc cổ đông ngân hàng.
+- BID SEPARATE | BALANCE_SHEET_ACCOUNTING_EQUATION | INSUFFICIENT_DATA | observed=None expected=None diff=None
+  Thiếu một hoặc nhiều dòng tổng trực tiếp; cần kiểm tra PDF gốc.
+- BID SEPARATE | NET_LOANS_EQUALS_GROSS_PLUS_PROVISION | INSUFFICIENT_DATA | observed=None expected=None diff=None
+  Không trích xuất đủ ba dòng net/gross/provision; không tự bù giá trị.
+- TCB CONSOLIDATED | BALANCE_SHEET_ACCOUNTING_EQUATION | PASS | observed=1129570458 expected=1129570458 diff=0
+  Tổng tài sản so với tổng nợ phải trả + tổng vốn chủ sở hữu.
+- TCB CONSOLIDATED | NET_LOANS_EQUALS_GROSS_PLUS_PROVISION | PASS | observed=756078003 expected=756078003 diff=0
+  Kiểm tra cho vay khách hàng ròng = cho vay gộp + dự phòng (dự phòng có dấu âm).
+- TCB SEPARATE | BALANCE_SHEET_ACCOUNTING_EQUATION | PASS_ARITHMETIC_BUT_ASSET_VALUE_LOW_CONFIDENCE | observed=1064443850 expected=1064443850 diff=0
+  Tổng tài sản so với tổng nợ phải trả + tổng vốn chủ sở hữu.
+- TCB SEPARATE | NET_LOANS_EQUALS_GROSS_PLUS_PROVISION | INSUFFICIENT_DATA | observed=None expected=None diff=None
+  Không trích xuất đủ ba dòng net/gross/provision; không tự bù giá trị.
+
+METRIC CANDIDATES
+- BID CONSOLIDATED | total_assets | Q3/as-of=3071970196 | YTD9M= | page=4
+  “TÔNG TÀI SẢN CO 3,071,970,196 2,760,906,964
+- BID CONSOLIDATED | total_equity | Q3/as-of=167986701 | YTD9M= | page=5
+  'VII Vốn và các quỹ 13 167,986,701 144,984,194
+- BID CONSOLIDATED | total_liabilities_and_equity | Q3/as-of=3071970196 | YTD9M= | page=5
+  TÔNG NỢ PHATTRA VÀ VON CHỦSỞ 3,071,970,196 2,760,906,964
+- BID CONSOLIDATED | net_customer_loans | Q3/as-of=2197470752 | YTD9M= | page=4
+  Cho vay khách hàng 2,197,470,752 2,018,111,939
+- BID CONSOLIDATED | net_interest_income | Q3/as-of=15172618 | YTD9M=44109933 | page=7
+  1 Tha nhậplãi thuần. 15,172,618 13,989,724 44,109,933 42,368,847
+- BID CONSOLIDATED | profit_after_tax | Q3/as-of=6086910 | YTD9M=18940359 | page=7
+  “XI Lợi nhuận sau thuế: 6,086,910 8,213,866. 18,940,359 17,657,614
+- BID CONSOLIDATED | profit_before_tax | Q3/as-of=None | YTD9M=None | page=7
+  XI Tổng lợi nhuận trước thuế 7,593,776 6498279 23,632,401 22,046,725
+- BID SEPARATE | total_equity | Q3/as-of=158003264 | YTD9M= | page=5
+  VIII Vốnvà các up 13 158,003,264 136,350,642
+- BID SEPARATE | total_liabilities_and_equity | Q3/as-of=None | YTD9M= | page=5
+  [LAST-LINE FALLBACK] TH RA YA VO CHSC) NŨU 3,011,169,637 2709397290
+- BID SEPARATE | customer_deposits | Q3/as-of=None | YTD9M= | page=5
+  Ih Tiền gửi của khách hàng 09 2,062.491,740 1,929,857488
+- BID SEPARATE | net_interest_income | Q3/as-of=None | YTD9M=None | page=7
+  ‘Thu nhập ải thuần 17M5 — 19,652687 42827894 41301
+- BID SEPARATE | profit_after_tax | Q3/as-of=None | YTD9M=None | page=7
+  Lợi nhuận sau thud 5701124 4978116 — 179321 16453036
+- BID SEPARATE | profit_before_tax | Q3/as-of=None | YTD9M=None | page=7
+  “Tổng lợi nhuận trước thuế T833 6236003 22387431. 21047906
+- TCB CONSOLIDATED | total_assets | Q3/as-of=1129570458 | YTD9M= | page=5
+  TOTAL ASSETS 1,129,570,458 978,798,549
+- TCB CONSOLIDATED | total_liabilities | Q3/as-of=950139865 | YTD9M= | page=6
+  TOTAL LIABILITIES 950,139,865 830,858,928
+- TCB CONSOLIDATED | total_equity | Q3/as-of=179430593 | YTD9M= | page=6
+  TOTAL SHAREHOLDERS’ EQUITY 23 179,430,593 147,939,621
+- TCB CONSOLIDATED | total_liabilities_and_equity | Q3/as-of=1129570458 | YTD9M= | page=6
+  TOTAL LIABILITIES AND SHAREHOLDERS’ EQUITY 1,129,570,458 978,798,549
+- TCB CONSOLIDATED | customer_deposits | Q3/as-of=595086941 | YTD9M= | page=6
+  Deposits from customers 18 595,086,941 533,392,350
+- TCB CONSOLIDATED | loan_provision | Q3/as-of=-10631926 | YTD9M= | page=5
+  Provision for loans to customers 10 (10,631,926) (8,090,693)
+- TCB CONSOLIDATED | net_customer_loans | Q3/as-of=756078003 | YTD9M= | page=5
+  Loans to customers 756,078,003 623,634,271
+- TCB CONSOLIDATED | gross_customer_loans | Q3/as-of=766709929 | YTD9M= | page=5
+  Loans to customers 9 766,709,929 631,724,964
+- TCB CONSOLIDATED | net_interest_income | Q3/as-of=9924643 | YTD9M=27367112 | page=8
+  Net interest and similar income 9,924,643 8,928,676 27,367,112 26,906,146
+- TCB CONSOLIDATED | profit_after_tax | Q3/as-of=6613525 | YTD9M=18974646 | page=8
+  Profit after tax 6,613,525 _ 5,793,022 18,974,646 18,339,993
+- TCB CONSOLIDATED | non_controlling_interests | Q3/as-of=-194181 | YTD9M=-359978 | page=8
+  Non-controlling interests (194,181) (55,517) (359,978) (188,130)
+- TCB CONSOLIDATED | parent_profit | Q3/as-of=None | YTD9M=None | page=8
+  Net profit contributed to the Bank's shareholders 6,419,344 18,151,863
+- TCB CONSOLIDATED | profit_before_tax | Q3/as-of=8250016 | YTD9M=23384832 | page=8
+  Profit before tax 8,250,016 7,214,168 23,384,832 22,842,336
+- TCB SEPARATE | total_assets | Q3/as-of=1064443850 | YTD9M= | page=5
+  [PAGE-TAIL FALLBACK] 606) (2,424,790)  14.2 5,911,397 5,877,989  9,274,429 8,408,088  (3,363,032) (2,530,099)  15 39,947,908 38,465,379  28,121,994 29,219,847  9,977,894 7,499,557  56,216 56,216  1,805,519 1,753,293  (13,715) (63,534)  1,064,443,850 939,016,195
+- TCB SEPARATE | total_liabilities | Q3/as-of=917925923 | YTD9M= | page=6
+  TOTAL LIABILITIES 917,925,923 807,270,213
+- TCB SEPARATE | total_equity | Q3/as-of=146517927 | YTD9M= | page=6
+  TOTAL SHAREHOLDERS’ EQUITY 23 146,517,927 131,745,982
+- TCB SEPARATE | total_liabilities_and_equity | Q3/as-of=1064443850 | YTD9M= | page=6
+  TOTAL LIABILITIES AND SHAREHOLDERS’ EQUITY 1,064,443,850 939,016,195
+- TCB SEPARATE | customer_deposits | Q3/as-of=602345485 | YTD9M= | page=6
+  Deposits from customers 18 602,345,485 536,746,360
+- TCB SEPARATE | net_interest_income | Q3/as-of=9277941 | YTD9M=25713640 | page=8
+  Net interest and similar income 9,277,941 8,418,428 25,713,640 25,427,767
+- TCB SEPARATE | profit_after_tax | Q3/as-of=None | YTD9M=None | page=8
+  Profit after tax 4,868,049 4,780, Sổ c2, ..› 2,701 16,995,680
+- TCB SEPARATE | profit_before_tax | Q3/as-of=6108458 | YTD9M=18132336 | page=8
+  Profit before tax 6,108,458 5,971,201 18,132,336 20,715,120
