@@ -42,6 +42,25 @@ Nguồn: `outputs/tables/cost_sensitivity_summary.csv`
 - **50 bps khứ hồi (Chuẩn HOSE cơ sở):** `M5` đạt **+46.94%** (`Sharpe = 0.400`, `Calmar = 0.277`).
 - **80 bps khứ hồi (Stress-test trượt giá cao):** `M5` vẫn duy trì lãi **+26.54%** (`Sharpe = 0.207`), trong khi `M2` không có kiểm soát đảo danh mục rơi xuống `-19.57%`.
 
+### 2.3. Đối chứng Live LLM Out-of-Sample (60 kỳ rebalance: 2025-07-22 → 2026-09-29, 297 phiên)
+Nguồn xuất tự động: `outputs/tables/multi_agent_live_llm_benchmark.csv`, `outputs/tables/live_llm_vs_rule_rank_diagnostics.csv`, biểu đồ `outputs/figures/multi_agent_live_llm_curves.png` và log suy luận `outputs/logs/multi_agent_traces_m5_llm.jsonl` (`420` traces; model `gemini-3.1-flash-lite` cho cả Specialists và Judge).
+
+| Chiến lược (cùng cửa sổ 297 phiên) | Tổng lợi suất | CAGR | Sharpe | Sortino | Max Drawdown | Calmar | Số lệnh | Phí GD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **VN-Index Benchmark** | +17.16% | — | — | — | — | — | — | — |
+| **M1: Buy & Hold 7 Banks** | +6.38% | +5.39% | 0.215 | 0.306 | -21.65% | 0.249 | 7 | 0.20% |
+| **M2: ML Logistic (PosFilter)** | -6.79% | -5.79% | -0.144 | -0.202 | -42.46% | -0.136 | 132 | 13.10% |
+| **M3: ML + Regime + Hysteresis** | +7.62% | +6.43% | 0.255 | 0.364 | -30.92% | 0.208 | 120 | 8.51% |
+| **M4: Multi-Agent (Rule)** | +9.56% | +8.06% | 0.317 | 0.464 | -27.55% | 0.292 | 175 | 12.02% |
+| **M5: Hybrid ML + Multi-Agent (Rule)** | **+10.48%** | **+8.82%** | **0.350** | **0.503** | -31.14% | 0.283 | 117 | 8.44% |
+| **M4: Multi-Agent (Live LLM)** | -23.44% | -20.27% | -1.290 | -1.651 | -32.18% | -0.630 | 163 | 8.55% |
+| **M5: Hybrid ML + Multi-Agent (Live LLM)** | -7.27% | -6.20% | -0.310 | -0.421 | -31.82% | -0.195 | 125 | 9.41% |
+
+> **Phát hiện thực nghiệm & chẩn đoán xếp hạng (`59` kỳ có `fwd5`):**
+> - **Vai trò của ML Prior:** Ghép tín hiệu ML Prior giúp Live LLM cải thiện **+16.17 điểm phần trăm** (`M4_llm -23.44%` → `M5_llm -7.27%`, Sharpe `-1.290` → `-0.310`, giảm số lệnh `163` → `125`).
+> - **Chất lượng xếp hạng (`live_llm_vs_rule_rank_diagnostics.csv`):** `M5_llm` đạt `meanRankIC = -0.1021` (`t = -1.90`, `hit = 38.98%`, `top2_excess_5d = -0.2855%`, `techRankIC = -0.0785`) thấp hơn `M5_rule` (`meanRankIC = -0.0630`, `t = -1.18`, `hit = 42.37%`, `top2_excess_5d = -0.0441%`, `techRankIC = -0.0200`) do LLM zero-shot nhẹ vẫn có xu hướng đuổi đà ngắn hạn và phân bổ hành động thận trọng/do dự hơn (`BUY: 76, HOLD: 164, REDUCE: 180` so với `BUY: 120, HOLD: 59, REDUCE: 241`).
+> - **Toàn vẹn khoa học:** Giữ nguyên toàn bộ kết quả OOS thực tế và không tinh chỉnh ngược prompt sau khi quan sát tập kiểm định nhằm tránh p-hacking.
+
 ---
 
 ## 3. Cài đặt & Vận hành nhanh (Windows PowerShell)
@@ -64,13 +83,14 @@ Nguồn: `outputs/tables/cost_sensitivity_summary.csv`
 ```
 
 ### Chạy chế độ Suy luận LLM Thực Tế (`--mode llm` với Ollama GPU hoặc Gemini/OpenAI/Claude)
-Sau khi điền `GEMINI_API_KEY` thật vào `.env` hoặc khởi chạy `ollama serve` (xem notebook `notebooks/00_setup.ipynb` cho Google Colab GPU T4):
+Sau khi điền `GEMINI_API_KEY` thật vào `.env` hoặc khởi chạy `ollama serve` (xem notebook `notebooks/00_setup.ipynb` cho Google Colab GPU T4). Pipeline đã tích hợp SHA-256 Disk Cache tại `.cache/llm/` để chạy tiếp khi gián đoạn và cơ chế fail-fast khi hết quota ngày (`LLMQuotaExhaustedError`):
 ```powershell
 # Chạy thử 5 kỳ rebalance gần nhất (có lưu SHA-256 Disk Cache tại .cache/llm/ và JSONL trace)
-.\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-2.5-flash --max-dates 5
+.\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-3.1-flash-lite --judge-model gemini-3.1-flash-lite --max-dates 5
 
-# Mở rộng lên 60 kỳ OOS (giai đoạn 2025-2026)
-.\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-2.5-flash --max-dates 60
+# Mở rộng lên 60 kỳ OOS (giai đoạn 2025-2026) và chạy chẩn đoán xếp hạng Rule vs Live LLM
+.\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-3.1-flash-lite --judge-model gemini-3.1-flash-lite --max-dates 60
+.\.venv\Scripts\python.exe -m src.reporting.llm_rank_diagnostics
 ```
 
 ---

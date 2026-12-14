@@ -24,10 +24,11 @@ Tất cả các lệnh dưới đây chạy từ thư mục gốc `C:\Users\USER
 | **3. Tin tức lịch sử PIT (CafeF)** | `python -m src.data.news --collect --max-pages 120` | CafeF Symbol AJAX API | `data/research/news_clean.parquet` (5.965 bài, 2020–2026) |
 | **4. Track A: Walk-Forward ML Baselines** | `python -m src.experiments.baselines` | `technical_features_v1_1.parquet` | `outputs/tables/track_a_baseline_metrics.csv`, `track_a_oos_predictions.parquet` |
 | **5. Multi-Agent & Hybrid Ablation (`M1..M5`)** | `python -m src.experiments.multi_agent --mode rule` | `technical_features_v1_1.parquet`, `track_a_oos_predictions.parquet`, `news_clean.parquet` | `outputs/tables/multi_agent_ablation_metrics.csv`, `multi_agent_decisions_m5.csv` |
-| **6. Multi-Agent Live LLM (`Ollama/Gemini`)** | `python -m src.experiments.multi_agent --mode llm --max-dates 60` | Như trên + API Key / Ollama GPU | `outputs/logs/multi_agent_traces_m5_llm.jsonl`, `.cache/llm/*.json` |
+| **6. Multi-Agent Live LLM (`Ollama/Gemini`)** | `python -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-3.1-flash-lite --judge-model gemini-3.1-flash-lite --max-dates 60` | Như trên + API Key / Ollama GPU | `outputs/tables/multi_agent_live_llm_benchmark.csv`, `multi_agent_decisions_m5_llm.csv`, `outputs/figures/multi_agent_live_llm_curves.png`, `outputs/logs/multi_agent_traces_m5_llm.jsonl`, `.cache/llm/*.json` |
 | **7. Track B: BCTC Point-in-Time (31Q vs 56Q)** | `python -m src.experiments.track_b_fundamental` | `banking_features_pit_final_v12.parquet` + Stage 3 Official Register | `outputs/tables/track_b_fundamental_ablation.csv` |
 | **8. Event Study (AR & CAR quanh ngày CBTT)** | `python -m src.eventstudy.car` | `market_merged.parquet` + Stage 3 Register | `outputs/tables/event_study_summary.csv` |
 | **9. Kiểm định Thống kê & Độ nhạy Phí** | `python -m src.reporting.significance` | Kết quả OOS `M1..M5` | `outputs/tables/statistical_significance_summary.csv`, `regime_attribution_summary.csv`, `cost_sensitivity_summary.csv` |
+| **10. Chẩn đoán xếp hạng Live LLM vs Rule** | `python -m src.reporting.llm_rank_diagnostics` | `technical_features_v1_1.parquet`, `multi_agent_decisions_m5*.csv` | `outputs/tables/live_llm_vs_rule_rank_diagnostics.csv` |
 
 ---
 

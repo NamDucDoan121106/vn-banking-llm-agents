@@ -10,6 +10,7 @@ Every agent enforces Point-in-Time (PIT) boundaries (`assert_no_future`,
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any, Dict, List, Literal, Optional
 
 import numpy as np
@@ -279,6 +280,7 @@ class NewsSentimentAgent:
         self.mode = mode
         self.llm_client = llm_client
         self.lookback_days = lookback_days
+        self._cache_lock = threading.Lock()
         self._cached_news_key: Optional[tuple[int, int]] = None
         self._cached_news_df: Optional[pd.DataFrame] = None
 
@@ -287,17 +289,20 @@ class NewsSentimentAgent:
         if self._cached_news_key == cache_key and self._cached_news_df is not None:
             return self._cached_news_df
 
-        df = news_df.copy()
-        pub = pd.to_datetime(df["published_at"], errors="coerce")
-        if pub.dt.tz is None:
-            pub = pub.dt.tz_localize("Asia/Ho_Chi_Minh")
-        else:
-            pub = pub.dt.tz_convert("Asia/Ho_Chi_Minh")
-        df["_pub_vn"] = pub
-        df = df[df["_pub_vn"].notna()].sort_values("_pub_vn").reset_index(drop=True)
-        self._cached_news_key = cache_key
-        self._cached_news_df = df
-        return df
+        with self._cache_lock:
+            if self._cached_news_key == cache_key and self._cached_news_df is not None:
+                return self._cached_news_df
+            df = news_df.copy()
+            pub = pd.to_datetime(df["published_at"], errors="coerce")
+            if pub.dt.tz is None:
+                pub = pub.dt.tz_localize("Asia/Ho_Chi_Minh")
+            else:
+                pub = pub.dt.tz_convert("Asia/Ho_Chi_Minh")
+            df["_pub_vn"] = pub
+            df = df[df["_pub_vn"].notna()].sort_values("_pub_vn").reset_index(drop=True)
+            self._cached_news_key = cache_key
+            self._cached_news_df = df
+            return df
 
     def evaluate(
         self,

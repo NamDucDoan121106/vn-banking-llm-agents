@@ -23,7 +23,7 @@ from src.agents.orchestrator import (
 )
 from src.agents.schemas import MultiAgentSnapshot
 from src.backtest.engine import BacktestConfig, run_backtest
-from src.llm.client import LLMClient, get_llm_client_from_config
+from src.llm.client import LLMClient, LLMQuotaExhaustedError, get_llm_client_from_config
 from src.regime.detector import detect_market_regimes
 from src.utils.config import load_config
 from src.utils.logger import setup_logger
@@ -49,7 +49,7 @@ def _evaluate_orchestrator_on_dates(
         checkpoint_jsonl.parent.mkdir(parents=True, exist_ok=True)
         checkpoint_jsonl.write_text("", encoding="utf-8")
 
-    for d in rebalance_dates:
+    for idx, d in enumerate(rebalance_dates, start=1):
         day_panel = panel_df[panel_df["date"] == d]
         snaps = orchestrator.evaluate_day(
             day_panel=day_panel,
@@ -58,6 +58,8 @@ def _evaluate_orchestrator_on_dates(
             ml_prior_col=ml_prior_col,
         )
         all_snapshots.extend(snaps)
+        if orchestrator.mode == "llm" and (idx == 1 or idx % 5 == 0 or idx == len(rebalance_dates)):
+            logger.info(f"[{idx}/{len(rebalance_dates)}] Completed LLM rebalance date {d.strftime('%Y-%m-%d')}")
         if checkpoint_jsonl is not None and snaps:
             with checkpoint_jsonl.open("a", encoding="utf-8") as ck_f:
                 for snap in snaps:
@@ -79,7 +81,12 @@ def _evaluate_orchestrator_on_dates(
     return pd.DataFrame(score_rows), all_snapshots
 
 
-def _save_ablation_plot(nav_curves: Dict[str, pd.DataFrame], figures_dir: Path) -> None:
+def _save_ablation_plot(
+    nav_curves: Dict[str, pd.DataFrame],
+    figures_dir: Path,
+    filename: str = "multi_agent_ablation_curves.png",
+    title: str = "Ablation Study: Benchmarks vs ML vs Regime-Gated Multi-Agent (HOSE OOS)",
+) -> None:
     try:
         import matplotlib.pyplot as plt
 
@@ -90,13 +97,13 @@ def _save_ablation_plot(nav_curves: Dict[str, pd.DataFrame], figures_dir: Path) 
                 continue
             norm = df_nav["nav"] / df_nav["nav"].iloc[0]
             plt.plot(df_nav["date"], norm, label=label, linewidth=1.7)
-        plt.title("Ablation Study: Benchmarks vs ML vs Regime-Gated Multi-Agent (HOSE OOS)")
+        plt.title(title)
         plt.xlabel("Date")
         plt.ylabel("Normalized NAV (Start = 1.0)")
         plt.legend(loc="best", fontsize=8)
         plt.grid(alpha=0.3)
         plt.tight_layout()
-        plt.savefig(figures_dir / "multi_agent_ablation_curves.png", dpi=180)
+        plt.savefig(figures_dir / filename, dpi=180)
         plt.close()
     except Exception as exc:
         logger.warning(f"Could not save ablation plot: {exc}")
@@ -228,11 +235,44 @@ def run_multi_agent_ablation(
         nav_curves["M3_ML_Regime_Hysteresis"] = res_m3.daily_nav
         metrics_rows.append({"strategy": "M3_ML_Regime_Hysteresis", **res_m3.metrics})
 
+    ml_prior_name = "pred_ML_Logistic" if "pred_ML_Logistic" in merged.columns else None
+
+    # When running Live LLM mode, also include deterministic Rule M4 & M5 on the exact same OOS window
+    if mode == "llm":
+        for r_label, r_prior in [("M4_MultiAgent_rule", None), ("M5_Hybrid_ML_MultiAgent_rule", ml_prior_name)]:
+            orch_r = MultiAgentOrchestrator(mode="rule")
+            df_r, _ = _evaluate_orchestrator_on_dates(
+                orchestrator=orch_r,
+                panel_df=merged,
+                rebalance_dates=rebalance_dates,
+                fundamental_df=None,
+                news_df=news_df,
+                ml_prior_col=r_prior,
+            )
+            sig_r = allocate_weights_with_hysteresis(
+                df_r,
+                rebalance_dates=rebalance_dates,
+                score_col="judge_score",
+                exposure_col="max_equity_exposure",
+                top_k=2,
+                entry_threshold=0.06,
+                hold_threshold=-0.10,
+                switch_margin=0.22,
+            )
+            res_r = run_backtest(oos_market, sig_r, bt_cfg)
+            nav_curves[r_label] = res_r.daily_nav
+            metrics_rows.append({"strategy": r_label, **res_r.metrics})
+
+    workers = 1
+    use_batch_day = mode == "llm"
+
     # M4: Multi-Agent (without ML prior)
     orch_m4 = MultiAgentOrchestrator(
         mode=mode,
         llm_client=llm_client,
-        judge_llm_client=judge_llm_client,
+        judge_llm_client=llm_client,
+        max_workers=workers,
+        batch_day_llm=use_batch_day,
     )  # type: ignore[arg-type]
     df_m4, snaps_m4 = _evaluate_orchestrator_on_dates(
         orchestrator=orch_m4,
@@ -261,6 +301,8 @@ def run_multi_agent_ablation(
         mode=mode,
         llm_client=llm_client,
         judge_llm_client=judge_llm_client,
+        max_workers=workers,
+        batch_day_llm=use_batch_day,
     )  # type: ignore[arg-type]
     ckpt_path = out_logs / f"multi_agent_traces_m5_{mode}.jsonl" if mode == "llm" else None
     df_m5, snaps_m5 = _evaluate_orchestrator_on_dates(
@@ -269,7 +311,7 @@ def run_multi_agent_ablation(
         rebalance_dates=rebalance_dates,
         fundamental_df=None,
         news_df=news_df,
-        ml_prior_col="pred_ML_Logistic" if "pred_ML_Logistic" in merged.columns else None,
+        ml_prior_col=ml_prior_name,
         checkpoint_jsonl=ckpt_path,
     )
     sig_m5 = allocate_weights_with_hysteresis(
@@ -287,10 +329,21 @@ def run_multi_agent_ablation(
     metrics_rows.append({"strategy": f"M5_Hybrid_ML_MultiAgent_{mode}", **res_m5.metrics})
 
     metrics_df = pd.DataFrame(metrics_rows)
-    metrics_df.to_csv(out_tables / "multi_agent_ablation_metrics.csv", index=False, encoding="utf-8-sig")
-    df_m5.to_csv(out_tables / "multi_agent_decisions_m5.csv", index=False, encoding="utf-8-sig")
+    if mode == "llm" or (max_rebalance_dates is not None and max_rebalance_dates > 0):
+        metrics_csv = out_tables / f"multi_agent_live_{mode}_benchmark.csv"
+        decisions_csv = out_tables / f"multi_agent_decisions_m5_{mode}.csv"
+        fig_name = f"multi_agent_live_{mode}_curves.png"
+        fig_title = f"Head-to-Head OOS Benchmark: Rule vs Live LLM Multi-Agent ({len(rebalance_dates)} Rebalance Periods)"
+    else:
+        metrics_csv = out_tables / "multi_agent_ablation_metrics.csv"
+        decisions_csv = out_tables / "multi_agent_decisions_m5.csv"
+        fig_name = "multi_agent_ablation_curves.png"
+        fig_title = "Ablation Study: Benchmarks vs ML vs Regime-Gated Multi-Agent (HOSE OOS)"
+
+    metrics_df.to_csv(metrics_csv, index=False, encoding="utf-8-sig")
+    df_m5.to_csv(decisions_csv, index=False, encoding="utf-8-sig")
     save_snapshots_jsonl(snaps_m5, out_logs / f"multi_agent_traces_m5_{mode}.jsonl")
-    _save_ablation_plot(nav_curves, out_figs)
+    _save_ablation_plot(nav_curves, out_figs, filename=fig_name, title=fig_title)
 
     logger.info(
         f"Multi-Agent ablation ({mode}) completed on {len(rebalance_dates)} rebalance dates; "
@@ -310,15 +363,23 @@ def main() -> None:
     parser.add_argument("--no-news", action="store_true", help="Disable news input for clean ablation")
     args = parser.parse_args()
 
-    metrics_df, _, snaps = run_multi_agent_ablation(
-        mode=args.mode,
-        provider=args.provider,
-        model_name=args.model,
-        judge_model_name=args.judge_model,
-        max_rebalance_dates=args.max_dates,
-        news_path=args.news_path,
-        use_news=not args.no_news,
-    )
+    try:
+        metrics_df, _, snaps = run_multi_agent_ablation(
+            mode=args.mode,
+            provider=args.provider,
+            model_name=args.model,
+            judge_model_name=args.judge_model,
+            max_rebalance_dates=args.max_dates,
+            news_path=args.news_path,
+            use_news=not args.no_news,
+        )
+    except LLMQuotaExhaustedError as exc:
+        logger.error(
+            "Dừng thực nghiệm do hết quota LLM. Chạy lại cùng lệnh sau khi quota reset "
+            "(các kỳ đã hoàn thành sẽ đọc từ cache) hoặc đổi --judge-model. Chi tiết: "
+            f"{exc}"
+        )
+        raise SystemExit(2)
     cols = [
         "strategy", "total_return", "cagr", "sharpe_ratio", "sortino_ratio",
         "max_drawdown", "excess_return", "n_executed_trades", "total_costs_pct",

@@ -74,3 +74,18 @@ class MultiAgentSnapshot(BaseModel):
     news: NewsSentimentSignal
     regime: RegimeSignal
     judge: JudgeDecision
+
+
+class DaySpecialistBatch(BaseModel):
+    """Cross-sectional specialist evaluation across all tickers on one session."""
+
+    as_of: str
+    technical_signals: List[TechnicalSignal]
+    news_signals: List[NewsSentimentSignal]
+
+
+class DayJudgeBatch(BaseModel):
+    """Cross-sectional Portfolio Committee Judge decisions across all tickers on one session."""
+
+    as_of: str
+    decisions: List[JudgeDecision]

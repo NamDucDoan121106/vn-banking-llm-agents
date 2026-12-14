@@ -14,6 +14,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Type, TypeVar, Union
 
@@ -28,6 +30,18 @@ from src.utils.paths import ROOT_DIR
 TModel = TypeVar("TModel", bound=BaseModel)
 
 logger = setup_logger("llm_client")
+
+_GEMINI_RATE_LOCK = threading.Lock()
+_GEMINI_LAST_CALL_TS: Dict[str, float] = {}
+_GEMINI_EXHAUSTED_MODELS: Dict[str, str] = {}
+
+
+class LLMQuotaExhaustedError(RuntimeError):
+    """Raised when a provider reports a long-horizon (e.g. per-day) quota exhaustion.
+
+    Waiting for such quotas to reset (often hours) must never block an experiment;
+    callers should fail fast, switch to a fallback model, or resume later from cache.
+    """
 
 
 class LLMClient:
@@ -179,32 +193,102 @@ class LLMClient:
             raise
 
     def _call_gemini(self, prompt: str, system_prompt: str, json_mode: bool) -> str:
-        """Gọi Gemini API qua REST interface."""
+        """Gọi Gemini API qua REST interface với xác thực header bảo mật và tự động backoff 429/5xx."""
         if not self.api_key:
             raise ValueError("Chưa thiết lập GEMINI_API_KEY trong .env!")
 
-        model = self.model_name if "gemini" in self.model_name else "gemini-2.5-flash"
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.api_key}"
+        model = self.model_name if "gemini" in self.model_name else "gemini-3-flash-preview"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        headers = {
+            "x-goog-api-key": self.api_key,
+            "Content-Type": "application/json",
+        }
 
         contents = [
             {"role": "user", "parts": [{"text": f"HƯỚNG DẪN HỆ THỐNG:\n{system_prompt}\n\nYÊU CẦU:\n{prompt}"}]}
         ]
-        payload: Dict[str, Any] = {
-            "contents": contents,
-            "generationConfig": {
-                "temperature": self.temperature,
-            }
+        gen_cfg: Dict[str, Any] = {
+            "temperature": self.temperature,
         }
         if json_mode:
-            payload["generationConfig"]["responseMimeType"] = "application/json"
+            gen_cfg["responseMimeType"] = "application/json"
+            if any(tag in model for tag in ("gemini-2.5-flash", "gemini-3-flash", "gemini-3.1-flash")):
+                gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
 
-        res = requests.post(url, json=payload, timeout=60)
-        res.raise_for_status()
-        data = res.json()
-        try:
-            return data["candidates"][0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError):
-            raise ValueError(f"Cấu trúc phản hồi từ Gemini không hợp lệ: {data}")
+        payload: Dict[str, Any] = {
+            "contents": contents,
+            "generationConfig": gen_cfg,
+        }
+
+        min_gap = float(os.getenv("GEMINI_MIN_INTERVAL_SEC", "4.2"))
+        max_retry_wait = float(os.getenv("GEMINI_MAX_RETRY_WAIT_SEC", "120"))
+        backoff_schedule = (6.0, 15.0, 30.0, 45.0, 65.0)
+        last_exc: Optional[Exception] = None
+
+        if model in _GEMINI_EXHAUSTED_MODELS:
+            raise LLMQuotaExhaustedError(_GEMINI_EXHAUSTED_MODELS[model])
+
+        for attempt in range(len(backoff_schedule) + 1):
+            with _GEMINI_RATE_LOCK:
+                now = time.monotonic()
+                prev = _GEMINI_LAST_CALL_TS.get(model, 0.0)
+                wait_gap = min_gap - (now - prev)
+                if wait_gap > 0:
+                    time.sleep(wait_gap)
+                _GEMINI_LAST_CALL_TS[model] = time.monotonic()
+
+            try:
+                res = requests.post(url, headers=headers, json=payload, timeout=60)
+                if res.status_code == 400 and "thinkingConfig" in payload.get("generationConfig", {}):
+                    payload["generationConfig"].pop("thinkingConfig", None)
+                    res = requests.post(url, headers=headers, json=payload, timeout=60)
+
+                if res.status_code in {429, 500, 502, 503, 504} and attempt < len(backoff_schedule):
+                    retry_after = res.headers.get("Retry-After")
+                    delay_match = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', res.text or "")
+                    if delay_match:
+                        wait_s = max(float(delay_match.group(1)) + 1.5, backoff_schedule[attempt])
+                    elif retry_after and retry_after.isdigit():
+                        wait_s = float(retry_after) + 1.0
+                    else:
+                        wait_s = backoff_schedule[attempt]
+                    is_daily = res.status_code == 429 and "PerDay" in (res.text or "")
+                    if res.status_code == 429 and (is_daily or wait_s > max_retry_wait):
+                        msg = (
+                            f"Gemini model '{model}' đã hết quota (yêu cầu chờ {wait_s:.0f}s, "
+                            f"daily={is_daily}). Dừng ngay thay vì treo tiến trình; các phản hồi "
+                            "đã gọi thành công vẫn nằm trong cache .cache/llm để chạy tiếp sau."
+                        )
+                        _GEMINI_EXHAUSTED_MODELS[model] = msg
+                        logger.error(msg)
+                        raise LLMQuotaExhaustedError(msg)
+                    logger.warning(
+                        f"Gemini HTTP {res.status_code} ({model}), tạm chờ {wait_s:.1f}s trước lần thử {attempt + 2}..."
+                    )
+                    time.sleep(wait_s)
+                    continue
+
+                if res.status_code != 200:
+                    raise RuntimeError(f"Gemini API HTTP {res.status_code} cho model '{model}': {res.text[:300]}")
+
+                data = res.json()
+                parts = data["candidates"][0]["content"]["parts"]
+                non_thought = [p["text"] for p in parts if not p.get("thought") and "text" in p]
+                if non_thought:
+                    return non_thought[-1]
+                return parts[-1]["text"]
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_exc = exc
+                if attempt < len(backoff_schedule):
+                    wait_s = backoff_schedule[attempt]
+                    logger.warning(f"Gemini kết nối chậm/timeout ({model}), thử lại sau {wait_s:.1f}s...")
+                    time.sleep(wait_s)
+                    continue
+                raise
+            except (KeyError, IndexError) as exc:
+                raise ValueError(f"Cấu trúc phản hồi từ Gemini không hợp lệ: {data}") from exc
+
+        raise RuntimeError(f"Gọi Gemini thất bại sau nhiều lần thử: {last_exc}")
 
     def _call_openai(self, prompt: str, system_prompt: str, json_mode: bool) -> str:
         """Gọi OpenAI-compatible Chat Completions API."""

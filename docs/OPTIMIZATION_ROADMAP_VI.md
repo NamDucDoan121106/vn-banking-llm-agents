@@ -120,22 +120,23 @@ Sau khi `src/data/news.py` đã được nâng `max_pages=120` và sửa bộ l�
 
 ---
 
-### Bước 4 (Ưu tiên P1): Thực thi Thí nghiệm LLM Multi-Agent Thực Tế (`--mode llm`)
-Đề tài mang tên **"Vietnamese Banking Stocks & LLM Multi-Agent"**, do đó bắt buộc phải có bảng kết quả chạy LLM thật (`mode="llm"`) so sánh trực tiếp với `mode="rule"` và `ML Baselines`:
-1. **Chiến lược phân tầng mô hình trong `config/config.yaml`:**
-   - `roles.agent`: Dùng mô hình nhanh, chi phí thấp (`qwen2.5:3b` qua Ollama GPU hoặc `gemini-2.5-flash` qua API) để trích xuất tín hiệu `TechnicalSignal` và `NewsSentimentSignal`.
-   - `roles.judge`: Dùng mô hình suy luận tốt hơn (`qwen2.5:7b` hoặc `gemini-2.5-flash` / `gemini-2.5-pro`) làm `JudgeAgent` tổng hợp mâu thuẫn giữa các tác tử.
-2. **Thiết kế thí nghiệm 2 tầng để tiết kiệm thời gian & chi phí API:**
-   - **Tầng 1 (Full History Rule + ML Ablation — 1.172 phiên OOS, 235 kỳ rebalance):** Chạy `M1, M2, M3, M4_rule, M5_rule`.
-   - **Tầng 2 (Live LLM Out-of-Sample Evaluation — 52 đến 75 kỳ rebalance gần nhất, tương đương ~1–1.5 năm OOS 2025–2026, ~364–525 quyết định cổ phiếu):**
+### Bước 4 (Ưu tiên P1): Thực thi Thí nghiệm LLM Multi-Agent Thực Tế (`--mode llm`) — ĐÃ HOÀN TẤT (14/12/2026)
+Đề tài mang tên **"Vietnamese Banking Stocks & LLM Multi-Agent"**, do đó đã hoàn tất đối chứng chạy LLM thật (`mode="llm"`) trên cửa sổ 60 kỳ rebalance OOS gần nhất (`2025-07-22 → 2026-09-29`, 297 phiên, 420 traces) so sánh trực tiếp với `mode="rule"` và `ML Baselines`:
+1. **Cấu hình & tối ưu kỹ thuật đã triển khai:**
+   - Sử dụng `gemini-3.1-flash-lite` cho cả `TechnicalAgent`/`NewsSentimentAgent` lẫn `JudgeAgent`, kết hợp **gom batch theo ngày (`batch_day_llm=True`)**, **SHA-256 Disk Cache** tại `.cache/llm/`, và cơ chế **fail-fast khi hết quota ngày (`LLMQuotaExhaustedError`)** trong `src/llm/client.py` thay vì treo tiến trình chờ hàng giờ.
+   - Chẩn đoán xếp hạng bằng `src/reporting/llm_rank_diagnostics.py` (`outputs/tables/live_llm_vs_rule_rank_diagnostics.csv`).
+2. **Lệnh tái lập thí nghiệm 2 tầng:**
+   - **Tầng 1 (Full History Rule + ML Ablation — 1.172 phiên OOS, 235 kỳ rebalance):** `M1, M2, M3, M4_rule, M5_rule`.
+   - **Tầng 2 (Live LLM Out-of-Sample Evaluation — 60 kỳ rebalance 2025–2026):**
      ```powershell
-     # Chạy thử 5 kỳ gần nhất trước để kiểm tra cache JSON và chất lượng lập luận tiếng Việt
-     .\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-2.5-flash --max-dates 5
-
-     # Sau khi kiểm tra trace trong outputs/logs/multi_agent_traces_m5_llm.jsonl, mở rộng lên 60 kỳ (2025-2026)
-     .\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-2.5-flash --max-dates 60
+     .\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-3.1-flash-lite --judge-model gemini-3.1-flash-lite --max-dates 5
+     .\.venv\Scripts\python.exe -m src.experiments.multi_agent --mode llm --provider gemini --model gemini-3.1-flash-lite --judge-model gemini-3.1-flash-lite --max-dates 60
+     .\.venv\Scripts\python.exe -m src.reporting.llm_rank_diagnostics
      ```
-   - Nhờ cơ chế **SHA-256 Disk Cache** trong `.cache/llm/`, mọi phản hồi đã gọi đều được lưu vĩnh viễn trên đĩa — nếu ngắt giữa chừng và chạy lại sẽ không tốn lại quota API.
+3. **Kết quả thực nghiệm OOS 60 kỳ (`outputs/tables/multi_agent_live_llm_benchmark.csv`):**
+   - `M5_Hybrid_ML_MultiAgent_rule`: **+10.48%** (`Sharpe = 0.350`, `Sortino = 0.503`) vs `M4_MultiAgent_rule`: **+9.56%** (`Sharpe = 0.317`) vs `M1_BuyHold_7Banks`: **+6.38%** (`Sharpe = 0.215`).
+   - `M4_MultiAgent_llm`: **-23.44%** (`Sharpe = -1.290`) → khi ghép thêm ML Prior ở `M5_Hybrid_ML_MultiAgent_llm` cải thiện **+16.17 điểm phần trăm** lên **-7.27%** (`Sharpe = -0.310`, giảm số lệnh từ `163` xuống `125`).
+   - Chẩn đoán Rank IC trên 59 kỳ có `fwd5`: `M5_llm` đạt `meanRankIC = -0.1021` (`t = -1.90`, `hit = 38.98%`, `top2_excess_5d = -0.2855%`, `techRankIC = -0.0785`; phân bổ `REDUCE: 180, HOLD: 164, BUY: 76`) kém hơn `M5_rule` (`meanRankIC = -0.0630`, `t = -1.18`, `hit = 42.37%`, `top2_excess_5d = -0.0441%`, `techRankIC = -0.0200`; `REDUCE: 241, BUY: 120, HOLD: 59`). Kết quả được giữ nguyên không tinh chỉnh ngược prompt để bảo toàn kỷ luật OOS.
 
 ---
 
