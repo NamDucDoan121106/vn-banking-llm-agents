@@ -123,10 +123,12 @@ def run_multi_agent_ablation(
     judge_model_name: Optional[str] = None,
     max_rebalance_dates: Optional[int] = None,
     decision_every_n_days: Optional[int] = None,
+    top_k: Optional[int] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, List[MultiAgentSnapshot]]:
     """Run end-to-end M1..M5 ablation over the Walk-Forward OOS period."""
     cfg = load_config()
     rebal_n = int(decision_every_n_days or cfg.get("trading", {}).get("decision_every_n_days", 5))
+    eff_top_k = int(top_k or cfg.get("trading", {}).get("top_k", 3))
 
     src_tech = Path(tech_path) if tech_path else RESEARCH_DATA_DIR / "technical_features_v1_1.parquet"
     src_oos = Path(oos_pred_path) if oos_pred_path else TABLES_DIR / "track_a_oos_predictions.parquet"
@@ -212,7 +214,7 @@ def run_multi_agent_ablation(
             rebalance_dates=rebalance_dates,
             score_col="pred_ML_Logistic",
             exposure_col="_no_cap",
-            top_k=2,
+            top_k=eff_top_k,
             entry_threshold=0.0,
             hold_threshold=0.0,
             switch_margin=0.0,
@@ -226,7 +228,7 @@ def run_multi_agent_ablation(
             rebalance_dates=rebalance_dates,
             score_col="pred_ML_Logistic",
             exposure_col="max_equity_exposure",
-            top_k=2,
+            top_k=eff_top_k,
             entry_threshold=0.01,
             hold_threshold=-0.015,
             switch_margin=0.04,
@@ -254,7 +256,7 @@ def run_multi_agent_ablation(
                 rebalance_dates=rebalance_dates,
                 score_col="judge_score",
                 exposure_col="max_equity_exposure",
-                top_k=2,
+                top_k=eff_top_k,
                 entry_threshold=0.06,
                 hold_threshold=-0.10,
                 switch_margin=0.22,
@@ -287,7 +289,7 @@ def run_multi_agent_ablation(
         rebalance_dates=rebalance_dates,
         score_col="judge_score",
         exposure_col="max_equity_exposure",
-        top_k=2,
+        top_k=eff_top_k,
         entry_threshold=0.06,
         hold_threshold=-0.10,
         switch_margin=0.22,
@@ -319,7 +321,7 @@ def run_multi_agent_ablation(
         rebalance_dates=rebalance_dates,
         score_col="judge_score",
         exposure_col="max_equity_exposure",
-        top_k=2,
+        top_k=eff_top_k,
         entry_threshold=0.06,
         hold_threshold=-0.10,
         switch_margin=0.22,
@@ -359,6 +361,7 @@ def main() -> None:
     parser.add_argument("--model", default=None)
     parser.add_argument("--judge-model", default=None)
     parser.add_argument("--max-dates", type=int, default=None)
+    parser.add_argument("--top-k", type=int, default=None, help="Max positions held simultaneously")
     parser.add_argument("--news-path", type=Path, default=None)
     parser.add_argument("--no-news", action="store_true", help="Disable news input for clean ablation")
     args = parser.parse_args()
@@ -370,6 +373,7 @@ def main() -> None:
             model_name=args.model,
             judge_model_name=args.judge_model,
             max_rebalance_dates=args.max_dates,
+            top_k=args.top_k,
             news_path=args.news_path,
             use_news=not args.no_news,
         )

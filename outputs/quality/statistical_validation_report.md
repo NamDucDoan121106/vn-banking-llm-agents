@@ -4,9 +4,9 @@
 ```text
                 strategy  n_sessions  sharpe_strategy  sharpe_vnindex  delta_sharpe_vs_vni  delta_sharpe_ci95_low  delta_sharpe_ci95_high  boot_pvalue_vs_vni  ann_active_ret_vs_vni  nw_t_stat_vs_vni  nw_pvalue_vs_vni  ann_active_ret_vs_buyhold  nw_t_stat_vs_buyhold
        M1_BuyHold_7Banks        1172         0.331298        0.129454             0.201844              -0.287405                0.720415            0.221333               0.053157          0.936386          0.349074                   0.000000              0.000000
-M2_ML_Logistic_PosFilter        1172         0.063804        0.129454            -0.065650              -0.926304                0.776758            0.570667              -0.010246         -0.112681          0.910283                  -0.063402             -0.812631
- M3_ML_Regime_Hysteresis        1172         0.218442        0.129454             0.088988              -0.870955                1.051138            0.418000               0.010053          0.112707          0.910263                  -0.043103             -0.505176
- M5_Hybrid_ML_MultiAgent        1172         0.400393        0.129454             0.270939              -0.719909                1.227381            0.288667               0.041080          0.454626          0.649379                  -0.012076             -0.143729
+M2_ML_Logistic_PosFilter        1172         0.114076        0.129454            -0.015378              -0.860991                0.801198            0.513333               0.001162          0.013485          0.989241                  -0.051995             -0.702205
+ M3_ML_Regime_Hysteresis        1172         0.244739        0.129454             0.115285              -0.839499                1.033955            0.393333               0.013241          0.152448          0.878834                  -0.039916             -0.477307
+ M5_Hybrid_ML_MultiAgent        1172         0.476732        0.129454             0.347278              -0.601284                1.278125            0.226667               0.051004          0.582535          0.560207                  -0.002153             -0.026261
 ```
 
 ## 2. Four-State VN-Index Regime Attribution
@@ -16,18 +16,18 @@ M2_ML_Logistic_PosFilter        1172         0.063804        0.129454           
        M1_BuyHold_7Banks BULL_VOLATILE          36       0.030717    0.213489        0.196878           0.016611        0.285392       0.642935             1.000000
        M1_BuyHold_7Banks      SIDEWAYS         339       0.289249   -0.057441       -0.022906          -0.034535        0.178597      -0.489600             0.997050
        M1_BuyHold_7Banks   BEAR_STRESS         339       0.289249   -0.413984       -0.566786           0.152801        0.336411      -1.319769             1.000000
-M2_ML_Logistic_PosFilter     BULL_CALM         458       0.390785    0.600952        0.563031           0.037921        0.198459       2.876924             0.783843
-M2_ML_Logistic_PosFilter BULL_VOLATILE          36       0.030717   -0.577853        0.196878          -0.774731        0.378869      -1.604387             0.972222
-M2_ML_Logistic_PosFilter      SIDEWAYS         339       0.289249   -0.114385       -0.022906          -0.091480        0.198931      -0.725806             0.796460
-M2_ML_Logistic_PosFilter   BEAR_STRESS         339       0.289249   -0.479688       -0.566786           0.087097        0.295655      -1.723931             0.684366
- M3_ML_Regime_Hysteresis     BULL_CALM         458       0.390785    0.505250        0.563031          -0.057781        0.188966       2.515010             0.722131
- M3_ML_Regime_Hysteresis BULL_VOLATILE          36       0.030717   -0.829913        0.196878          -1.026791        0.339078      -2.536030             0.671995
- M3_ML_Regime_Hysteresis      SIDEWAYS         339       0.289249   -0.153807       -0.022906          -0.130901        0.133986      -1.371841             0.460532
- M3_ML_Regime_Hysteresis   BEAR_STRESS         339       0.289249   -0.214024       -0.566786           0.352762        0.108525      -2.248552             0.218635
- M5_Hybrid_ML_MultiAgent     BULL_CALM         458       0.390785    0.541150        0.563031          -0.021881        0.194045       2.634181             0.733135
- M5_Hybrid_ML_MultiAgent BULL_VOLATILE          36       0.030717   -0.847443        0.196878          -1.044321        0.338862      -2.589378             0.672089
- M5_Hybrid_ML_MultiAgent      SIDEWAYS         339       0.289249   -0.099438       -0.022906          -0.076532        0.138199      -0.936605             0.461483
- M5_Hybrid_ML_MultiAgent   BEAR_STRESS         339       0.289249   -0.207767       -0.566786           0.359019        0.109308      -2.175194             0.225430
+M2_ML_Logistic_PosFilter     BULL_CALM         458       0.390785    0.568071        0.563031           0.005040        0.188879       2.848758             0.783843
+M2_ML_Logistic_PosFilter BULL_VOLATILE          36       0.030717   -0.609470        0.196878          -0.806348        0.363043      -1.761417             0.972222
+M2_ML_Logistic_PosFilter      SIDEWAYS         339       0.289249   -0.130087       -0.022906          -0.107182        0.194019      -0.825110             0.796460
+M2_ML_Logistic_PosFilter   BEAR_STRESS         339       0.289249   -0.376766       -0.566786           0.190019        0.295461      -1.376718             0.684366
+ M3_ML_Regime_Hysteresis     BULL_CALM         458       0.390785    0.501289        0.563031          -0.061742        0.181520       2.596354             0.722161
+ M3_ML_Regime_Hysteresis BULL_VOLATILE          36       0.030717   -0.686576        0.196878          -0.883453        0.326743      -2.193084             0.672409
+ M3_ML_Regime_Hysteresis      SIDEWAYS         339       0.289249   -0.165907       -0.022906          -0.143001        0.131479      -1.490024             0.460659
+ M3_ML_Regime_Hysteresis   BEAR_STRESS         339       0.289249   -0.200775       -0.566786           0.366011        0.110365      -2.091019             0.218646
+ M5_Hybrid_ML_MultiAgent     BULL_CALM         458       0.390785    0.554016        0.563031          -0.009015        0.184312       2.843090             0.733148
+ M5_Hybrid_ML_MultiAgent BULL_VOLATILE          36       0.030717   -0.670628        0.196878          -0.867506        0.325700      -2.151144             0.672412
+ M5_Hybrid_ML_MultiAgent      SIDEWAYS         339       0.289249   -0.117322       -0.022906          -0.094416        0.134789      -1.092978             0.461520
+ M5_Hybrid_ML_MultiAgent   BEAR_STRESS         339       0.289249   -0.191734       -0.566786           0.375052        0.110717      -2.002700             0.225471
 ```
 
 ## 3. HOSE Transaction-Cost & Slippage Sensitivity Grid (30 / 50 / 80 bps RT)
@@ -36,13 +36,21 @@ M2_ML_Logistic_PosFilter   BEAR_STRESS         339       0.289249   -0.479688   
        M1_BuyHold_7Banks  Low_30bps_RT            30.0      0.454493  0.083891      0.332202     -0.418957      0.200239         0.000999                  7
        M1_BuyHold_7Banks Base_50bps_RT            50.0      0.453041  0.083659      0.331298     -0.418957      0.199683         0.001996                  7
        M1_BuyHold_7Banks High_80bps_RT            80.0      0.450869  0.083310      0.329944     -0.418957      0.198851         0.003488                  7
-M2_ML_Logistic_PosFilter  Low_30bps_RT            30.0      0.315217  0.060685      0.240733     -0.404098      0.150174         0.313539                468
-M2_ML_Logistic_PosFilter Base_50bps_RT            50.0      0.080274  0.016741      0.063804     -0.424635      0.039424         0.469527                468
-M2_ML_Logistic_PosFilter High_80bps_RT            80.0     -0.195725 -0.045754     -0.199998     -0.455623     -0.100421         0.643506                468
- M3_ML_Regime_Hysteresis  Low_30bps_RT            30.0      0.399859  0.075005      0.341924     -0.293661      0.255415         0.157095                413
- M3_ML_Regime_Hysteresis Base_50bps_RT            50.0      0.275351  0.053688      0.218442     -0.309229      0.173620         0.248670                413
- M3_ML_Regime_Hysteresis High_80bps_RT            80.0      0.109047  0.022504      0.034460     -0.331945      0.067794         0.368847                413
- M5_Hybrid_ML_MultiAgent  Low_30bps_RT            30.0      0.623317  0.109789      0.530083     -0.296199      0.370659         0.182151                420
- M5_Hybrid_ML_MultiAgent Base_50bps_RT            50.0      0.469371  0.086266      0.400393     -0.311364      0.277058         0.286931                420
- M5_Hybrid_ML_MultiAgent High_80bps_RT            80.0      0.265391  0.051914      0.206947     -0.333508      0.155659         0.422651                420
+M2_ML_Logistic_PosFilter  Low_30bps_RT            30.0      0.381567  0.071969      0.286112     -0.411748      0.174790         0.318210                576
+M2_ML_Logistic_PosFilter Base_50bps_RT            50.0      0.145958  0.029727      0.114076     -0.430728      0.069016         0.479008                576
+M2_ML_Logistic_PosFilter High_80bps_RT            80.0     -0.134134 -0.030493     -0.142681     -0.459539     -0.066356         0.661175                576
+ M3_ML_Regime_Hysteresis  Low_30bps_RT            30.0      0.425207  0.079161      0.371478     -0.296002      0.267436         0.158677                521
+ M3_ML_Regime_Hysteresis Base_50bps_RT            50.0      0.298685  0.057804      0.244739     -0.311364      0.185648         0.251112                521
+ M3_ML_Regime_Hysteresis High_80bps_RT            80.0      0.129682  0.026565      0.055814     -0.333780      0.079589         0.372342                521
+ M5_Hybrid_ML_MultiAgent  Low_30bps_RT            30.0      0.707085  0.121860      0.610921     -0.295113      0.412928         0.189368                535
+ M5_Hybrid_ML_MultiAgent Base_50bps_RT            50.0      0.545534  0.098133      0.476732     -0.310433      0.316118         0.298196                535
+ M5_Hybrid_ML_MultiAgent High_80bps_RT            80.0      0.331459  0.063488      0.276448     -0.332788      0.190776         0.439024                535
+```
+
+## 4. Portfolio Concentration Sensitivity (`top_k` = 2, 3, 4 on M5)
+```text
+               strategy  top_k  total_return     cagr  sharpe_ratio  sortino_ratio  max_drawdown  calmar_ratio  n_executed_trades  total_costs_pct
+M5_Hybrid_ML_MultiAgent      2      0.469371 0.086266      0.400393       0.581280     -0.311364      0.277058                420         0.286931
+M5_Hybrid_ML_MultiAgent      3      0.545534 0.098133      0.476732       0.693162     -0.310433      0.316118                535         0.298196
+M5_Hybrid_ML_MultiAgent      4      0.467547 0.085976      0.413309       0.591392     -0.325357      0.264250                617         0.295586
 ```

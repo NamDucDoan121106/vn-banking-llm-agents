@@ -220,6 +220,44 @@ def run_cost_sensitivity_grid(
     return pd.DataFrame(rows)
 
 
+def compute_topk_sensitivity(
+    market_df: pd.DataFrame,
+    m5_dec: pd.DataFrame,
+    rebalance_dates: List[pd.Timestamp],
+    ks: Tuple[int, ...] = (2, 3, 4),
+) -> pd.DataFrame:
+    """Evaluate M5_Hybrid_ML_MultiAgent concentration sensitivity across `top_k` values."""
+    from src.agents.orchestrator import allocate_weights_with_hysteresis
+
+    cfg = BacktestConfig(allow_unverified_fundamentals=False)
+    rows: List[Dict[str, Any]] = []
+    for k in ks:
+        sig = allocate_weights_with_hysteresis(
+            m5_dec,
+            rebalance_dates=rebalance_dates,
+            score_col="judge_score",
+            exposure_col="max_equity_exposure",
+            top_k=int(k),
+            entry_threshold=0.06,
+            hold_threshold=-0.10,
+            switch_margin=0.22,
+        )
+        m = run_backtest(market_df, sig, cfg).metrics
+        rows.append({
+            "strategy": "M5_Hybrid_ML_MultiAgent",
+            "top_k": int(k),
+            "total_return": m["total_return"],
+            "cagr": m["cagr"],
+            "sharpe_ratio": m["sharpe_ratio"],
+            "sortino_ratio": m["sortino_ratio"],
+            "max_drawdown": m["max_drawdown"],
+            "calmar_ratio": m["calmar_ratio"],
+            "n_executed_trades": m["n_executed_trades"],
+            "total_costs_pct": m["total_costs_pct"],
+        })
+    return pd.DataFrame(rows)
+
+
 def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Generate Newey-West, Block Bootstrap, Regime Attribution, and Cost Sensitivity tables."""
     from src.agents.orchestrator import allocate_weights_with_hysteresis
@@ -228,6 +266,7 @@ def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
 
     cfg = load_config()
     rebal_n = int(cfg.get("trading", {}).get("decision_every_n_days", 5))
+    eff_top_k = int(cfg.get("trading", {}).get("top_k", 3))
 
     tech_df = pd.read_parquet(RESEARCH_DATA_DIR / "technical_features_v1_1.parquet")
     tech_df["date"] = pd.to_datetime(tech_df["date"]).dt.normalize()
@@ -264,7 +303,7 @@ def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
             rebalance_dates=rebalance_dates,
             score_col="pred_ML_Logistic",
             exposure_col="_no_cap",
-            top_k=2,
+            top_k=eff_top_k,
             entry_threshold=0.0,
             hold_threshold=0.0,
             switch_margin=0.0,
@@ -274,7 +313,7 @@ def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
             rebalance_dates=rebalance_dates,
             score_col="pred_ML_Logistic",
             exposure_col="max_equity_exposure",
-            top_k=2,
+            top_k=eff_top_k,
             entry_threshold=0.01,
             hold_threshold=-0.015,
             switch_margin=0.04,
@@ -285,7 +324,7 @@ def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
         rebalance_dates=rebalance_dates,
         score_col="judge_score",
         exposure_col="max_equity_exposure",
-        top_k=2,
+        top_k=eff_top_k,
         entry_threshold=0.06,
         hold_threshold=-0.10,
         switch_margin=0.22,
@@ -326,12 +365,14 @@ def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
     sig_df = pd.DataFrame(sig_rows)
     attr_df = pd.concat(attr_pieces, ignore_index=True)
     cost_df = run_cost_sensitivity_grid(oos_market, strategy_signals)
+    topk_df = compute_topk_sensitivity(oos_market, m5_dec, rebalance_dates)
 
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
     QUALITY_DIR.mkdir(parents=True, exist_ok=True)
     sig_df.to_csv(TABLES_DIR / "statistical_significance_summary.csv", index=False, encoding="utf-8-sig")
     attr_df.to_csv(TABLES_DIR / "regime_attribution_summary.csv", index=False, encoding="utf-8-sig")
     cost_df.to_csv(TABLES_DIR / "cost_sensitivity_summary.csv", index=False, encoding="utf-8-sig")
+    topk_df.to_csv(TABLES_DIR / "topk_sensitivity_summary.csv", index=False, encoding="utf-8-sig")
 
     md = [
         "# Econometric Validation, Regime Attribution & Cost Sensitivity Report",
@@ -349,6 +390,11 @@ def run_full_statistical_report() -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
         "## 3. HOSE Transaction-Cost & Slippage Sensitivity Grid (30 / 50 / 80 bps RT)",
         "```text",
         cost_df.to_string(index=False),
+        "```",
+        "",
+        "## 4. Portfolio Concentration Sensitivity (`top_k` = 2, 3, 4 on M5)",
+        "```text",
+        topk_df.to_string(index=False),
         "```",
     ]
     (QUALITY_DIR / "statistical_validation_report.md").write_text("\n".join(md), encoding="utf-8")

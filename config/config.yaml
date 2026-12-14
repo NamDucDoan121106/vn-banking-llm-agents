@@ -16,6 +16,8 @@ dates:
 trading:
   horizon_h: 5
   decision_every_n_days: 5
+  top_k: 3
+
 data:
   prices_source: "kbs"
   fallback_sources:
