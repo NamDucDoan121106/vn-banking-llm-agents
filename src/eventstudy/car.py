@@ -16,12 +16,12 @@ import pandas as pd
 from scipy.stats import t as student_t
 
 from src.utils.logger import setup_logger
-from src.utils.paths import QUALITY_DIR, RESEARCH_DATA_DIR, ROOT_DIR, TABLES_DIR
+from src.utils.paths import FIGURES_DIR, QUALITY_DIR, RESEARCH_DATA_DIR, ROOT_DIR, TABLES_DIR
 
 logger = setup_logger("eventstudy_car")
 
 
-def run_market_model_event_study(
+def _compute_event_records(
     market_df: pd.DataFrame,
     events_df: pd.DataFrame,
     event_date_col: str = "event_date",
@@ -31,22 +31,8 @@ def run_market_model_event_study(
     estimation_sessions: int = 120,
     estimation_buffer: int = 10,
     min_estimation_obs: int = 60,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Compute per-event `CAR` and cross-sectional summary t-tests by `event_type`.
-
-    Args:
-        market_df: Panel containing `date`, `ticker`, `Close`, `VNI_Close`.
-        events_df: Table containing `ticker`, `event_date_col`, and optionally `event_type_col`.
-        event_date_col: Event date column (mapped to first trading session `>= event_date`).
-        event_type_col: Grouping label for summary statistics.
-        pre_days: Event window start offset (`-pre_days` sessions).
-        post_days: Event window end offset (`+post_days` sessions).
-        estimation_sessions: Number of historical sessions in OLS market-model window.
-        estimation_buffer: Gap sessions separating estimation window from `T_0` (>= `pre_days`).
-
-    Returns:
-        `(event_level_df, summary_by_type_df)`
-    """
+) -> Tuple[List[Dict[str, Any]], List[np.ndarray]]:
+    """Shared OLS market-model estimator returning event dicts and daily `AR(tau)` arrays."""
     mkt = market_df.copy()
     mkt["date"] = pd.to_datetime(mkt["date"]).dt.normalize()
     calendar = pd.DatetimeIndex(sorted(mkt["date"].unique()))
@@ -73,6 +59,7 @@ def run_market_model_event_study(
 
     gap = max(estimation_buffer, pre_days + 1)
     event_rows: List[Dict[str, Any]] = []
+    ar_paths: List[np.ndarray] = []
 
     for _, ev in ev_in.iterrows():
         ticker = str(ev["ticker"])
@@ -109,7 +96,7 @@ def run_market_model_event_study(
 
         ar = y_win - (alpha + beta * x_win)
         car_full = float(np.sum(ar))
-        car_post = float(np.sum(ar[pre_days:]))  # [0, +post_days]
+        car_post = float(np.sum(ar[pre_days:]))
         win_len = pre_days + post_days + 1
         scar = car_full / (sigma_eps * np.sqrt(win_len)) if (np.isfinite(sigma_eps) and sigma_eps > 1e-12) else np.nan
 
@@ -125,6 +112,34 @@ def run_market_model_event_study(
             f"car_m{pre_days}_to_p{post_days}": car_full,
             "scar": scar,
         })
+        ar_paths.append(ar)
+
+    return event_rows, ar_paths
+
+
+def run_market_model_event_study(
+    market_df: pd.DataFrame,
+    events_df: pd.DataFrame,
+    event_date_col: str = "event_date",
+    event_type_col: str = "event_type",
+    pre_days: int = 3,
+    post_days: int = 5,
+    estimation_sessions: int = 120,
+    estimation_buffer: int = 10,
+    min_estimation_obs: int = 60,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Compute per-event `CAR` and cross-sectional summary t-tests by `event_type`."""
+    event_rows, _ = _compute_event_records(
+        market_df=market_df,
+        events_df=events_df,
+        event_date_col=event_date_col,
+        event_type_col=event_type_col,
+        pre_days=pre_days,
+        post_days=post_days,
+        estimation_sessions=estimation_sessions,
+        estimation_buffer=estimation_buffer,
+        min_estimation_obs=min_estimation_obs,
+    )
 
     event_df = pd.DataFrame(event_rows)
     if event_df.empty:
@@ -155,6 +170,96 @@ def run_market_model_event_study(
     return event_df, pd.DataFrame(summary_rows)
 
 
+def _compute_car_curve_stats(
+    market_df: pd.DataFrame,
+    events_df: pd.DataFrame,
+    event_date_col: str,
+    pre_days: int = 3,
+    post_days: int = 5,
+    estimation_sessions: int = 120,
+    estimation_buffer: int = 10,
+    min_estimation_obs: int = 60,
+) -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, int]]:
+    """Return `(taus, mean_car_curve, se_car_curve, n_events)` over `[-pre_days, +post_days]`."""
+    if events_df.empty:
+        return None
+    _, ar_paths = _compute_event_records(
+        market_df=market_df,
+        events_df=events_df,
+        event_date_col=event_date_col,
+        pre_days=pre_days,
+        post_days=post_days,
+        estimation_sessions=estimation_sessions,
+        estimation_buffer=estimation_buffer,
+        min_estimation_obs=min_estimation_obs,
+    )
+    if not ar_paths:
+        return None
+    ar_mat = np.vstack(ar_paths)
+    car_mat = np.cumsum(ar_mat, axis=1)
+    taus = np.arange(-pre_days, post_days + 1)
+    mean_car = np.mean(car_mat, axis=0)
+    se_car = np.std(car_mat, axis=0, ddof=1) / np.sqrt(len(ar_paths)) if len(ar_paths) > 1 else np.zeros_like(mean_car)
+    return taus, mean_car, se_car, len(ar_paths)
+
+
+def _save_event_study_figure(
+    curve_specs: List[Tuple[str, Tuple[np.ndarray, np.ndarray, np.ndarray, int], str]],
+    bar_summary_df: pd.DataFrame,
+    out_path: Path,
+    pre_days: int = 3,
+    post_days: int = 5,
+) -> None:
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+        for label, (taus, mean_c, se_c, n_ev), color in curve_specs:
+            y_pct = mean_c * 100.0
+            se_pct = se_c * 100.0
+            axes[0].plot(taus, y_pct, marker="o", linewidth=1.9, color=color, label=f"{label} (n={n_ev})")
+            if n_ev > 1:
+                axes[0].fill_between(taus, y_pct - se_pct, y_pct + se_pct, color=color, alpha=0.14)
+        axes[0].axvline(0, color="#555555", linestyle="--", linewidth=1.0, label="Event Effective Session (t=0)")
+        axes[0].axhline(0.0, color="black", linewidth=0.8)
+        axes[0].set_title(f"Market-Model Mean CAR[-{pre_days}, +{post_days}] (±1 SE)")
+        axes[0].set_xlabel("Event Window Day (tau)")
+        axes[0].set_ylabel("Cumulative Abnormal Return (%)")
+        axes[0].legend(loc="best", fontsize=8)
+        axes[0].grid(alpha=0.3)
+
+        car_col = f"mean_car_m{pre_days}_to_p{post_days}"
+        if not bar_summary_df.empty and car_col in bar_summary_df.columns:
+            bdf = bar_summary_df.sort_values(car_col, ascending=True).copy()
+            vals_pct = bdf[car_col] * 100.0
+            colors = ["#27ae60" if v >= 0 else "#c0392b" for v in vals_pct]
+            bars = axes[1].barh(bdf["event_type"], vals_pct, color=colors, alpha=0.88)
+            axes[1].axvline(0.0, color="black", linewidth=0.9)
+            for bar, (_, row) in zip(bars, bdf.iterrows()):
+                x_val = float(row[car_col]) * 100.0
+                p_txt = f"n={int(row['n_events'])}, p={row['p_value_two_sided']:.2f}" if pd.notna(row.get("p_value_two_sided")) else f"n={int(row['n_events'])}"
+                offset = 0.08 if x_val >= 0 else -0.08
+                ha = "left" if x_val >= 0 else "right"
+                axes[1].text(x_val + offset, bar.get_y() + bar.get_height() / 2.0, p_txt, va="center", ha=ha, fontsize=8)
+            pad = max(0.5, float(vals_pct.abs().max()) * 0.45)
+            axes[1].set_xlim(float(vals_pct.min()) - pad, float(vals_pct.max()) + pad)
+        axes[1].set_title(f"Mean CAR[-{pre_days}, +{post_days}] by Event Category")
+        axes[1].set_xlabel("Mean CAR (%)")
+        axes[1].grid(axis="x", alpha=0.3)
+
+        fig.suptitle("HOSE Banking Event Study: Official BCTC vs High-Materiality Structured PIT News", fontsize=12, fontweight="bold")
+        fig.tight_layout()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_path, dpi=180)
+        plt.close(fig)
+    except Exception as exc:
+        logger.warning(f"Could not save Event Study figure: {exc}")
+
+
 def run_disclosure_event_study_pipeline() -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Run Event Study on Stage 3 verified official BCTC disclosure dates."""
     mkt = pd.read_parquet(RESEARCH_DATA_DIR / "market_merged.parquet")
@@ -182,7 +287,115 @@ def run_disclosure_event_study_pipeline() -> Tuple[pd.DataFrame, pd.DataFrame]:
     return ev_df, sum_df
 
 
+def run_structured_news_event_study_pipeline(
+    news_path: Optional[Path] = None,
+    market_path: Optional[Path] = None,
+    tables_dir: Optional[Path] = None,
+    figures_dir: Optional[Path] = None,
+    pre_days: int = 3,
+    post_days: int = 5,
+    estimation_sessions: int = 120,
+    min_estimation_obs: int = 60,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Run Event Study on high-materiality PIT structured news & generate CAR comparison figure."""
+    src_news = Path(news_path) if news_path else RESEARCH_DATA_DIR / "news_structured_pit.parquet"
+    src_mkt = Path(market_path) if market_path else RESEARCH_DATA_DIR / "market_merged.parquet"
+    out_tables = Path(tables_dir) if tables_dir else TABLES_DIR
+    out_figs = Path(figures_dir) if figures_dir else FIGURES_DIR
+    out_tables.mkdir(parents=True, exist_ok=True)
+
+    mkt = pd.read_parquet(src_mkt)
+    ndf = pd.read_parquet(src_news).copy()
+    ndf["effective_date"] = pd.to_datetime(ndf["effective_date"], errors="coerce").dt.normalize()
+
+    high = ndf[
+        (ndf["extraction_status"] == "LLM_EXTRACTED")
+        & (ndf["materiality"] == "high")
+        & (ndf["event_type"] != "routine_admin")
+        & ndf["effective_date"].notna()
+    ].copy()
+
+    # Deduplicate same-day same-category disclosures per bank to prevent sample inflation
+    by_type_df = high.drop_duplicates(subset=["ticker", "effective_date", "event_type"]).copy()
+    ev_by_type, sum_by_type = run_market_model_event_study(
+        market_df=mkt,
+        events_df=by_type_df,
+        event_date_col="effective_date",
+        event_type_col="event_type",
+        pre_days=pre_days,
+        post_days=post_days,
+        estimation_sessions=estimation_sessions,
+        min_estimation_obs=min_estimation_obs,
+    )
+
+    all_high_df = high.drop_duplicates(subset=["ticker", "effective_date"]).copy()
+    all_high_df["cohort"] = "ALL_HIGH_MATERIALITY"
+    pos_high_df = high[high["sentiment"] == "positive"].drop_duplicates(subset=["ticker", "effective_date"]).copy()
+    pos_high_df["cohort"] = "HIGH_MAT_POSITIVE"
+    cohorts_in = pd.concat([all_high_df, pos_high_df], ignore_index=True)
+
+    _, sum_cohorts = run_market_model_event_study(
+        market_df=mkt,
+        events_df=cohorts_in,
+        event_date_col="effective_date",
+        event_type_col="cohort",
+        pre_days=pre_days,
+        post_days=post_days,
+        estimation_sessions=estimation_sessions,
+        min_estimation_obs=min_estimation_obs,
+    )
+
+    sum_combined = pd.concat([sum_cohorts, sum_by_type], ignore_index=True)
+    ev_by_type.to_csv(out_tables / "event_study_structured_news_events.csv", index=False, encoding="utf-8-sig")
+    sum_combined.to_csv(out_tables / "event_study_structured_news_summary.csv", index=False, encoding="utf-8-sig")
+
+    # Build figure combining Stage 3 BCTC (if present) + High-Materiality cohorts
+    curve_specs: List[Tuple[str, Tuple[np.ndarray, np.ndarray, np.ndarray, int], str]] = []
+    bctc_curve = None
+    reg_path = ROOT_DIR / "NCKH_DISCLOSURE_VERIFICATION_STAGE3" / "financial_disclosure_evidence_register_stage3.csv"
+    if reg_path.is_file() and news_path is None:
+        reg = pd.read_csv(reg_path)
+        dated = reg[reg["publication_date_evidence"].notna() & (reg["publication_date_evidence"].astype(str).str.strip() != "")].copy()
+        dated["event_date"] = pd.to_datetime(dated["publication_date_evidence"]).dt.normalize()
+        bctc_curve = _compute_car_curve_stats(
+            mkt, dated, "event_date", pre_days, post_days, estimation_sessions, 10, min_estimation_obs
+        )
+    if bctc_curve is not None:
+        curve_specs.append(("Official BCTC Disclosures", bctc_curve, "#1f77b4"))
+
+    all_curve = _compute_car_curve_stats(
+        mkt, all_high_df, "effective_date", pre_days, post_days, estimation_sessions, 10, min_estimation_obs
+    )
+    if all_curve is not None:
+        curve_specs.append(("High-Materiality PIT News (All)", all_curve, "#e67e22"))
+
+    pos_curve = _compute_car_curve_stats(
+        mkt, pos_high_df, "effective_date", pre_days, post_days, estimation_sessions, 10, min_estimation_obs
+    )
+    if pos_curve is not None:
+        curve_specs.append(("High-Materiality Positive News", pos_curve, "#27ae60"))
+
+    if curve_specs:
+        _save_event_study_figure(
+            curve_specs=curve_specs,
+            bar_summary_df=sum_by_type,
+            out_path=out_figs / "event_study_car.png",
+            pre_days=pre_days,
+            post_days=post_days,
+        )
+
+    logger.info(
+        f"Saved Structured News Event Study: {len(ev_by_type)} deduplicated high-materiality events, "
+        f"{len(sum_combined)} summary cohorts"
+    )
+    return ev_by_type, sum_combined
+
+
 if __name__ == "__main__":
     ev_df, sum_df = run_disclosure_event_study_pipeline()
     print("\n=== BCTC DISCLOSURE EVENT STUDY SUMMARY ===")
     print(sum_df.to_string(index=False))
+
+    _, news_sum_df = run_structured_news_event_study_pipeline()
+    print("\n=== STRUCTURED PIT NEWS (HIGH MATERIALITY) EVENT STUDY SUMMARY ===")
+    print(news_sum_df.to_string(index=False))

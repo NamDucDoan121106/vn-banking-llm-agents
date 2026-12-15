@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="refresh" content="60"/>
+<title>Live Real-Time HOSE AI Investment Bot</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --green:#2ea043; --red:#f85149; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:18px; font-family:ui-sans-serif,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:1420px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 18px; }
+  h1 { margin:0; font-size:18px; } h2 { margin:0 0 10px 0; font-size:13.5px; color:var(--blue); text-transform:uppercase; }
+  .kpis { display:grid; grid-template-columns:repeat(5, minmax(170px,1fr)); gap:10px; }
+  .kpi .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; }
+  .kpi .val { font-size:16px; font-weight:700; margin-top:4px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:7px; border-bottom:1px solid #21262d; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-size:11px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .rat { font-size:11.5px; color:#c9d1d9; max-width:340px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700; }
+  .b-BUY { background:rgba(46,160,67,.2); color:#3fb950; border:1px solid #2ea043; }
+  .b-REDUCE { background:rgba(248,81,73,.2); color:#f85149; border:1px solid #f85149; }
+  .b-HOLD { background:rgba(139,148,158,.15); color:#8b949e; border:1px solid #484f58; }
+  .rule { background:#0d1117; border-left:3px solid var(--amber); padding:6px 10px; margin:5px 0; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>HOSE Real-Time AI Multi-Agent Control Center (Auto-Sync &amp; Evaluation)</h1>
+    <div style="font-size:12px;color:#8b949e;margin-top:4px;">Đồng bộ lần cuối: 2026-12-15T20:37:56.372800+07:00 | Tự động làm mới trang mỗi 60 giây | Chi phí token lượt này: 0 tokens (~0.0 VND)</div>
+  </div>
+  <div class="kpis">
+    <div class="card kpi"><div class="lbl">Phiên Giá Mới Nhất</div><div class="val">2026-12-15 (+0 dòng)</div></div>
+    <div class="card kpi"><div class="lbl">Chế Độ Thị Trường</div><div class="val">BEAR_STRESS (Cap 25% )</div></div>
+    <div class="card kpi"><div class="lbl">Tin Tức CafeF Mới</div><div class="val">+0 tin (LLM: 0)</div></div>
+    <div class="card kpi"><div class="lbl">BCTC Quý Mới Nhất</div><div class="val">2026-Q3 (0 quý mới)</div></div>
+    <div class="card kpi"><div class="lbl">NAV Danh Mục Tham Chiếu</div><div class="val">500,000,000 VND</div></div>
+  </div>
+  <div class="card">
+    <h2>Bảng Điểm Cơ Hội Đầu Tư 7 Ngân Hàng HOSE (2026-12-15)</h2>
+    <table>
+      <thead><tr><th>#</th><th>Mã</th><th class="num">Giá ĐC</th><th class="num">Mom5d</th><th class="num">RSI14</th><th class="num">Tech</th><th class="num">Fund</th><th class="num">News</th><th class="num">Judge</th><th>Signal</th><th class="num">Mục tiêu</th><th>Lệnh Đề xuất</th><th>Lý luận AI</th></tr></thead>
+      <tbody><tr><td>1</td><td><b>MBB</b></td><td class='num'>18,350</td><td class='num'>-0.54%</td><td class='num'>42.9</td><td class='num'>+0.16</td><td class='num'>+0.76</td><td class='num'>+0.00</td><td class='num'><b>+0.044</b></td><td><span class='badge b-HOLD'>HOLD</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_4: qPrior=+0.04, z5=-0.9.</td></tr>
+<tr><td>2</td><td><b>VPB</b></td><td class='num'>20,200</td><td class='num'>+2.54%</td><td class='num'>45.0</td><td class='num'>-0.32</td><td class='num'>+0.48</td><td class='num'>+0.00</td><td class='num'><b>-0.081</b></td><td><span class='badge b-REDUCE'>REDUCE</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_7: qPrior=-0.08, z5=+2.0.</td></tr>
+<tr><td>3</td><td><b>TCB</b></td><td class='num'>21,000</td><td class='num'>+0.72%</td><td class='num'>48.8</td><td class='num'>-0.12</td><td class='num'>+0.34</td><td class='num'>+0.22</td><td class='num'><b>-0.119</b></td><td><span class='badge b-REDUCE'>REDUCE</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_5: qPrior=-0.12, z5=+0.3.</td></tr>
+<tr><td>4</td><td><b>ACB</b></td><td class='num'>19,900</td><td class='num'>-0.50%</td><td class='num'>43.2</td><td class='num'>+0.10</td><td class='num'>+0.07</td><td class='num'>+0.00</td><td class='num'><b>-0.204</b></td><td><span class='badge b-REDUCE'>REDUCE</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_1: qPrior=-0.20, z5=-0.9.</td></tr>
+<tr><td>5</td><td><b>CTG</b></td><td class='num'>29,750</td><td class='num'>+0.00%</td><td class='num'>43.8</td><td class='num'>+0.00</td><td class='num'>+0.50</td><td class='num'>+0.01</td><td class='num'><b>-0.235</b></td><td><span class='badge b-REDUCE'>REDUCE</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_3: qPrior=-0.24, z5=-0.4.</td></tr>
+<tr><td>6</td><td><b>VCB</b></td><td class='num'>47,500</td><td class='num'>-0.42%</td><td class='num'>31.0</td><td class='num'>+0.38</td><td class='num'>+0.34</td><td class='num'>+0.00</td><td class='num'><b>-0.252</b></td><td><span class='badge b-REDUCE'>REDUCE</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_6: qPrior=-0.25, z5=-0.8.</td></tr>
+<tr><td>7</td><td><b>BID</b></td><td class='num'>24,800</td><td class='num'>+1.22%</td><td class='num'>24.0</td><td class='num'>-0.42</td><td class='num'>+0.23</td><td class='num'>+0.07</td><td class='num'><b>-0.379</b></td><td><span class='badge b-REDUCE'>REDUCE</span></td><td class='num'>0.0%</td><td><b>HOLD 0</b></td><td class='rat'>OnlineHedge BANK_2: qPrior=-0.38, z5=+0.7.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Tin Tức &amp; CBTT Trọng Yếu Gần Nhất (Point-in-Time)</h2>
+    <table>
+      <thead><tr><th>Ngày đăng</th><th>Hiệu lực</th><th>Mã</th><th>Loại</th><th>Cảm xúc</th><th>Trọng yếu</th><th>Tiêu đề</th></tr></thead>
+      <tbody><tr><td>2026-12-15</td><td>2026-12-16</td><td><b>TCB</b></td><td>governance_management</td><td>neutral (+0.00)</td><td>medium</td><td>TCB: Nghị quyết HĐQT về việc phê duyệt TCBS cung cấp dịch vụ phát hành trái phiếu TCB lần 26,27,28,29</td></tr>
+<tr><td>2026-12-15</td><td>2026-12-16</td><td><b>TCB</b></td><td>dividend_capital</td><td>neutral (+0.00)</td><td>medium</td><td>TCB: Nghị quyết HĐQT về việc thông qua kết quả phân phối cổ phiếu ESOP 2026 và phương án xử lý CP không phân phối hết</td></tr>
+<tr><td>2026-12-15</td><td>2026-12-16</td><td><b>VPB</b></td><td>governance_management</td><td>neutral (+0.00)</td><td>medium</td><td>VPB: CBTT lấy ý kiến cổ đông bằng VB (kèm tài liệu)</td></tr>
+<tr><td>2026-12-15</td><td>2026-12-16</td><td><b>BID</b></td><td>governance_management</td><td>neutral (+0.00)</td><td>medium</td><td>BID: CBTT giao dịch với bên có liên quan BIDC</td></tr>
+<tr><td>2026-12-15</td><td>2026-12-16</td><td><b>BID</b></td><td>dividend_capital</td><td>positive (+0.50)</td><td>medium</td><td>BID: Báo cáo kết quả đợt phát hành cổ phiếu để trả cổ tức và Thông báo thay đổi số lượng cổ phiếu có quyền biểu quyết đa</td></tr>
+<tr><td>2026-12-15</td><td>2026-12-16</td><td><b>TCB</b></td><td>market_commentary</td><td>positive (+0.80)</td><td>medium</td><td>Techcombank trở thành “Ngân hàng mạnh nhất Việt Nam năm 2026” và Top 300 toàn cầu</td></tr>
+<tr><td>2026-12-14</td><td>2026-12-15</td><td><b>MBB</b></td><td>routine_admin</td><td>neutral (+0.00)</td><td>low</td><td>MBB: Quyết định thay đổi địa diểm PGD Mộc Châu</td></tr>
+<tr><td>2026-12-14</td><td>2026-12-15</td><td><b>TCB</b></td><td>governance_management</td><td>neutral (+0.00)</td><td>medium</td><td>TCB: Nghị quyết HĐQT phê duyệt ký kết Hợp đồng với CTCP AI Platform One Nexus</td></tr></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Playbook Bot Tự Học Đang Kích Hoạt</h2>
+    <div class='rule'><b>R1:</b> Execute pullbacks only when z5 is below -1.2 to ensure deeper mean reversion.</div><div class='rule'><b>R2:</b> Strictly avoid high-conviction entries during negative z5 momentum phases to prevent losses.</div><div class='rule'><b>R3:</b> Prioritize fundamental carry strategies while ignoring short-term earnings-driven volatility.</div><div class='rule'><b>R4:</b> Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation for stability.</div>
+  </div>
+</div>
+</body>
+</html>

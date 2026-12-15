@@ -110,7 +110,48 @@ else:
 """
 nb["cells"][9]["source"] = to_lines(cell_9_code)
 
-# 4. CELL 20: Markdown mô tả bước 9
+# 4. CELL 11: Hỗ trợ cả Linux/Colab và Windows cục bộ cho Ollama
+cell_11_code = """import os, subprocess, shutil, time, requests
+from pathlib import Path
+
+def sh(cmd):
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True)
+
+ollama_bin = shutil.which("ollama")
+if not ollama_bin and os.name == "nt":
+    win_ollama = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
+    if win_ollama.exists():
+        ollama_bin = str(win_ollama)
+
+if not ollama_bin and os.name != "nt":
+    sh("apt-get install -y -qq pciutils lshw zstd")          # để Ollama nhận ra GPU trên Linux/Colab
+    r = sh("curl -fsSL https://ollama.com/install.sh | sh")
+    ollama_bin = shutil.which("ollama")
+    assert ollama_bin, "Cài Ollama thất bại:\\n" + r.stderr[-500:]
+
+assert ollama_bin, "Không tìm thấy Ollama. Hãy cài đặt Ollama trước khi chạy."
+
+def ollama_up():
+    try:
+        return requests.get(OLLAMA_URL, timeout=2).status_code == 200
+    except Exception:
+        return False
+
+if not ollama_up():
+    log_path = str(Path(os.environ.get("TEMP", "/tmp")) / "ollama.log")
+    subprocess.Popen([ollama_bin, "serve"], stdout=open(log_path, "w"), stderr=subprocess.STDOUT)
+    for _ in range(40):
+        if ollama_up(): break
+        time.sleep(1)
+assert ollama_up(), "Ollama chưa chạy"
+
+r = subprocess.run([ollama_bin, "pull", MODEL], capture_output=True, text=True)
+assert r.returncode == 0, r.stderr[-500:]
+print(subprocess.run([ollama_bin, "list"], capture_output=True, text=True).stdout)
+"""
+nb["cells"][11]["source"] = to_lines(cell_11_code)
+
+# 5. CELL 20: Markdown mô tả bước 9
 nb["cells"][20]["source"] = to_lines(
 """## Bước 9: Đặc trưng Đa phương thức (Kỹ thuật + BCTC Point-in-Time), nhãn 3 lớp, chia tập theo thời gian
 - Mọi chỉ báo kỹ thuật tại ngày *t* chỉ dùng dữ liệu tới hết ngày *t* (kiểm thử `assert_no_lookahead`).
@@ -139,6 +180,7 @@ def build_panel(dfs, df_fund=df_fund_pit, h=H):
     parts = []
     for sym, df in dfs.items():
         f = compute_features(df).copy()
+        f = f.reset_index(drop=True)
         f["date"] = pd.to_datetime(df.index).normalize()
         f["close"] = df["close"].values
         f["ticker"] = sym
@@ -156,18 +198,18 @@ def build_panel(dfs, df_fund=df_fund_pit, h=H):
                 right_on="available_date",
                 direction="backward"
             )
-            # Impute median cho giai đoạn trước BCTC quý đầu tiên (để không mất dòng huấn luyện)
-            for c in FUND_FEATURES:
-                med_val = sub_f[c].median() if len(sub_f[c].dropna()) > 0 else 0.0
-                f_merged[c] = f_merged[c].fillna(med_val)
-            f_merged["financial_leverage"] = f_merged["financial_leverage"].fillna(10.0)
+            # Giữ NaN khi chưa có BCTC (date < first available_date) để không rò rỉ dữ liệu tương lai
+            f_merged["has_fundamental"] = f_merged["fiscal_period"].notna().astype(int)
+            matched = f_merged.dropna(subset=["available_date"])
+            assert (matched["available_date"] <= matched["date"]).all(), f"Phát hiện rò rỉ PIT ở {sym}"
             parts.append(f_merged)
         else:
             # Fallback nếu không có BCTC
             for c in FUND_FEATURES:
-                f[c] = 0.0
-            f["fiscal_period"] = "N/A"
-            f["financial_leverage"] = 10.0
+                f[c] = np.nan
+            f["fiscal_period"] = None
+            f["financial_leverage"] = np.nan
+            f["has_fundamental"] = 0
             parts.append(f)
 
     res = pd.concat(parts, ignore_index=True)
@@ -209,10 +251,10 @@ def momentum_baseline(ret_5d, theta):
     return np.where(ret_5d > theta, "Up", np.where(ret_5d < -theta, "Down", "Sideways"))
 
 def fit_rf(train_df, features=TECH_FEATURES, seed=SEED):
-    \"\"\"Huấn luyện Random Forest trên danh sách đặc trưng chỉ định.\"\"\"
+    \"\"\"Huấn luyện Random Forest trên danh sách đặc trưng chỉ định (fillna(0.0) an toàn cho kỳ chưa có BCTC).\"\"\"
     rf = RandomForestClassifier(n_estimators=300, min_samples_leaf=20, class_weight="balanced",
                                 random_state=seed, n_jobs=-1)
-    rf.fit(train_df[features].values, train_df["y"].values)
+    rf.fit(train_df[features].fillna(0.0).values, train_df["y"].values)
     return rf
 """
 nb["cells"][26]["source"] = to_lines(cell_26_code)
@@ -222,15 +264,16 @@ cell_27_code = """from tqdm.auto import tqdm
 
 train_df = panel[panel["split"] == "train"]
 maj = majority_baseline(train_df["y"])
+MULTI_FEATURES = ALL_FEATURES + ["has_fundamental"]
 rf_tech  = fit_rf(train_df, features=TECH_FEATURES)
-rf_multi = fit_rf(train_df, features=ALL_FEATURES)
+rf_multi = fit_rf(train_df, features=MULTI_FEATURES)
 
 def baseline_frame(split):
     dec = decision_dates(panel, split).copy()
     dec["majority"] = maj
     dec["momentum"] = momentum_baseline(dec["ret_5d"].values, theta)
-    dec["rf_tech"]  = rf_tech.predict(dec[TECH_FEATURES].values)
-    dec["rf_multi"] = rf_multi.predict(dec[ALL_FEATURES].values)
+    dec["rf_tech"]  = rf_tech.predict(dec[TECH_FEATURES].fillna(0.0).values)
+    dec["rf_multi"] = rf_multi.predict(dec[MULTI_FEATURES].fillna(0.0).values)
     dec["rf"]       = dec["rf_multi"]  # alias chuẩn cho phần so sánh với LLM
     return dec
 
@@ -299,13 +342,16 @@ def build_user_prompt(ticker, row, hist_rets, theta, priors):
     ])
     
     # Chỉ số BCTC Point-in-Time
-    p_str = row.get("fiscal_period", "N/A")
+    raw_period = row.get("fiscal_period")
+    p_str = raw_period if pd.notna(raw_period) else "N/A"
+    lev = row.get("financial_leverage")
+    lev_str = f"{float(lev):.1f}x" if pd.notna(lev) else "N/A"
     fund_lines = [
         f"- Officially_Disclosed_BCTC_Period: {p_str}",
         f"- ROA_TTM: {row['roa_ttm']*100:.2f}%" if pd.notna(row.get('roa_ttm')) else "- ROA_TTM: N/A",
         f"- ROE_TTM: {row['roe_ttm']*100:.2f}%" if pd.notna(row.get('roe_ttm')) else "- ROE_TTM: N/A",
         f"- NIM_TTM: {row['nim_ttm']*100:.2f}%" if pd.notna(row.get('nim_ttm')) else "- NIM_TTM: N/A",
-        f"- Equity_to_Assets: {row['equity_to_assets']*100:.2f}% (Financial Leverage: {row.get('financial_leverage', 10.0):.1f}x)" if pd.notna(row.get('equity_to_assets')) else "- Equity_to_Assets: N/A",
+        f"- Equity_to_Assets: {row['equity_to_assets']*100:.2f}% (Financial Leverage: {lev_str})" if pd.notna(row.get('equity_to_assets')) else "- Equity_to_Assets: N/A",
         f"- LDR_Proxy: {row['ldr_proxy']*100:.1f}%" if pd.notna(row.get('ldr_proxy')) else "- LDR_Proxy: N/A",
         f"- Credit_Growth_QoQ: {row['credit_growth_qoq']*100:+.2f}%" if pd.notna(row.get('credit_growth_qoq')) else "- Credit_Growth_QoQ: N/A",
     ]

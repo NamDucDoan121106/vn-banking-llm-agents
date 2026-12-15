@@ -498,3 +498,8 @@ data/raw/financial_report/**/*.pdf
 data/processed/financial_report_ocr/**/*.pdf
 *.zip
 *.tmp.parquet
+.env.*
+!.env.example
+outputs/cache/
+outputs/nckh_v2_local/
+data/live/

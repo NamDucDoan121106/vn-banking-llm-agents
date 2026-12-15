@@ -1,0 +1,3 @@
+﻿variant,n_sessions,n_news_adjusted,total_return,sharpe_ratio,max_drawdown,excess_return,mean_rank_ic,accuracy_3class,macro_f1,n_executed_trades,event_priors_json
+Test2026_NoEventStudyPrior,182,0,-0.051524781589544544,-0.5957165088269729,-0.14535706380277758,-0.040464616078474513,-0.0734,0.4246,0.3626,99,{}
+Test2026_WithCausalEventStudyPrior,182,184,-0.051524781589544544,-0.5957165088269729,-0.14535706380277758,-0.040464616078474513,-0.0724,0.4286,0.3652,99,"{""credit_macro_policy"": 0.01692, ""dividend_capital"": 0.00892, ""earnings"": -0.01772, ""governance_management"": 0.00091, ""market_commentary"": 0.01456}"

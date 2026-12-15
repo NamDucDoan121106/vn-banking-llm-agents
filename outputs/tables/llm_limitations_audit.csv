@@ -1,0 +1,5 @@
+﻿variant,model,provider,anonymized,n_dates,n_snapshots,n_rule_fallbacks,schema_compliance_pct,n_real_ticker_leaks,n_no_news_hallucinations,n_no_fund_hallucinations,verified_pit_fund_pct,action_score_consistency_pct,judge_score_mean,judge_score_std,judge_conviction_mean,est_api_calls,est_total_tokens,est_cost_usd_ref,est_cost_vnd_ref,pct_of_bm02_budget,notes
+M5_llm_v1,gemini-3.1-flash-lite,gemini,False,60,420,0,100.0,44,0,0,0.0,98.1,-0.1213,0.3678,0.5668,180,601762.0,0.1111,2833.0,0.109,Pre-anonymization baseline
+M5_llm_v2,gemini-3.1-flash-lite,gemini,True,60,420,0,100.0,0,0,0,0.0,95.71,-0.0737,0.3514,0.578,180,591817.0,0.1071,2732.0,0.1051,Zero fallbacks & 100% ticker masking verified
+M5_llm_v2_pit31,gemini-3.1-flash-lite,gemini,True,60,420,0,100.0,0,0,0,75.24,95.95,-0.0382,0.3458,0.5702,211,705089.0,0.1301,3318.0,0.1276,Zero fallbacks & 100% ticker masking verified
+Local_Qwen25_3B_SingleStock_7Banks,qwen2.5:3b,ollama_local,False,1,7,0,100.0,7,2,0,100.0,,,,,7,,0.0,0.0,0.0,"Local GPU cost $0; numeric RSI contradiction on 2/7: MBB(RSI=42.1), ACB(RSI=36.5)"

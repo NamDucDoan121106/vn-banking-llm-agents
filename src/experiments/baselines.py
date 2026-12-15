@@ -17,6 +17,7 @@ from scipy.stats import spearmanr
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import HuberRegressor, LogisticRegression, Ridge
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -213,6 +214,23 @@ def _build_model_registry(seed: int = 42) -> Dict[str, Tuple[str, Any]]:
         )
     except ImportError:
         logger.warning("xgboost not available; skipping ML_XGBoost")
+    models["ML_MLP"] = (
+        "clf",
+        Pipeline([
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+            ("model", MLPClassifier(
+                hidden_layer_sizes=(32, 16),
+                activation="relu",
+                alpha=2.0,
+                learning_rate_init=1e-3,
+                max_iter=250,
+                early_stopping=True,
+                n_iter_no_change=15,
+                random_state=seed,
+            )),
+        ]),
+    )
     return models
 
 
@@ -275,6 +293,9 @@ def _signals_top_k(
 def _save_plots(nav_curves: Dict[str, pd.DataFrame], figures_dir: Path) -> None:
     """Save normalized equity curve and drawdown comparison charts."""
     try:
+        import matplotlib
+
+        matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 
         figures_dir.mkdir(parents=True, exist_ok=True)

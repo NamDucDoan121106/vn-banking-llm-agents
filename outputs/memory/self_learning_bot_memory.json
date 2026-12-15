@@ -1,0 +1,112 @@
+{
+  "weights_by_regime": {
+    "BULL_CALM": {
+      "ml_logistic": 0.471277,
+      "ml_mlp": 0.236282,
+      "technical": 0.139515,
+      "fundamental": 0.095385,
+      "news": 0.057541
+    },
+    "BULL_VOLATILE": {
+      "ml_logistic": 0.389622,
+      "ml_mlp": 0.264538,
+      "technical": 0.150999,
+      "fundamental": 0.118871,
+      "news": 0.07597
+    },
+    "SIDEWAYS": {
+      "ml_logistic": 0.40148,
+      "ml_mlp": 0.263606,
+      "technical": 0.153877,
+      "fundamental": 0.135084,
+      "news": 0.045952
+    },
+    "BEAR_STRESS": {
+      "ml_logistic": 0.348628,
+      "ml_mlp": 0.254606,
+      "technical": 0.23686,
+      "fundamental": 0.094706,
+      "news": 0.065199
+    }
+  },
+  "rolling_channel_ic_mean": {
+    "ml_logistic": 0.0982,
+    "ml_mlp": 0.0238,
+    "technical": 0.0387,
+    "fundamental": -0.0381,
+    "news": 0.0833
+  },
+  "tag_counts": {
+    "CHASE_LOSS": 7,
+    "PULLBACK_WIN": 33,
+    "EARNINGS_SELL_NEWS": 9,
+    "FUND_CARRY_WIN": 15,
+    "MISS_HIGH_CONV": 45,
+    "NORMAL": 304
+  },
+  "n_settled_trades": 413,
+  "n_settled_dates": 59,
+  "playbook_rules": [
+    "Execute pullbacks only when z5 is below -1.2 to ensure deeper mean reversion.",
+    "Strictly avoid high-conviction entries during negative z5 momentum phases to prevent losses.",
+    "Prioritize fundamental carry strategies while ignoring short-term earnings-driven volatility.",
+    "Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation for stability."
+  ],
+  "reflection_history": [
+    {
+      "reflected_on": "2025-10-02",
+      "settled_dates": 10,
+      "lesson_note": "Mean-reversion strategies on HOSE banks remain robust, while high-conviction misses require stricter fundamental verification to prevent drawdown.",
+      "rules": [
+        "Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation.",
+        "Fade 5-day spikes where z5 exceeds 0.8 or RSI surpasses 68.",
+        "Only utilize fundamental data when verified via PIT; ignore all inferred metrics.",
+        "Avoid double-penalizing market regimes and ignore earnings-driven news volatility."
+      ]
+    },
+    {
+      "reflected_on": "2025-12-11",
+      "settled_dates": 20,
+      "lesson_note": "Performance data indicates that fundamental carry strategies outperform during pullbacks, while high-conviction entries suffer significantly during negative momentum regimes.",
+      "rules": [
+        "Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation.",
+        "Fade 5-day spikes where z5 exceeds 0.8 or RSI surpasses 68.",
+        "Prioritize fundamental carry strategies while strictly ignoring earnings-driven news volatility.",
+        "Avoid high-conviction entries during periods of negative z5 momentum to prevent drawdown."
+      ]
+    },
+    {
+      "reflected_on": "2026-03-02",
+      "settled_dates": 30,
+      "lesson_note": "Fundamental carry strategies outperformed while earnings-driven volatility and high-conviction entries during negative momentum caused significant drawdowns.",
+      "rules": [
+        "Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation.",
+        "Fade 5-day spikes where z5 exceeds 0.8 or RSI surpasses 68.",
+        "Prioritize fundamental carry strategies while strictly ignoring earnings-driven news volatility.",
+        "Avoid high-conviction entries during periods of negative z5 momentum to prevent drawdown."
+      ]
+    },
+    {
+      "reflected_on": "2026-05-14",
+      "settled_dates": 40,
+      "lesson_note": "Data indicates that high-conviction entries fail during negative momentum, necessitating a shift toward deep-value pullback setups.",
+      "rules": [
+        "Execute pullbacks only when z5 is below -1.0 to capture mean reversion.",
+        "Strictly avoid high-conviction entries during negative z5 momentum phases.",
+        "Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation.",
+        "Ignore earnings-driven volatility and prioritize fundamental carry strategies for stability."
+      ]
+    },
+    {
+      "reflected_on": "2026-07-23",
+      "settled_dates": 50,
+      "lesson_note": "High-conviction entries under negative momentum are the primary source of losses, necessitating stricter entry filters.",
+      "rules": [
+        "Execute pullbacks only when z5 is below -1.2 to ensure deeper mean reversion.",
+        "Strictly avoid high-conviction entries during negative z5 momentum phases to prevent losses.",
+        "Prioritize fundamental carry strategies while ignoring short-term earnings-driven volatility.",
+        "Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation for stability."
+      ]
+    }
+  ]
+}

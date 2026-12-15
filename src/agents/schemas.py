@@ -2,8 +2,22 @@
 
 from __future__ import annotations
 
-from typing import List, Literal, Optional
-from pydantic import BaseModel, Field
+from typing import Any, List, Literal, Optional
+from pydantic import BaseModel, Field, field_validator
+
+
+def _clamp_signed(val: Any) -> Any:
+    try:
+        return float(max(-1.0, min(1.0, float(val))))
+    except (TypeError, ValueError):
+        return val
+
+
+def _clamp_unit(val: Any) -> Any:
+    try:
+        return float(max(0.0, min(1.0, float(val))))
+    except (TypeError, ValueError):
+        return val
 
 
 SignalLabel = Literal["BULLISH", "NEUTRAL", "BEARISH"]
@@ -21,6 +35,16 @@ class TechnicalSignal(BaseModel):
     key_drivers: List[str] = Field(default_factory=list)
     rationale: str
 
+    @field_validator("score", mode="before")
+    @classmethod
+    def _clamp_score(cls, v: Any) -> Any:
+        return _clamp_signed(v)
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _clamp_conf(cls, v: Any) -> Any:
+        return _clamp_unit(v)
+
 
 class FundamentalSignal(BaseModel):
     ticker: str
@@ -31,6 +55,16 @@ class FundamentalSignal(BaseModel):
     confidence: float = Field(..., ge=0.0, le=1.0)
     key_metrics: List[str] = Field(default_factory=list)
     rationale: str
+
+    @field_validator("score", mode="before")
+    @classmethod
+    def _clamp_score(cls, v: Any) -> Any:
+        return _clamp_signed(v)
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _clamp_conf(cls, v: Any) -> Any:
+        return _clamp_unit(v)
 
 
 class NewsSentimentSignal(BaseModel):
@@ -43,6 +77,16 @@ class NewsSentimentSignal(BaseModel):
     key_events: List[str] = Field(default_factory=list)
     rationale: str
 
+    @field_validator("score", mode="before")
+    @classmethod
+    def _clamp_score(cls, v: Any) -> Any:
+        return _clamp_signed(v)
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _clamp_conf(cls, v: Any) -> Any:
+        return _clamp_unit(v)
+
 
 class RegimeSignal(BaseModel):
     as_of: str
@@ -52,6 +96,11 @@ class RegimeSignal(BaseModel):
     vni_momentum_20d: float
     vni_volatility_20d_ann: float
     rationale: str
+
+    @field_validator("score", mode="before")
+    @classmethod
+    def _clamp_score(cls, v: Any) -> Any:
+        return _clamp_signed(v)
 
 
 class JudgeDecision(BaseModel):
@@ -63,6 +112,16 @@ class JudgeDecision(BaseModel):
     ml_prior_score: Optional[float] = None
     rationale: str
     risk_flags: List[str] = Field(default_factory=list)
+
+    @field_validator("target_score", mode="before")
+    @classmethod
+    def _clamp_target_score(cls, v: Any) -> Any:
+        return _clamp_signed(v)
+
+    @field_validator("conviction", mode="before")
+    @classmethod
+    def _clamp_conviction(cls, v: Any) -> Any:
+        return _clamp_unit(v)
 
 
 class MultiAgentSnapshot(BaseModel):

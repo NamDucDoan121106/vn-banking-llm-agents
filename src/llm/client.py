@@ -55,11 +55,17 @@ class LLMClient:
         api_key: Optional[str] = None,
         cache_dir: Optional[Union[str, Path]] = None,
         temperature: float = 0.0,
+        seed: Optional[int] = 42,
+        num_ctx: Optional[int] = None,
+        num_predict: Optional[int] = None,
     ):
         load_dotenv()
         self.provider = provider.lower()
         self.model_name = model_name
         self.temperature = temperature
+        self.seed = seed
+        self.num_ctx = num_ctx
+        self.num_predict = num_predict
 
         # URL mặc định cho Local Ollama
         if self.provider == "ollama":
@@ -84,10 +90,38 @@ class LLMClient:
         else:
             self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.usage_stats: Dict[str, int] = {
+            "total_calls": 0,
+            "api_calls": 0,
+            "cache_hits": 0,
+            "prompt_chars": 0,
+            "response_chars": 0,
+            "est_input_tokens": 0,
+            "est_output_tokens": 0,
+        }
 
-    def _generate_cache_key(self, prompt: str, system_prompt: str, json_mode: bool) -> str:
+    def reset_usage_stats(self) -> None:
+        """Reset token and call counters for a fresh evaluation run."""
+        for k in self.usage_stats:
+            self.usage_stats[k] = 0
+
+    def get_usage_summary(self) -> Dict[str, int]:
+        """Return a copy of accumulated call and token usage statistics."""
+        out = dict(self.usage_stats)
+        out["est_total_tokens"] = out["est_input_tokens"] + out["est_output_tokens"]
+        return out
+
+    def _generate_cache_key(
+        self,
+        prompt: str,
+        system_prompt: str,
+        json_mode: bool,
+        json_schema: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """Tạo khóa băm cache đĩa duy nhất."""
         payload = f"{self.provider}_{self.model_name}_{self.temperature}_{json_mode}_{system_prompt}_{prompt}"
+        if json_schema is not None:
+            payload += "_" + json.dumps(json_schema, sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def generate(
@@ -96,6 +130,7 @@ class LLMClient:
         system_prompt: str = "Bạn là trợ lý phân tích tài chính chuyên nghiệp.",
         json_mode: bool = False,
         use_cache: bool = True,
+        json_schema: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Gửi prompt tới LLM và trả về phản hồi văn bản hoặc JSON.
 
@@ -104,12 +139,25 @@ class LLMClient:
             system_prompt: Lời nhắc hệ thống định hình vai trò tác tử.
             json_mode: Ép mô hình trả về định dạng JSON hợp lệ.
             use_cache: Bật lưu bộ nhớ đệm trên đĩa.
+            json_schema: JSON schema tùy chọn (dùng cho Ollama structured format).
 
         Returns:
             str: Nội dung phản hồi từ mô hình.
         """
-        cache_key = self._generate_cache_key(prompt, system_prompt, json_mode)
+        cache_key = self._generate_cache_key(prompt, system_prompt, json_mode, json_schema=json_schema)
         cache_file = self.cache_dir / f"{cache_key}.json"
+        p_chars = len(system_prompt) + len(prompt)
+        in_tok = max(1, round(p_chars / 3.8))
+
+        def _record_usage(resp_txt: str, is_cache_hit: bool) -> None:
+            r_chars = len(resp_txt or "")
+            out_tok = max(1, round(r_chars / 3.8)) if r_chars > 0 else 0
+            self.usage_stats["total_calls"] += 1
+            self.usage_stats["cache_hits" if is_cache_hit else "api_calls"] += 1
+            self.usage_stats["prompt_chars"] += p_chars
+            self.usage_stats["response_chars"] += r_chars
+            self.usage_stats["est_input_tokens"] += in_tok
+            self.usage_stats["est_output_tokens"] += out_tok
 
         # 1. Đọc từ cache đĩa nếu đã có
         if use_cache and cache_file.exists():
@@ -117,13 +165,15 @@ class LLMClient:
                 with open(cache_file, "r", encoding="utf-8") as f:
                     cached_data = json.load(f)
                     logger.debug(f"Đọc phản hồi từ cache đĩa: {cache_key[:8]}...")
-                    return cached_data["response"]
+                    resp = cached_data["response"]
+                    _record_usage(resp, is_cache_hit=True)
+                    return resp
             except Exception:
                 pass
 
         # 2. Gọi mô hình theo từng Provider
         if self.provider == "ollama":
-            response_text = self._call_ollama(prompt, system_prompt, json_mode)
+            response_text = self._call_ollama(prompt, system_prompt, json_mode, json_schema=json_schema)
         elif self.provider == "gemini":
             response_text = self._call_gemini(prompt, system_prompt, json_mode)
         elif self.provider == "openai":
@@ -132,6 +182,8 @@ class LLMClient:
             response_text = self._call_anthropic(prompt, system_prompt, json_mode)
         else:
             raise NotImplementedError(f"Chưa hỗ trợ provider: {self.provider}")
+
+        _record_usage(response_text, is_cache_hit=False)
 
         # 3. Lưu vào cache đĩa
         if use_cache:
@@ -149,22 +201,36 @@ class LLMClient:
 
         return response_text
 
-    def _call_ollama(self, prompt: str, system_prompt: str, json_mode: bool) -> str:
+    def _call_ollama(
+        self,
+        prompt: str,
+        system_prompt: str,
+        json_mode: bool,
+        json_schema: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """Gọi Ollama qua endpoint REST API /api/chat hoặc /api/generate."""
         endpoint = f"{self.base_url.rstrip('/')}/api/chat"
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt}
         ]
-        payload = {
+        options: Dict[str, Any] = {"temperature": self.temperature}
+        if self.seed is not None:
+            options["seed"] = self.seed
+        if self.num_ctx is not None:
+            options["num_ctx"] = self.num_ctx
+        if self.num_predict is not None:
+            options["num_predict"] = self.num_predict
+
+        payload: Dict[str, Any] = {
             "model": self.model_name,
             "messages": messages,
             "stream": False,
-            "options": {
-                "temperature": self.temperature,
-            }
+            "options": options,
         }
-        if json_mode:
+        if json_schema is not None:
+            payload["format"] = json_schema
+        elif json_mode:
             payload["format"] = "json"
 
         try:
@@ -370,11 +436,13 @@ class LLMClient:
         max_retries: int = 2,
     ) -> TModel:
         """Gọi LLM với JSON mode và xác thực bằng Pydantic schema."""
-        schema_json = json.dumps(response_model.model_json_schema(), ensure_ascii=False)
+        schema = response_model.model_json_schema()
+        schema_json = json.dumps(schema, ensure_ascii=False)
         full_prompt = (
             f"{prompt}\n\n"
             f"Yêu cầu định dạng JSON khớp chính xác schema sau:\n{schema_json}"
         )
+        ollama_schema = schema if self.provider == "ollama" else None
 
         last_err: Optional[Exception] = None
         current_prompt = full_prompt
@@ -384,6 +452,7 @@ class LLMClient:
                 system_prompt=system_prompt,
                 json_mode=True,
                 use_cache=use_cache if attempt == 0 else False,
+                json_schema=ollama_schema,
             )
             cleaned = self._extract_json_text(raw)
             try:

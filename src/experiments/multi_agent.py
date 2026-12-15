@@ -124,6 +124,9 @@ def run_multi_agent_ablation(
     max_rebalance_dates: Optional[int] = None,
     decision_every_n_days: Optional[int] = None,
     top_k: Optional[int] = None,
+    anonymize_tickers: bool = False,
+    output_suffix: str = "",
+    pit_fundamentals: str = "none",
 ) -> Tuple[pd.DataFrame, pd.DataFrame, List[MultiAgentSnapshot]]:
     """Run end-to-end M1..M5 ablation over the Walk-Forward OOS period."""
     cfg = load_config()
@@ -155,10 +158,24 @@ def run_multi_agent_ablation(
 
     news_df: Optional[pd.DataFrame] = None
     if use_news:
-        resolved_news = Path(news_path) if news_path else RESEARCH_DATA_DIR / "news_clean.parquet"
+        struct_news = RESEARCH_DATA_DIR / "news_structured_pit.parquet"
+        raw_clean_news = RESEARCH_DATA_DIR / "news_clean.parquet"
+        resolved_news = Path(news_path) if news_path else (struct_news if struct_news.is_file() else raw_clean_news)
         if resolved_news.is_file():
             news_df = pd.read_parquet(resolved_news)
             logger.info(f"Loaded PIT news dataset: {resolved_news} ({len(news_df)} rows)")
+
+    fund_df: Optional[pd.DataFrame] = None
+    if pit_fundamentals != "none":
+        from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
+
+        calendar = pd.DatetimeIndex(sorted(tech_df["date"].unique()))
+        strict_df, sens_df = build_track_b_pit_fundamental_tables(market_calendar=calendar)
+        fund_df = strict_df if pit_fundamentals == "strict31" else sens_df
+        logger.info(
+            f"Loaded PIT fundamentals ({pit_fundamentals}): "
+            f"{int(fund_df['pit_eligible'].sum())} eligible bank-quarters"
+        )
 
     oos_dates = pd.DatetimeIndex(sorted(merged["date"].unique()))
     rebalance_dates = [oos_dates[i] for i in range(0, len(oos_dates), rebal_n)]
@@ -181,18 +198,28 @@ def run_multi_agent_ablation(
                 provider=eff_provider,
                 model_name=model_name or roles_cfg.get("agent", "qwen2.5:3b"),
                 temperature=0.0,
+                seed=42,
+                num_ctx=6144,
+                num_predict=None,
             )
         else:
             llm_client = get_llm_client_from_config("agent")
+            if llm_client.num_ctx is None:
+                llm_client.num_ctx = 6144
 
         if provider or judge_model_name or model_name:
             judge_llm_client = LLMClient(
                 provider=eff_provider,
                 model_name=judge_model_name or model_name or roles_cfg.get("judge", "qwen2.5:3b"),
                 temperature=0.0,
+                seed=42,
+                num_ctx=6144,
+                num_predict=None,
             )
         else:
             judge_llm_client = get_llm_client_from_config("judge")
+            if judge_llm_client.num_ctx is None:
+                judge_llm_client.num_ctx = 6144
 
     metrics_rows: List[Dict[str, Any]] = []
     nav_curves: Dict[str, pd.DataFrame] = {}
@@ -247,7 +274,7 @@ def run_multi_agent_ablation(
                 orchestrator=orch_r,
                 panel_df=merged,
                 rebalance_dates=rebalance_dates,
-                fundamental_df=None,
+                fundamental_df=fund_df,
                 news_df=news_df,
                 ml_prior_col=r_prior,
             )
@@ -275,12 +302,13 @@ def run_multi_agent_ablation(
         judge_llm_client=llm_client,
         max_workers=workers,
         batch_day_llm=use_batch_day,
+        anonymize_tickers=anonymize_tickers,
     )  # type: ignore[arg-type]
     df_m4, snaps_m4 = _evaluate_orchestrator_on_dates(
         orchestrator=orch_m4,
         panel_df=merged,
         rebalance_dates=rebalance_dates,
-        fundamental_df=None,  # Stage 5 PIT=BLOCKED
+        fundamental_df=fund_df,
         news_df=news_df,
         ml_prior_col=None,
     )
@@ -305,13 +333,15 @@ def run_multi_agent_ablation(
         judge_llm_client=judge_llm_client,
         max_workers=workers,
         batch_day_llm=use_batch_day,
+        anonymize_tickers=anonymize_tickers,
     )  # type: ignore[arg-type]
-    ckpt_path = out_logs / f"multi_agent_traces_m5_{mode}.jsonl" if mode == "llm" else None
+    suffix_tag = f"_{output_suffix.strip()}" if output_suffix.strip() else ""
+    ckpt_path = out_logs / f"multi_agent_traces_m5_{mode}{suffix_tag}.jsonl" if mode == "llm" else None
     df_m5, snaps_m5 = _evaluate_orchestrator_on_dates(
         orchestrator=orch_m5,
         panel_df=merged,
         rebalance_dates=rebalance_dates,
-        fundamental_df=None,
+        fundamental_df=fund_df,
         news_df=news_df,
         ml_prior_col=ml_prior_name,
         checkpoint_jsonl=ckpt_path,
@@ -332,19 +362,19 @@ def run_multi_agent_ablation(
 
     metrics_df = pd.DataFrame(metrics_rows)
     if mode == "llm" or (max_rebalance_dates is not None and max_rebalance_dates > 0):
-        metrics_csv = out_tables / f"multi_agent_live_{mode}_benchmark.csv"
-        decisions_csv = out_tables / f"multi_agent_decisions_m5_{mode}.csv"
-        fig_name = f"multi_agent_live_{mode}_curves.png"
+        metrics_csv = out_tables / f"multi_agent_live_{mode}{suffix_tag}_benchmark.csv"
+        decisions_csv = out_tables / f"multi_agent_decisions_m5_{mode}{suffix_tag}.csv"
+        fig_name = f"multi_agent_live_{mode}{suffix_tag}_curves.png"
         fig_title = f"Head-to-Head OOS Benchmark: Rule vs Live LLM Multi-Agent ({len(rebalance_dates)} Rebalance Periods)"
     else:
-        metrics_csv = out_tables / "multi_agent_ablation_metrics.csv"
-        decisions_csv = out_tables / "multi_agent_decisions_m5.csv"
-        fig_name = "multi_agent_ablation_curves.png"
+        metrics_csv = out_tables / f"multi_agent_ablation_metrics{suffix_tag}.csv"
+        decisions_csv = out_tables / f"multi_agent_decisions_m5{suffix_tag}.csv"
+        fig_name = f"multi_agent_ablation_curves{suffix_tag}.png"
         fig_title = "Ablation Study: Benchmarks vs ML vs Regime-Gated Multi-Agent (HOSE OOS)"
 
     metrics_df.to_csv(metrics_csv, index=False, encoding="utf-8-sig")
     df_m5.to_csv(decisions_csv, index=False, encoding="utf-8-sig")
-    save_snapshots_jsonl(snaps_m5, out_logs / f"multi_agent_traces_m5_{mode}.jsonl")
+    save_snapshots_jsonl(snaps_m5, out_logs / f"multi_agent_traces_m5_{mode}{suffix_tag}.jsonl")
     _save_ablation_plot(nav_curves, out_figs, filename=fig_name, title=fig_title)
 
     logger.info(
@@ -364,6 +394,14 @@ def main() -> None:
     parser.add_argument("--top-k", type=int, default=None, help="Max positions held simultaneously")
     parser.add_argument("--news-path", type=Path, default=None)
     parser.add_argument("--no-news", action="store_true", help="Disable news input for clean ablation")
+    parser.add_argument("--anonymize", action="store_true", help="Anonymize ticker symbols in LLM prompts")
+    parser.add_argument("--output-suffix", default="", help="Optional suffix for benchmark output files (e.g. v2)")
+    parser.add_argument(
+        "--pit-fundamentals",
+        choices=["none", "strict31", "statutory56"],
+        default="none",
+        help="Optional PIT fundamental schedule for Multi-Agent evaluation",
+    )
     args = parser.parse_args()
 
     try:
@@ -376,6 +414,9 @@ def main() -> None:
             top_k=args.top_k,
             news_path=args.news_path,
             use_news=not args.no_news,
+            anonymize_tickers=args.anonymize,
+            output_suffix=args.output_suffix,
+            pit_fundamentals=args.pit_fundamentals,
         )
     except LLMQuotaExhaustedError as exc:
         logger.error(

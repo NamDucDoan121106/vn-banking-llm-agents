@@ -1,0 +1,193 @@
+﻿decision_date,exec_date,ticker,side,shares,open_ref_vnd,fill_vwap_vnd,slippage_bps,gross_vnd,fee_vnd,trade_realized_pnl_vnd,cash_after_vnd,bot_action,bot_score,bot_rationale
+2025-07-22,2025-07-23,ACB,BUY,8300,19880.0,19900.0,10.06,165170000.0,247755.0,-247755.0,334582245.0,BUY,0.25,Governance news catalyst outweighs neutral technicals; positive momentum expected.
+2025-07-22,2025-07-23,MBB,BUY,10100,16340.0,16350.0,6.12,165135000.0,247702.5,-247702.5,169199542.5,BUY,0.15,Positive ML shift supports accumulation despite neutral qPrior.
+2025-07-22,2025-07-23,VCB,BUY,2600,61640.0,61600.0,0.0,160160000.0,240240.0,-240240.0,8799302.5,BUY,0.2,Governance news provides upside potential; technicals remain stable.
+2025-07-29,2025-07-30,VCB,SELL,2600,60160.0,60100.0,9.97,156260000.0,390650.0,-4290650.0,164668652.5,REDUCE,-0.2,Weak ML signals outweigh minor technical stability.
+2025-07-29,2025-07-30,ACB,BUY,4200,19620.0,19600.0,0.0,82320000.0,123480.0,-123480.0,82225172.5,BUY,0.45,Positive momentum and governance news support bullish outlook.
+2025-07-29,2025-07-30,MBB,BUY,4900,16340.0,16350.0,6.12,80115000.0,120172.5,-120172.5,1990000.0,BUY,0.4,Stable technicals and positive governance news catalyst.
+2025-08-05,2025-08-06,ACB,SELL,3900,20440.0,20400.0,19.57,79560000.0,198900.0,1751100.0,81351100.0,BUY,0.3,"Strong qPrior and ML alignment, stable momentum."
+2025-08-05,2025-08-06,MBB,SELL,15000,18320.0,18250.0,38.21,273750000.0,684375.0,27815625.0,354416725.0,REDUCE,-0.45,"RSI overbought, fading spike per R2."
+2025-08-05,2025-08-06,TCB,BUY,7300,24190.0,24250.0,24.8,177025000.0,265537.5,-265537.5,177126187.5,BUY,0.15,Positive news offset by high valuation concerns.
+2025-08-05,2025-08-06,VCB,BUY,2800,61250.0,61200.0,0.0,171360000.0,257040.0,-257040.0,5509147.5,BUY,0.25,Sector tailwinds supporting recovery.
+2025-08-12,2025-08-13,TCB,SELL,7300,24060.0,24000.0,24.94,175200000.0,438000.0,-2263000.0,180271147.5,HOLD,-0.15,"Neutral sentiment, governance news lacks immediate price impact."
+2025-08-12,2025-08-13,VCB,SELL,2800,62630.0,62500.0,20.76,175000000.0,437500.0,3202500.0,354833647.5,REDUCE,-0.25,"Negative ML and fundamental drag, maintaining defensive stance."
+2025-08-12,2025-08-13,ACB,BUY,4100,21040.0,21050.0,4.75,86305000.0,129457.5,-129457.5,268399190.0,BUY,0.25,"Strong qPrior, stable momentum, favorable mean-reversion setup."
+2025-08-12,2025-08-13,VPB,BUY,11500,22830.0,22900.0,30.66,263350000.0,395025.0,-395025.0,4654165.0,BUY,0.35,"Strong momentum, positive news offset by extreme overbought conditions."
+2025-08-19,2025-08-20,ACB,SELL,12700,24580.0,24550.0,12.21,311785000.0,779462.5,54820537.5,315659702.5,REDUCE,-0.44,"Overbought RSI, z-score spike, fading momentum despite macro news."
+2025-08-19,2025-08-20,VPB,BUY,11100,27740.0,27800.0,21.63,308580000.0,462870.0,-462870.0,6616832.5,BUY,0.22,Strong qPrior and positive fundamental outlook support accumulation.
+2025-08-26,2025-08-27,VPB,SELL,22600,26890.0,26850.0,14.88,606810000.0,1517025.0,33362975.0,611909807.5,REDUCE,-0.2,Reduce exposure; excessive run-up requires cooling off.
+2025-08-26,2025-08-27,ACB,BUY,8500,23970.0,23950.0,0.0,203575000.0,305362.5,-305362.5,408029445.0,BUY,0.15,Mean reversion play following recent oversold conditions.
+2025-08-26,2025-08-27,MBB,BUY,9000,22590.0,22600.0,4.43,203400000.0,305100.0,-305100.0,204324345.0,BUY,0.25,Strong fundamental anchor; holding despite RSI proximity.
+2025-08-26,2025-08-27,TCB,BUY,7900,25140.0,25200.0,23.87,199080000.0,298620.0,-298620.0,4945725.0,BUY,0.1,Positive credit rating upgrade supports accumulation.
+2025-09-04,2025-09-05,MBB,SELL,100,22830.0,22800.0,13.14,2280000.0,5700.0,14300.0,7220025.0,BUY,0.65,"Strong trend alignment, high conviction based on causal ML."
+2025-09-04,2025-09-05,TCB,SELL,7900,25430.0,25400.0,11.8,200660000.0,501650.0,1078350.0,207378375.0,BUY,0.3,Tech integration news supports long-term fundamental growth.
+2025-09-04,2025-09-05,VPB,BUY,7300,27670.0,27700.0,10.84,202210000.0,303315.0,-303315.0,4865060.0,BUY,0.6,"Strong fundamental momentum, high conviction buy signal."
+2025-09-11,2025-09-12,ACB,SELL,2700,22890.0,22850.0,17.47,61695000.0,154237.5,-3124237.5,66405822.5,BUY,0.48,"Strong qPrior and ML alignment, stable technicals."
+2025-09-11,2025-09-12,MBB,SELL,2700,21550.0,21500.0,23.2,58050000.0,145125.0,-3115125.0,124310697.5,BUY,0.68,High conviction; strong ML and qPrior support.
+2025-09-11,2025-09-12,VPB,SELL,2000,25020.0,24950.0,27.98,49900000.0,124750.0,-5624750.0,174085947.5,BUY,0.62,Strongest ML/qPrior profile; mean-reversion potential.
+2025-09-18,2025-09-19,ACB,SELL,1600,22250.0,22200.0,22.47,35520000.0,88800.0,-2888800.0,209517147.5,BUY,0.55,"Strong qPrior, oversold conditions support mean reversion."
+2025-09-18,2025-09-19,MBB,SELL,6200,21590.0,21550.0,18.53,133610000.0,334025.0,-6844025.0,342793122.5,HOLD,0.35,Solid qPrior but z5 > 0.8 limits aggressive buying.
+2025-09-18,2025-09-19,VPB,SELL,1400,24080.0,24050.0,12.46,33670000.0,84175.0,-5194175.0,376378947.5,BUY,0.65,Deeply oversold with strong qPrior and ML signals.
+2025-09-18,2025-09-19,TCB,BUY,3800,24700.0,24700.0,0.0,93860000.0,140790.0,-140790.0,282378157.5,BUY,0.6,Strong fundamentals and dividend news support bullish outlook.
+2025-09-25,2025-09-26,ACB,SELL,4200,22120.0,22050.0,31.65,92610000.0,231525.0,-8211525.0,374756632.5,HOLD,0.15,Mean reversion from z5 spike; neutral stance.
+2025-09-25,2025-09-26,TCB,SELL,100,24760.0,24700.0,24.23,2470000.0,6175.0,-6175.0,377220457.5,BUY,0.45,Dividend news supports positive sentiment and trend.
+2025-09-25,2025-09-26,VPB,SELL,100,24120.0,24050.0,29.02,2405000.0,6012.5,-371012.5,379619445.0,BUY,0.6,Top performer; strong ML and qPrior alignment.
+2025-09-25,2025-09-26,MBB,BUY,4400,21220.0,21200.0,0.0,93280000.0,139920.0,-139920.0,286199525.0,BUY,0.55,Strong qPrior and ML signals; high conviction.
+2025-10-02,2025-10-03,MBB,SELL,2300,21380.0,21350.0,14.03,49105000.0,122762.5,222237.5,335181762.5,BUY,0.12,"Stable growth, slight accumulation within discretionary limits."
+2025-10-02,2025-10-03,TCB,SELL,3700,25190.0,25150.0,15.88,93055000.0,232637.5,1432362.5,428004125.0,REDUCE,-0.2,"Fading overextended momentum, z5 exceeds 0.8."
+2025-10-02,2025-10-03,VPB,SELL,1900,23500.0,23450.0,21.28,44555000.0,111387.5,-8186387.5,472447737.5,BUY,0.35,"High conviction, strong fundamental support and oversold entry."
+2025-10-02,2025-10-03,VCB,BUY,700,61540.0,61500.0,0.0,43050000.0,64575.0,-64575.0,429333162.5,BUY,0.25,"Strong dividend catalyst, ignoring earnings volatility per R4."
+2025-10-09,2025-10-10,MBB,SELL,2100,21950.0,21900.0,22.78,45990000.0,114975.0,1355025.0,475208187.5,HOLD,-0.25,"Neutral trend, holding position per anchor guidelines."
+2025-10-09,2025-10-10,VPB,SELL,1900,25170.0,25100.0,27.81,47690000.0,119225.0,-5059225.0,522778962.5,REDUCE,-0.38,Z-score spike requires reduction despite prior anchor.
+2025-10-09,2025-10-10,TCB,BUY,11100,25550.0,25550.0,0.0,283605000.0,425407.5,-425407.5,238748555.0,BUY,0.08,Positive fundamental verification supports slight accumulation.
+2025-10-09,2025-10-10,VCB,BUY,3600,63430.0,63400.0,0.0,228240000.0,342360.0,-342360.0,10166195.0,BUY,0.25,Strong news sentiment outweighs minor fundamental drag.
+2025-10-16,2025-10-17,TCB,SELL,11100,27220.0,27150.0,25.72,301365000.0,753412.5,17006587.5,310777782.5,REDUCE,-0.15,"Fade spike; z5 exceeds 0.8 threshold, reducing exposure."
+2025-10-16,2025-10-17,VCB,SELL,4300,62440.0,62300.0,22.42,267890000.0,669725.0,-4069725.0,577998057.5,REDUCE,-0.4,"Weak technicals, maintaining anchor with slight downward bias."
+2025-10-16,2025-10-17,CTG,BUY,15400,36550.0,36550.0,0.0,562870000.0,844305.0,-844305.0,14283752.5,BUY,0.15,"Positive trend, stable RSI, holding anchor position."
+2025-10-23,2025-10-24,CTG,SELL,12800,33590.0,33550.0,11.91,429440000.0,1073600.0,-39473600.0,442650152.5,BUY,0.35,Strong fundamental support; positive trend alignment.
+2025-10-23,2025-10-24,TCB,BUY,3600,24180.0,24200.0,8.27,87120000.0,130680.0,-130680.0,355399472.5,BUY,0.65,Strong fundamentals; ignore earnings noise per R4.
+2025-10-23,2025-10-24,VPB,BUY,3800,23300.0,23300.0,0.0,88540000.0,132810.0,-132810.0,266726662.5,BUY,0.4,Solid fundamental backing; favorable risk-reward.
+2025-10-30,2025-10-31,CTG,SELL,1400,33930.0,33900.0,8.84,47460000.0,118650.0,-3828650.0,314068012.5,HOLD,0.1,"Stable qPrior, maintaining anchor amidst low volatility."
+2025-10-30,2025-10-31,TCB,SELL,1800,23330.0,23300.0,12.86,41940000.0,104850.0,-1724850.0,355903162.5,BUY,0.4,"Strong qPrior and positive sentiment, high conviction buy."
+2025-10-30,2025-10-31,VPB,SELL,1900,22760.0,22700.0,26.36,43130000.0,107825.0,-1247825.0,398925337.5,BUY,0.3,"Strong fundamental alignment, favorable risk-reward profile."
+2025-11-06,2025-11-07,TCB,BUY,100,21960.0,21950.0,0.0,2195000.0,3292.5,-3292.5,396727045.0,BUY,0.14,"Strong relative value, contrarian buy on oversold levels."
+2025-11-13,2025-11-14,TCB,SELL,1900,22740.0,22700.0,17.59,43130000.0,107825.0,-2732825.0,439749220.0,REDUCE,-0.31,Fade spike; z5 exceeds 0.8 threshold.
+2025-11-13,2025-11-14,CTG,BUY,100,33010.0,33000.0,0.0,3300000.0,4950.0,-4950.0,436444270.0,BUY,0.14,Fundamental support offsets negative price action.
+2025-11-13,2025-11-14,MBB,BUY,2300,18780.0,18800.0,10.65,43240000.0,64860.0,-64860.0,393139410.0,BUY,0.26,Strong fundamental capital adequacy news supports buy.
+2025-11-13,2025-11-14,VPB,BUY,100,21510.0,21500.0,0.0,2150000.0,3225.0,-3225.0,390986185.0,HOLD,-0.06,Neutral stance; near anchor.
+2025-11-20,2025-11-21,VPB,SELL,2000,22090.0,22050.0,18.11,44100000.0,110250.0,-2430250.0,434975935.0,REDUCE,-0.35,Rule 2 triggered: fading 5-day spike (z5 > 0.8).
+2025-11-20,2025-11-21,ACB,BUY,4000,21340.0,21350.0,4.69,85400000.0,128100.0,-128100.0,349447835.0,BUY,0.25,"Strong anchor, stable technicals, favorable risk-reward profile."
+2025-11-20,2025-11-21,CTG,BUY,1300,33080.0,33100.0,6.05,43030000.0,64545.0,-64545.0,306353290.0,BUY,0.2,"Positive fundamental support, maintaining anchor bias."
+2025-11-20,2025-11-21,MBB,BUY,2300,18620.0,18600.0,0.0,42780000.0,64170.0,-64170.0,263509120.0,BUY,0.15,Fundamental strength offsets weak price momentum.
+2025-11-27,2025-11-28,MBB,SELL,4600,18820.0,18750.0,37.19,86250000.0,215625.0,14375.0,349543495.0,REDUCE,-0.25,Z-score spike requires reduction per R2 protocol.
+2025-11-27,2025-11-28,ACB,BUY,100,21000.0,21000.0,0.0,2100000.0,3150.0,-3150.0,347440345.0,BUY,0.35,"Oversold conditions, strong qPrior support, favorable risk-reward profile."
+2025-11-27,2025-11-28,TCB,BUY,3900,22050.0,22050.0,0.0,85995000.0,128992.5,-128992.5,261316352.5,BUY,0.55,High conviction buy based on strong qPrior and oversold status.
+2025-12-04,2025-12-05,ACB,SELL,4100,21470.0,21400.0,32.6,87740000.0,219350.0,20650.0,348837002.5,HOLD,-0.15,"Stable anchor, neutral momentum, maintaining current position."
+2025-12-04,2025-12-05,CTG,SELL,2600,35470.0,35400.0,19.73,92040000.0,230100.0,1619900.0,440646902.5,HOLD,-0.1,"Strong momentum but approaching overbought, holding for now."
+2025-12-04,2025-12-05,TCB,SELL,3900,23200.0,23150.0,21.55,90285000.0,225712.5,4064287.5,530706190.0,REDUCE,-0.25,"Weak fundamental verification, reducing to align with qPrior."
+2025-12-11,2025-12-12,MBB,BUY,8800,19940.0,19950.0,5.02,175560000.0,263340.0,-263340.0,354882850.0,BUY,0.45,Strong fundamental carry; high conviction entry.
+2025-12-11,2025-12-12,TCB,BUY,8000,21860.0,21900.0,18.3,175200000.0,262800.0,-262800.0,179420050.0,BUY,0.25,Deep value play; favorable risk-reward on oversold levels.
+2025-12-11,2025-12-12,VPB,BUY,8000,21900.0,21950.0,22.83,175600000.0,263400.0,-263400.0,3556650.0,BUY,0.55,Strongest fundamental profile; buy on deep oversold dip.
+2025-12-18,2025-12-19,MBB,SELL,4400,19740.0,19700.0,20.26,86680000.0,216700.0,-1316700.0,90019950.0,BUY,0.45,"Strong fundamental carry, positive momentum, high conviction."
+2025-12-18,2025-12-19,TCB,SELL,4000,21690.0,21650.0,18.44,86600000.0,216500.0,-1216500.0,176403450.0,HOLD,0.05,"Weak momentum, holding for fundamental recovery."
+2025-12-18,2025-12-19,VPB,SELL,8000,22020.0,21950.0,31.79,175600000.0,439000.0,-439000.0,351564450.0,REDUCE,-0.15,"Fading spike per R2, z5 exceeds threshold."
+2025-12-18,2025-12-19,ACB,BUY,4200,20610.0,20600.0,0.0,86520000.0,129780.0,-129780.0,264914670.0,BUY,0.15,"Stable anchor, low momentum, fundamental support for accumulation."
+2025-12-25,2025-12-26,TCB,SELL,4000,21890.0,21850.0,18.27,87400000.0,218500.0,-418500.0,352096170.0,REDUCE,-0.1,Fading spike as z5 exceeds 0.8 threshold per R2.
+2025-12-25,2025-12-26,ACB,BUY,1700,20610.0,20600.0,0.0,35020000.0,52530.0,-52530.0,317023640.0,HOLD,0.28,"Stable anchor, neutral momentum, holding for fundamental recovery."
+2025-12-25,2025-12-26,CTG,BUY,3500,34370.0,34350.0,0.0,120225000.0,180337.5,-180337.5,196618302.5,BUY,0.42,"Strong fundamental carry, dividend issuance supports bullish outlook."
+2025-12-25,2025-12-26,MBB,BUY,1800,19780.0,19800.0,10.11,35640000.0,53460.0,-53460.0,160924842.5,BUY,0.35,"Solid technicals and fundamental alignment, maintaining core position."
+2026-01-05,2026-01-06,CTG,SELL,3500,34860.0,34800.0,17.21,121800000.0,304500.0,1270500.0,282420342.5,HOLD,0.05,"Ignore earnings news, neutral fundamental carry, hold position."
+2026-01-05,2026-01-06,MBB,SELL,200,20380.0,20350.0,14.72,4070000.0,10175.0,69825.0,286480167.5,BUY,0.35,"Strong fundamental carry and positive momentum, initiating buy."
+2026-01-05,2026-01-06,VPB,BUY,5700,21700.0,21700.0,0.0,123690000.0,185535.0,-185535.0,162604632.5,BUY,0.45,"High qPrior and strong fundamental support, aggressive buy."
+2026-01-12,2026-01-13,ACB,SELL,5900,22160.0,22100.0,27.08,130390000.0,325975.0,8524025.0,292668657.5,REDUCE,-0.22,Negative momentum and weak fundamentals warrant reduction.
+2026-01-12,2026-01-13,MBB,SELL,6000,22630.0,22600.0,13.26,135600000.0,339000.0,15831000.0,427929657.5,HOLD,-0.14,Stable fundamental carry; hold position.
+2026-01-12,2026-01-13,VPB,SELL,5700,24390.0,24350.0,16.4,138795000.0,346987.5,14758012.5,566377670.0,REDUCE,-0.39,Weak fundamental carry; reduce exposure.
+2026-01-26,2026-01-27,CTG,BUY,5000,37620.0,37600.0,0.0,188000000.0,282000.0,-282000.0,378095670.0,BUY,0.45,Strong fundamental carry and positive governance outlook.
+2026-01-26,2026-01-27,MBB,BUY,9000,20940.0,20950.0,4.78,188550000.0,282825.0,-282825.0,189262845.0,BUY,0.55,Attractive valuation with solid fundamental support.
+2026-01-26,2026-01-27,TCB,BUY,7900,23200.0,23200.0,0.0,183280000.0,274920.0,-274920.0,5707925.0,BUY,0.35,Stable fundamentals despite ignoring earnings-driven volatility.
+2026-02-02,2026-02-03,CTG,SELL,5000,39150.0,39100.0,12.77,195500000.0,488750.0,7011250.0,200719175.0,REDUCE,-0.25,"Weak momentum, reducing exposure to align with qPrior."
+2026-02-02,2026-02-03,MBB,SELL,4600,22030.0,22000.0,13.62,101200000.0,253000.0,4577000.0,301666175.0,BUY,0.15,"Strong fundamental carry, entry within discretionary bounds."
+2026-02-02,2026-02-03,TCB,SELL,3800,23260.0,23200.0,25.8,88160000.0,220400.0,-220400.0,389605775.0,BUY,0.35,"Positive momentum and fundamentals, maintaining anchor."
+2026-02-02,2026-02-03,VPB,BUY,4400,21700.0,21700.0,0.0,95480000.0,143220.0,-143220.0,293982555.0,BUY,0.2,"Ignoring news, holding for fundamental stability."
+2026-02-09,2026-02-10,MBB,SELL,4400,22270.0,22200.0,31.43,97680000.0,244200.0,5255800.0,391418355.0,REDUCE,-0.35,Fading spike per R2; z5 momentum indicates exhaustion.
+2026-02-09,2026-02-10,TCB,SELL,4100,22740.0,22700.0,17.59,93070000.0,232675.0,-2282675.0,484255680.0,HOLD,-0.15,Ignore news noise; maintain anchor position.
+2026-02-09,2026-02-10,VPB,SELL,4400,20810.0,20750.0,28.83,91300000.0,228250.0,-4408250.0,575327430.0,REDUCE,-0.2,Governance news volatility ignored; reducing exposure per R3.
+2026-02-09,2026-02-10,BID,BUY,1500,46450.0,46500.0,10.76,69750000.0,104625.0,-104625.0,505472805.0,BUY,0.15,Strong fundamental carry despite recent price drop; opportunistic entry.
+2026-02-09,2026-02-10,CTG,BUY,1900,36930.0,36950.0,5.42,70205000.0,105307.5,-105307.5,435162497.5,HOLD,0.1,Neutral momentum; holding for fundamental stability.
+2026-02-23,2026-02-24,BID,SELL,1500,45750.0,45700.0,10.93,68550000.0,171375.0,-1371375.0,503541122.5,REDUCE,-0.15,"Negative momentum and weak fundamentals, reducing exposure."
+2026-02-23,2026-02-24,CTG,BUY,600,37970.0,37950.0,0.0,22770000.0,34155.0,-34155.0,480736967.5,HOLD,0.05,"Stable carry, maintaining current anchor position."
+2026-02-23,2026-02-24,MBB,BUY,4200,22830.0,22850.0,8.76,95970000.0,143955.0,-143955.0,384623012.5,BUY,0.25,"Strong fundamental support, initiating tactical buy."
+2026-02-23,2026-02-24,TCB,BUY,4000,23420.0,23400.0,0.0,93600000.0,140400.0,-140400.0,290882612.5,BUY,0.2,"Positive sentiment and stable carry, increasing weight."
+2026-03-02,2026-03-03,CTG,SELL,2500,36240.0,36200.0,11.04,90500000.0,226250.0,-2701250.0,381156362.5,HOLD,-0.15,"Weak momentum, holding for fundamental carry stability."
+2026-03-02,2026-03-03,TCB,SELL,4000,22640.0,22600.0,17.67,90400000.0,226000.0,-3426000.0,471330362.5,HOLD,-0.12,"Neutral sentiment, maintaining anchor position."
+2026-03-02,2026-03-03,BID,BUY,3300,41730.0,41800.0,16.77,137940000.0,206910.0,-206910.0,333183452.5,BUY,0.25,"Fundamental carry support, oversold conditions favor accumulation."
+2026-03-02,2026-03-03,MBB,BUY,2100,22230.0,22250.0,9.0,46725000.0,70087.5,-70087.5,286388365.0,BUY,0.45,"Strong fundamental carry, positive momentum, high conviction."
+2026-03-09,2026-03-10,BID,SELL,1600,38400.0,38350.0,13.02,61360000.0,153400.0,-5673400.0,347594965.0,BUY,0.15,Positive fundamental carry supports tactical entry.
+2026-03-09,2026-03-10,MBB,SELL,3100,20900.0,20850.0,23.92,64635000.0,161587.5,-6361587.5,412068377.5,BUY,0.2,Strong fundamental score justifies accumulation.
+2026-03-16,2026-03-17,BID,SELL,1700,37750.0,37700.0,13.25,64090000.0,160225.0,-7130225.0,475998152.5,HOLD,-0.18,Oversold conditions; maintain anchor despite negative momentum.
+2026-03-16,2026-03-17,MBB,BUY,3200,21140.0,21150.0,4.73,67680000.0,101520.0,-101520.0,408216632.5,BUY,0.15,Strong fundamental carry supports tactical entry.
+2026-03-23,2026-03-24,MBB,SELL,3200,20620.0,20550.0,33.95,65760000.0,164400.0,-6264400.0,473812232.5,BUY,0.05,Strongest fundamental carry; bond liquidation improves liquidity profile.
+2026-03-23,2026-03-24,VPB,BUY,3500,19050.0,19100.0,26.25,66850000.0,100275.0,-100275.0,406861957.5,BUY,0.15,Positive fundamental carry; attractive entry point despite negative momentum.
+2026-03-30,2026-03-31,VPB,SELL,200,20570.0,20500.0,34.03,4100000.0,10250.0,269750.0,410951707.5,BUY,0.12,"Fading spike per R2, but maintaining slight bullish bias."
+2026-04-06,2026-04-07,ACB,BUY,4500,20050.0,20050.0,0.0,90225000.0,135337.5,-135337.5,320591370.0,BUY,0.42,Strong fundamental carry and positive governance news support buy.
+2026-04-06,2026-04-07,MBB,BUY,1100,20620.0,20600.0,0.0,22660000.0,33990.0,-33990.0,297897380.0,BUY,0.28,Positive fundamental carry; maintain anchor despite moderate z5.
+2026-04-06,2026-04-07,VPB,BUY,1200,19950.0,19950.0,0.0,23940000.0,35910.0,-35910.0,273921470.0,HOLD,-0.05,Neutral technicals and fundamentals; hold position.
+2026-04-13,2026-04-14,ACB,SELL,2300,20650.0,20600.0,24.21,47380000.0,118450.0,1146550.0,321183020.0,BUY,0.45,Strong fundamental carry and positive governance momentum.
+2026-04-13,2026-04-14,MBB,SELL,2200,21380.0,21350.0,14.03,46970000.0,117425.0,322575.0,368035595.0,HOLD,0.15,Stable fundamental support; hold for long-term carry.
+2026-04-13,2026-04-14,VPB,SELL,2400,21280.0,21250.0,14.1,51000000.0,127500.0,5032500.0,418908095.0,BUY,0.4,Strong fundamental carry and positive technical momentum.
+2026-04-20,2026-04-21,VPB,SELL,2100,21820.0,21750.0,32.08,45675000.0,114187.5,4430812.5,464468907.5,REDUCE,-0.2,Fading spike per R2; ignore earnings-driven volatility.
+2026-04-20,2026-04-21,ACB,BUY,7100,20690.0,20700.0,4.83,146970000.0,220455.0,-220455.0,317278452.5,BUY,0.25,Positive qPrior and dividend catalyst support accumulation.
+2026-04-20,2026-04-21,MBB,BUY,7000,21140.0,21150.0,4.73,148050000.0,222075.0,-222075.0,169006377.5,BUY,0.45,Strong fundamental carry and attractive entry point.
+2026-04-28,2026-04-29,ACB,SELL,400,20260.0,20200.0,29.62,8080000.0,20200.0,39800.0,177066177.5,HOLD,0.16,"Neutral momentum, maintaining anchor position."
+2026-04-28,2026-04-29,MBB,SELL,400,20820.0,20750.0,33.62,8300000.0,20750.0,-180750.0,185345427.5,BUY,0.35,"Strong fundamental support, favorable entry point."
+2026-04-28,2026-04-29,VPB,BUY,8600,20890.0,20900.0,4.79,179740000.0,269610.0,-269610.0,5335817.5,BUY,0.45,"High fundamental conviction, strong carry potential."
+2026-05-07,2026-05-08,ACB,SELL,8900,19750.0,19700.0,25.32,175330000.0,438325.0,-8168325.0,180227492.5,REDUCE,-0.15,Negative momentum and weak technicals warrant defensive reduction.
+2026-05-07,2026-05-08,VPB,SELL,300,21900.0,21850.0,22.83,6555000.0,16387.5,268612.5,186766105.0,HOLD,0.25,Strong fundamentals but R2 spike fade limits conviction.
+2026-05-07,2026-05-08,TCB,BUY,8300,21990.0,22000.0,4.55,182600000.0,273900.0,-273900.0,3892205.0,BUY,0.55,High fundamental value justifies entry despite recent volatility.
+2026-05-14,2026-05-15,TCB,SELL,100,22440.0,22400.0,17.83,2240000.0,5600.0,34400.0,6126605.0,BUY,0.35,"Positive fundamental carry, stable trend, accumulation phase."
+2026-05-14,2026-05-15,MBB,BUY,200,20860.0,20850.0,0.0,4170000.0,6255.0,-6255.0,1950350.0,BUY,0.65,"Strong credit upgrade, Z5 at entry trigger, high conviction."
+2026-05-21,2026-05-22,MBB,SELL,8900,19900.0,19850.0,25.13,176665000.0,441662.5,-11346662.5,178173687.5,HOLD,-0.1,Oversold but lacks sufficient z5 pullback trigger.
+2026-05-21,2026-05-22,CTG,BUY,5000,34370.0,34350.0,0.0,171750000.0,257625.0,-257625.0,6166062.5,HOLD,0.15,Neutral technicals; hold for fundamental carry stability.
+2026-05-28,2026-05-29,CTG,SELL,2500,34370.0,34300.0,20.37,85750000.0,214375.0,-339375.0,91701687.5,BUY,0.35,Strong fundamental carry and positive governance news support.
+2026-05-28,2026-05-29,TCB,SELL,4200,21780.0,21750.0,13.77,91350000.0,228375.0,-1278375.0,182823312.5,HOLD,0.25,"Stable carry, hold pending further market direction."
+2026-05-28,2026-05-29,VPB,SELL,4200,21570.0,21500.0,32.45,90300000.0,225750.0,2294250.0,272897562.5,BUY,0.4,"High fundamental score, strong anchor, top conviction."
+2026-06-04,2026-06-05,CTG,SELL,1200,33580.0,33550.0,8.93,40260000.0,100650.0,-1060650.0,313056912.5,HOLD,0.1,"Fundamental support present, but z5 momentum remains negative."
+2026-06-04,2026-06-05,TCB,SELL,2000,21020.0,20950.0,33.3,41900000.0,104750.0,-2204750.0,354852162.5,BUY,0.6,"Pullback entry triggered at z5 -1.0, strong fundamental carry."
+2026-06-04,2026-06-05,VPB,SELL,2100,21020.0,20950.0,33.3,43995000.0,109987.5,-4987.5,398737175.0,BUY,0.55,"Strong fundamental support, approaching attractive entry zone."
+2026-06-11,2026-06-12,CTG,SELL,1300,33040.0,33000.0,12.11,42900000.0,107250.0,-1862250.0,441529925.0,HOLD,-0.15,"Neutral stance, fundamental support, waiting for better entry."
+2026-06-11,2026-06-12,BID,BUY,1100,38670.0,38650.0,0.0,42515000.0,63772.5,-63772.5,398951152.5,BUY,0.15,"Mean reversion entry, z5 below -1.0, positive governance news."
+2026-06-18,2026-06-19,BID,SELL,1100,39510.0,39450.0,15.19,43395000.0,108487.5,771512.5,442237665.0,REDUCE,-0.25,"Overextended z5, momentum cooling, reduce exposure to lock gains."
+2026-06-18,2026-06-19,ACB,BUY,1900,22400.0,22400.0,0.0,42560000.0,63840.0,-63840.0,399613825.0,BUY,0.45,"Strong mean reversion signal, positive governance news, high fundamental support."
+2026-06-18,2026-06-19,TCB,BUY,100,20850.0,20850.0,0.0,2085000.0,3127.5,-3127.5,397525697.5,HOLD,0.05,"Weak momentum, neutral sentiment, hold for long-term stability."
+2026-06-18,2026-06-19,VPB,BUY,100,20860.0,20850.0,0.0,2085000.0,3127.5,-3127.5,395437570.0,BUY,0.3,"Positive fundamental carry, constructive outlook, initiate small buy."
+2026-06-25,2026-06-26,TCB,SELL,2100,22280.0,22250.0,13.46,46725000.0,116812.5,523187.5,442045757.5,REDUCE,-0.45,"Overextended z5, high risk of correction, avoid entry."
+2026-06-25,2026-06-26,ACB,BUY,2000,22350.0,22350.0,0.0,44700000.0,67050.0,-67050.0,397278707.5,HOLD,0.12,"Neutral momentum, governance concerns offset by positive news flow."
+2026-06-25,2026-06-26,MBB,BUY,4400,19780.0,19800.0,10.11,87120000.0,130680.0,-130680.0,310028027.5,BUY,0.22,"High fundamental support, favorable risk-reward for mean reversion."
+2026-06-25,2026-06-26,VPB,BUY,2000,21220.0,21200.0,0.0,42400000.0,63600.0,-63600.0,267564427.5,BUY,0.25,"Strong fundamental backing, stable trend, high conviction buy."
+2026-07-02,2026-07-03,MBB,SELL,4400,20660.0,20600.0,29.04,90640000.0,226600.0,3293400.0,357977827.5,REDUCE,-0.2,"High z5 momentum, reducing to avoid overextended entry."
+2026-07-02,2026-07-03,VPB,SELL,4100,21970.0,21900.0,31.86,89790000.0,224475.0,3280525.0,447543352.5,REDUCE,-0.25,"Overbought RSI and high z5, reducing exposure."
+2026-07-02,2026-07-03,ACB,BUY,7900,22550.0,22550.0,0.0,178145000.0,267217.5,-267217.5,269131135.0,BUY,0.15,Mean reversion play triggered by z5 below -1.0 threshold.
+2026-07-02,2026-07-03,TCB,BUY,11600,22650.0,22650.0,0.0,262740000.0,394110.0,-394110.0,5997025.0,BUY,0.25,Strong fundamental carry and positive credit policy news.
+2026-07-09,2026-07-10,ACB,SELL,11800,22800.0,22750.0,21.93,268450000.0,671125.0,2373875.0,273775900.0,REDUCE,-0.15,"High z5 momentum, overextended, avoid entry per R2."
+2026-07-09,2026-07-10,TCB,SELL,3600,22120.0,22050.0,31.65,79380000.0,198450.0,-2358450.0,352957450.0,HOLD,0.15,"Stable fundamental carry, hold for portfolio balance."
+2026-07-09,2026-07-10,BID,BUY,4600,38210.0,38200.0,0.0,175720000.0,263580.0,-263580.0,176973870.0,BUY,0.45,"Strong mean reversion signal, dividend support, high conviction."
+2026-07-09,2026-07-10,VCB,BUY,2800,60650.0,60600.0,0.0,169680000.0,254520.0,-254520.0,7039350.0,BUY,0.35,"Dividend catalyst, attractive entry point for long-term carry."
+2026-07-16,2026-07-17,BID,SELL,2300,36500.0,36450.0,13.7,83835000.0,209587.5,-4234587.5,90664762.5,BUY,0.45,Dividend support and positive news flow outweigh weak momentum.
+2026-07-16,2026-07-17,TCB,SELL,4100,21280.0,21250.0,14.1,87125000.0,217812.5,-5957812.5,177571950.0,HOLD,0.1,"Neutral momentum, hold for fundamental stability."
+2026-07-16,2026-07-17,VCB,SELL,1400,58860.0,58800.0,10.19,82320000.0,205800.0,-2725800.0,259686150.0,BUY,0.35,Dividend catalyst provides floor despite weak technicals.
+2026-07-23,2026-07-24,BID,SELL,2300,33690.0,33650.0,11.87,77395000.0,193487.5,-10658487.5,336887662.5,REDUCE,-0.27,Weak momentum and poor technicals; avoid entry per R2.
+2026-07-23,2026-07-24,TCB,SELL,1800,19280.0,19250.0,15.56,34650000.0,86625.0,-6206625.0,371451037.5,BUY,0.23,Strong earnings support; prioritize fundamental carry per R3.
+2026-07-23,2026-07-24,VCB,SELL,1400,54000.0,53900.0,18.52,75460000.0,188650.0,-9568650.0,446722387.5,REDUCE,-0.3,Negative momentum outweighs dividend news; maintain defensive stance.
+2026-07-23,2026-07-24,CTG,BUY,1300,29050.0,29050.0,0.0,37765000.0,56647.5,-56647.5,408900740.0,BUY,0.15,Strong fundamental carry; wait for deeper pullback per R1.
+2026-07-23,2026-07-24,MBB,BUY,2200,18370.0,18350.0,0.0,40370000.0,60555.0,-60555.0,368470185.0,BUY,0.12,Solid fundamentals; maintain anchor position despite short-term volatility.
+2026-07-30,2026-07-31,CTG,SELL,1300,30800.0,30750.0,16.23,39975000.0,99937.5,2110062.5,408345247.5,REDUCE,-0.4,"High Z5 momentum phase, avoid entry."
+2026-07-30,2026-07-31,MBB,SELL,100,19030.0,19000.0,15.76,1900000.0,4750.0,60250.0,410240497.5,HOLD,0.15,"Neutral Z5, hold for fundamental carry."
+2026-07-30,2026-07-31,TCB,SELL,100,19720.0,19650.0,35.5,1965000.0,4912.5,-304912.5,412200585.0,HOLD,0.05,Insufficient pullback depth for aggressive buy.
+2026-07-30,2026-07-31,ACB,BUY,1800,22600.0,22600.0,0.0,40680000.0,61020.0,-61020.0,371459565.0,BUY,0.25,Z5 below -1.2 triggers mean reversion entry.
+2026-08-06,2026-08-07,ACB,SELL,1800,22050.0,22000.0,22.68,39600000.0,99000.0,-1179000.0,410960565.0,REDUCE,-0.42,Weak momentum and negative z5; maintain defensive stance.
+2026-08-06,2026-08-07,MBB,SELL,100,19910.0,19850.0,30.14,1985000.0,4962.5,145037.5,412940602.5,HOLD,0.15,Overextended z5; avoid entry per R2.
+2026-08-06,2026-08-07,TCB,BUY,100,19450.0,19450.0,0.0,1945000.0,2917.5,-2917.5,410992685.0,BUY,0.22,Strong fundamental carry; governance update supports accumulation.
+2026-08-06,2026-08-07,VCB,BUY,600,58700.0,58700.0,0.0,35220000.0,52830.0,-52830.0,375719855.0,BUY,0.28,Strong earnings momentum; prioritize fundamental strength.
+2026-08-13,2026-08-14,TCB,SELL,2100,21150.0,21100.0,23.64,44310000.0,110775.0,-3045775.0,419919080.0,REDUCE,-0.39,Overextended z5; avoid entry per R2.
+2026-08-13,2026-08-14,MBB,BUY,2100,20150.0,20150.0,0.0,42315000.0,63472.5,-63472.5,377540607.5,BUY,0.42,Strong fundamental carry and stable momentum; initiate buy.
+2026-08-13,2026-08-14,VCB,BUY,700,59500.0,59500.0,0.0,41650000.0,62475.0,-62475.0,335828132.5,HOLD,0.11,Neutral technicals; hold for fundamental carry.
+2026-08-13,2026-08-14,VPB,BUY,4100,19910.0,19900.0,0.0,81590000.0,122385.0,-122385.0,254115747.5,BUY,0.52,High fundamental carry; strong candidate for mean reversion.
+2026-08-20,2026-08-21,MBB,BUY,4000,20300.0,20300.0,0.0,81200000.0,121800.0,-121800.0,172793947.5,BUY,0.45,"Strong fundamentals and momentum, high conviction buy."
+2026-08-20,2026-08-21,VCB,BUY,1500,57800.0,57800.0,0.0,86700000.0,130050.0,-130050.0,85963897.5,BUY,0.35,"Z5 at threshold, strong fundamental carry, tactical buy."
+2026-08-20,2026-08-21,VPB,BUY,4200,19750.0,19750.0,0.0,82950000.0,124425.0,-124425.0,2889472.5,BUY,0.25,"Strong fundamental score, favorable risk-reward profile."
+2026-08-27,2026-08-28,VPB,SELL,300,21500.0,21450.0,23.26,6435000.0,16087.5,448912.5,9308385.0,HOLD,-0.02,"High RSI and z5; hold current position, avoid adding."
+2026-08-27,2026-08-28,MBB,BUY,100,21050.0,21050.0,0.0,2105000.0,3157.5,-3157.5,7200227.5,BUY,0.4,Strong fundamental support and positive qPrior; initiate long position.
+2026-09-08,2026-09-09,VCB,SELL,2800,58400.0,58300.0,17.12,163240000.0,408100.0,-738100.0,170032127.5,REDUCE,-0.1,"Negative momentum, insufficient pullback depth for buy."
+2026-09-08,2026-09-09,VPB,SELL,200,21690.0,21650.0,18.44,4330000.0,10825.0,339175.0,174351302.5,BUY,0.55,"Strong momentum and fundamentals, maintaining core position."
+2026-09-08,2026-09-09,MBB,BUY,200,20150.0,20150.0,0.0,4030000.0,6045.0,-6045.0,170315257.5,BUY,0.45,"High fundamental score, favorable risk-reward profile."
+2026-09-08,2026-09-09,TCB,BUY,7800,21350.0,21350.0,0.0,166530000.0,249795.0,-249795.0,3535462.5,BUY,0.65,"Deep pullback entry triggered, strong fundamental backing."
+2026-09-15,2026-09-16,TCB,SELL,7800,21620.0,21550.0,32.38,168090000.0,420225.0,1139775.0,171205237.5,HOLD,-0.15,"Neutral sentiment, holding for better risk-reward entry."
+2026-09-15,2026-09-16,MBB,BUY,4300,20050.0,20050.0,0.0,86215000.0,129322.5,-129322.5,84860915.0,BUY,0.15,"High fundamental score offsets Z5, initiating long position."
+2026-09-15,2026-09-16,VPB,BUY,3700,21930.0,21950.0,9.12,81215000.0,121822.5,-121822.5,3524092.5,BUY,0.25,Strong fundamentals and positive momentum support accumulation.
+2026-09-22,2026-09-23,MBB,SELL,4200,20100.0,20050.0,24.88,84210000.0,210525.0,2954475.0,87523567.5,HOLD,0.1,Neutral momentum; hold pending stronger fundamental signal.
+2026-09-22,2026-09-23,VPB,SELL,3800,22090.0,22050.0,18.11,83790000.0,209475.0,7990525.0,171104092.5,BUY,0.4,High fundamental strength and positive momentum; top pick.
+2026-09-22,2026-09-23,VCB,BUY,2800,58900.0,58900.0,0.0,164920000.0,247380.0,-247380.0,5936712.5,BUY,0.25,Strong pullback entry signal with solid fundamental support.
+2026-09-29,2026-09-30,MBB,SELL,5300,19650.0,19600.0,25.45,103880000.0,259700.0,-3739700.0,109557012.5,BUY,0.35,"Solid fundamental support, favorable risk-reward profile."
+2026-09-29,2026-09-30,VCB,SELL,2800,58300.0,58200.0,17.15,162960000.0,407400.0,-2367400.0,272109612.5,HOLD,-0.15,"Stable fundamentals, lack of immediate upside trigger."
+2026-09-29,2026-09-30,VPB,SELL,7700,22950.0,22900.0,21.79,176330000.0,440825.0,15674175.0,447998787.5,REDUCE,-0.2,"Overextended RSI, reduce to lock in gains."
+2026-09-29,2026-09-30,CTG,BUY,2100,30000.0,30000.0,0.0,63000000.0,94500.0,-94500.0,384904287.5,BUY,0.45,Strong fundamental carry and positive news catalyst.

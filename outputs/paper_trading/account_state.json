@@ -1,0 +1,47 @@
+{
+  "account_name": "Acc4_SelfLearning_Bot_M6",
+  "start_date": "2025-07-22",
+  "end_date": "2026-09-30",
+  "n_sessions": 297,
+  "initial_capital_vnd": 500000000.0,
+  "ending_nav_vnd": 510784287.5,
+  "cash_vnd": 384904287.5,
+  "stock_value_vnd": 125880000.0,
+  "net_profit_vnd": 10784287.5,
+  "total_return_pct": 2.16,
+  "cagr_pct": 1.83,
+  "sharpe_ratio": 0.0598,
+  "max_drawdown_pct": -29.42,
+  "vnindex_return_pct": 17.16,
+  "excess_return_pct": -15.01,
+  "realized_pnl_vnd": 12064287.5,
+  "unrealized_pnl_vnd": -1280000.0,
+  "total_fees_vnd": 38500712.5,
+  "eff_slippage_bps": 12.96,
+  "n_orders_executed": 192,
+  "n_closed_sells": 102,
+  "closed_sell_win_rate_pct": 45.1,
+  "profit_factor": 1.114,
+  "avg_win_vnd": 5652660.05,
+  "avg_loss_vnd": -4168723.21,
+  "open_positions": [
+    {
+      "ticker": "CTG",
+      "shares": 2100,
+      "avg_cost_vnd": 30000.0,
+      "last_close_vnd": 30000.0,
+      "market_value_vnd": 63000000.0,
+      "unrealized_pnl_vnd": 0.0,
+      "unrealized_return_pct": 0.0
+    },
+    {
+      "ticker": "MBB",
+      "shares": 3200,
+      "avg_cost_vnd": 20050.0,
+      "last_close_vnd": 19650.0,
+      "market_value_vnd": 62880000.0,
+      "unrealized_pnl_vnd": -1280000.0,
+      "unrealized_return_pct": -2.0
+    }
+  ]
+}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import re
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -29,6 +30,17 @@ from src.agents.specialists import (
 from src.llm.client import LLMClient
 
 
+ANONYMIZATION_MAP: Dict[str, str] = {
+    "ACB": "BANK_1",
+    "BID": "BANK_2",
+    "CTG": "BANK_3",
+    "MBB": "BANK_4",
+    "TCB": "BANK_5",
+    "VCB": "BANK_6",
+    "VPB": "BANK_7",
+}
+
+
 class MultiAgentOrchestrator:
     """Coordinates Technical, Fundamental (PIT), News, Regime, and Judge agents."""
 
@@ -39,15 +51,20 @@ class MultiAgentOrchestrator:
         judge_llm_client: Optional[LLMClient] = None,
         max_workers: int = 1,
         batch_day_llm: bool = False,
+        anonymize_tickers: bool = False,
+        event_study_priors: Optional[Dict[str, float]] = None,
     ):
         self.mode = mode
         self.max_workers = max(1, int(max_workers))
         self.batch_day_llm = batch_day_llm
+        self.anonymize_tickers = anonymize_tickers
         self.llm_client = llm_client
         self.judge_llm_client = judge_llm_client if judge_llm_client is not None else llm_client
         self.technical_agent = TechnicalAgent(mode=mode, llm_client=llm_client)
         self.fundamental_agent = FundamentalAgent(mode=mode, llm_client=llm_client)
-        self.news_agent = NewsSentimentAgent(mode=mode, llm_client=llm_client)
+        self.news_agent = NewsSentimentAgent(
+            mode=mode, llm_client=llm_client, event_study_priors=event_study_priors
+        )
         self.regime_agent = RegimeAgent()
         self.judge_agent = JudgeAgent(
             mode=mode,
@@ -78,8 +95,11 @@ class MultiAgentOrchestrator:
 
         regime_sig = self.regime_agent.evaluate(enriched.iloc[0])
         enriched["_market_regime"] = regime_sig.regime
-        if news_df is not None and not news_df.empty and "published_at" in news_df.columns:
-            self.news_agent._get_prepared_news(news_df)
+        if news_df is not None and not news_df.empty:
+            if self.news_agent._is_structured_pit(news_df):
+                self.news_agent._get_prepared_structured_news(news_df)
+            elif "published_at" in news_df.columns:
+                self.news_agent._get_prepared_news(news_df)
 
         sorted_rows = [row for _, row in enriched.sort_values("ticker").iterrows()]
 
@@ -142,31 +162,57 @@ class MultiAgentOrchestrator:
         """Cross-sectional batched LLM evaluation (2 calls/day instead of 24, enabling direct 7-bank comparison)."""
         assert self.llm_client is not None
         judge_client = self.judge_llm_client or self.llm_client
-        as_of = pd.to_datetime(sorted_rows[0]["date"]).strftime("%Y-%m-%d")
+        as_of_ts = pd.to_datetime(sorted_rows[0]["date"]).normalize()
+        as_of = as_of_ts.strftime("%Y-%m-%d")
 
-        # Prepare PIT-safe inputs per ticker
-        prep_news_df = (
-            self.news_agent._get_prepared_news(news_df)
-            if (news_df is not None and not news_df.empty and "published_at" in news_df.columns)
-            else None
+        # Prepare PIT-safe inputs per ticker (preferring structured PIT news when available)
+        is_structured_news = (
+            news_df is not None
+            and not news_df.empty
+            and self.news_agent._is_structured_pit(news_df)
         )
-        cutoff_ts = pd.Timestamp(f"{as_of} 16:00:00", tz="Asia/Ho_Chi_Minh")
-        window_start = cutoff_ts - pd.Timedelta(days=self.news_agent.lookback_days)
-        day_news_window = (
-            prep_news_df[(prep_news_df["_pub_vn"] <= cutoff_ts) & (prep_news_df["_pub_vn"] >= window_start)]
-            if prep_news_df is not None
-            else pd.DataFrame()
-        )
+        if is_structured_news and news_df is not None:
+            prep_struct = self.news_agent._get_prepared_structured_news(news_df)
+            win_start = as_of_ts - pd.Timedelta(days=self.news_agent.lookback_days)
+            day_news_window = prep_struct[
+                (prep_struct["_eff_date"] <= as_of_ts) & (prep_struct["_eff_date"] > win_start)
+            ].copy()
+            if not day_news_window.empty:
+                if "doc_category" in day_news_window.columns:
+                    day_news_window = day_news_window[day_news_window["doc_category"] != "DISCLOSURE_ADMIN"]
+                day_news_window = day_news_window[day_news_window["extraction_status"] != "RULE_ROUTINE_ADMIN"]
+        elif news_df is not None and not news_df.empty and "published_at" in news_df.columns:
+            prep_news_df = self.news_agent._get_prepared_news(news_df)
+            cutoff_ts = pd.Timestamp(f"{as_of} 16:00:00", tz="Asia/Ho_Chi_Minh")
+            window_start = cutoff_ts - pd.Timedelta(days=self.news_agent.lookback_days)
+            day_news_window = prep_news_df[
+                (prep_news_df["_pub_vn"] <= cutoff_ts) & (prep_news_df["_pub_vn"] >= window_start)
+            ]
+        else:
+            day_news_window = pd.DataFrame()
+
+        alias_by_ticker: Dict[str, str] = {}
+        ticker_by_alias: Dict[str, str] = {}
+        for idx_r, row in enumerate(sorted_rows, start=1):
+            t_real = str(row["ticker"])
+            alias = ANONYMIZATION_MAP.get(t_real, f"BANK_{idx_r}") if self.anonymize_tickers else t_real
+            alias_by_ticker[t_real] = alias
+            ticker_by_alias[alias] = t_real
 
         specialist_payload = []
         fund_map = {}
         prior_map: Dict[str, Optional[float]] = {}
         rule_tech_fallback = TechnicalAgent(mode="rule")
-        rule_news_fallback = NewsSentimentAgent(mode="rule")
 
         for row in sorted_rows:
             t = str(row["ticker"])
-            fund_map[t] = self.fundamental_agent.evaluate(t, as_of, fundamental_df=fundamental_df)
+            alias = alias_by_ticker[t]
+            fund_map[t] = self.fundamental_agent.evaluate(
+                t,
+                as_of,
+                fundamental_df=fundamental_df,
+                ticker_alias=alias,
+            )
             ml_val: Optional[float] = None
             if ml_prior_col and ml_prior_col in row.index and pd.notna(row[ml_prior_col]):
                 ml_val = float(row[ml_prior_col])
@@ -176,16 +222,40 @@ class MultiAgentOrchestrator:
             if not day_news_window.empty:
                 sub = day_news_window
                 if "ticker" in sub.columns:
-                    sub = sub[sub["ticker"] == t]
+                    sub = sub[sub["ticker"].astype(str).str.upper() == t.upper()]
                 elif "ticker_candidates" in sub.columns:
                     sub = sub[sub["ticker_candidates"].apply(
                         lambda c: t in c if isinstance(c, (list, tuple, set, np.ndarray)) else (str(c) == t)
                     )]
-                for _, art in sub.sort_values("_pub_vn", ascending=False).head(5).iterrows():
-                    t_articles.append(f"[{art['_pub_vn'].strftime('%Y-%m-%d %H:%M')}] {art.get('title', '')}")
+                if not sub.empty:
+                    if is_structured_news:
+                        mat_rank = {"high": 3, "medium": 2, "low": 1}
+                        sub = sub.copy()
+                        sub["_mat_rank"] = sub["materiality"].map(mat_rank).fillna(0)
+                        sub = sub.sort_values(["_mat_rank", "_eff_date"], ascending=[False, False]).head(5)
+                        for _, art in sub.iterrows():
+                            eff_s = art["_eff_date"].strftime("%Y-%m-%d")
+                            if art.get("extraction_status") == "LLM_EXTRACTED":
+                                sc = float(art.get("sentiment_score") or 0.0)
+                                txt = (
+                                    f"[{eff_s} | {art.get('materiality', 'low')} | "
+                                    f"{art.get('event_type', 'market_commentary')} | "
+                                    f"{art.get('sentiment', 'neutral')} {sc:+.2f}] {art.get('summary_en', '')}"
+                                )
+                            else:
+                                txt = f"[{eff_s}] {art.get('title', '')}"
+                            if self.anonymize_tickers:
+                                txt = re.sub(rf"\b{re.escape(t)}\b", alias, txt, flags=re.IGNORECASE)
+                            t_articles.append(txt)
+                    else:
+                        for _, art in sub.sort_values("_pub_vn", ascending=False).head(5).iterrows():
+                            txt = f"[{art['_pub_vn'].strftime('%Y-%m-%d %H:%M')}] {art.get('title', '')}"
+                            if self.anonymize_tickers:
+                                txt = re.sub(rf"\b{re.escape(t)}\b", alias, txt, flags=re.IGNORECASE)
+                            t_articles.append(txt)
 
             specialist_payload.append({
-                "ticker": t,
+                "ticker": alias,
                 "tech_metrics": {
                     "ret_1d": round(float(row.get("ret_1d", 0.0)), 4),
                     "momentum_5d": round(float(row.get("momentum_5d", 0.0)), 4),
@@ -195,49 +265,76 @@ class MultiAgentOrchestrator:
                     "rsi_14": round(float(row.get("rsi_14", 50.0)), 1),
                     "relative_strength_20d": round(float(row.get("relative_strength_20d", 0.0)), 4),
                     "volatility_20d_ann": round(float(row.get("volatility_20d_ann", 0.22)), 3),
+                    "cs_ret_1d": round(float(row.get("_cs_ret_1d", 0.0)), 2),
+                    "cs_momentum_5d": round(float(row.get("_cs_momentum_5d", 0.0)), 2),
+                    "cs_close_to_sma_20d": round(float(row.get("_cs_close_to_sma_20d", 0.0)), 2),
                 },
                 "n_news_articles_7d": len(t_articles),
-                "recent_news_pre_16h": t_articles,
+                "recent_news_pit": t_articles,
             })
 
+        session_header = (
+            f"Phiên tái cân bằng (mã hóa tài sản): chế độ VN-Index={regime_sig.regime} "
+            if self.anonymize_tickers
+            else f"Ngày đóng cửa phiên: {as_of} | Chế độ VN-Index: {regime_sig.regime} "
+        )
         spec_prompt = (
-            f"Ngày đóng cửa phiên: {as_of} | Chế độ VN-Index: {regime_sig.regime} "
-            f"(VNI mom20={regime_sig.vni_momentum_20d:+.2%}, vol20={regime_sig.vni_volatility_20d_ann:.1%}).\n"
-            "Hãy phân tích đồng thời 7 cổ phiếu ngân hàng HOSE dưới đây cho chu kỳ nắm giữ 5 phiên tới (luật T+2.5):\n"
-            "- Với `technical_signals` (đủ 7 mã): Tránh mua đuổi mã vừa tăng sốc/quá mua (RSI>70); ưu tiên mã có nền sức mạnh tương đối tốt và nhịp điều chỉnh ngắn hạn hợp lý.\n"
-            "- Với `news_signals` (đủ 7 mã): Nếu `n_news_articles_7d == 0`, BẮT BUỘC đặt `sentiment='NO_NEWS'`, `score=0.0`, `confidence=0.0`, `n_articles=0`. Không nhầm tin giảm lãi suất hỗ trợ kinh tế với tin giảm lợi nhuận.\n\n"
-            f"Dữ liệu 7 ngân hàng:\n{json.dumps(specialist_payload, ensure_ascii=False, indent=2)}"
+            session_header
+            + f"(VNI mom20={regime_sig.vni_momentum_20d:+.2%}, vol20={regime_sig.vni_volatility_20d_ann:.1%}).\n"
+            f"Hãy phân tích đồng thời {len(sorted_rows)} cổ phiếu ngân hàng HOSE dưới đây cho chu kỳ nắm giữ 5 phiên tới (luật T+2.5), dùng ĐÚNG chuỗi `ticker` được cung cấp:\n"
+            "- Với `technical_signals` (đủ tất cả mã, phân hóa rõ điểm `score` từ âm đến dương quanh 0):\n"
+            "  + Thị trường ngân hàng HOSE khung 5 phiên có xu hướng đảo chiều ngắn hạn (mean-reversion): các mã tăng nóng ngắn hạn (`cs_momentum_5d > +0.8` hoặc `cs_ret_1d > +0.8` hoặc `rsi_14 > 68`) chịu rủi ro chốt lời -> cho `score` THẤP/ÂM.\n"
+            "  + Các mã điều chỉnh lành mạnh (`cs_momentum_5d < -0.5` hoặc `cs_close_to_sma_20d < -0.5`) nhưng nền trung hạn ổn (`close_to_sma_50d >= -0.04`) có dư địa hồi phục -> cho `score` CAO/DƯƠNG.\n"
+            "- Với `news_signals` (đủ tất cả mã): Nếu `n_news_articles_7d == 0`, BẮT BUỘC đặt `sentiment='NO_NEWS'`, `score=0.0`, `confidence=0.0`, `n_articles=0`. Ưu tiên trọng số cho tin `high` materiality; không nhầm tin giảm lãi suất hỗ trợ kinh tế với tin giảm lợi nhuận.\n"
+            "- Mọi trường `score` PHẢI nằm trong [-1.0, +1.0] (không chép nguyên giá trị z-score vượt ngoài [-1, 1]). Giữ mỗi `rationale` thật ngắn gọn (tối đa 1 câu <=15 từ) và `key_drivers`/`key_events` tối đa 2 cụm từ ngắn.\n\n"
+            f"Dữ liệu cổ phiếu:\n{json.dumps(specialist_payload, ensure_ascii=False, separators=(',', ':'))}"
         )
         spec_batch = self.llm_client.generate_structured(
             prompt=spec_prompt,
             response_model=DaySpecialistBatch,
             system_prompt="Bạn là Hội đồng Phân tích Chuyên gia Kỹ thuật và Tin tức Ngân hàng Việt Nam.",
+            max_retries=2,
         )
 
-        tech_by_t = {s.ticker: s for s in spec_batch.technical_signals}
-        news_by_t = {s.ticker: s for s in spec_batch.news_signals}
+        raw_tech_by_id = {s.ticker: s for s in spec_batch.technical_signals}
+        raw_news_by_id = {s.ticker: s for s in spec_batch.news_signals}
+
+        tech_by_t: Dict[str, TechnicalSignal] = {}
+        news_by_t: Dict[str, NewsSentimentSignal] = {}
+        articles_count_by_t = {
+            ticker_by_alias.get(x["ticker"], x["ticker"]): x["n_news_articles_7d"]
+            for x in specialist_payload
+        }
 
         judge_items = []
         for row in sorted_rows:
             t = str(row["ticker"])
-            if t not in tech_by_t:
-                tech_by_t[t] = rule_tech_fallback.evaluate(row)
-            if t not in news_by_t or specialist_payload[[x["ticker"] for x in specialist_payload].index(t)]["n_news_articles_7d"] == 0:
-                if t not in news_by_t or news_by_t[t].n_articles == 0:
-                    news_by_t[t] = NewsSentimentSignal(
-                        ticker=t,
-                        as_of=as_of,
-                        n_articles=0,
-                        sentiment="NO_NEWS",
-                        score=0.0,
-                        confidence=0.0,
-                        key_events=[],
-                        rationale=f"Không có tin tức trong 7 ngày đến 16:00 {as_of}.",
-                    )
+            alias = alias_by_ticker[t]
+            t_sig = raw_tech_by_id.get(alias) or raw_tech_by_id.get(t)
+            if t_sig is None:
+                t_sig = rule_tech_fallback.evaluate(row)
+            tech_by_t[t] = t_sig.model_copy(update={"ticker": t, "as_of": as_of})
 
+            n_sig = raw_news_by_id.get(alias) or raw_news_by_id.get(t)
+            n_art_cnt = articles_count_by_t.get(t, 0)
+            if n_sig is None or n_art_cnt == 0 or n_sig.n_articles == 0:
+                n_sig = NewsSentimentSignal(
+                    ticker=t,
+                    as_of=as_of,
+                    n_articles=0,
+                    sentiment="NO_NEWS",
+                    score=0.0,
+                    confidence=0.0,
+                    key_events=[],
+                    rationale=f"Không có tin tức trọng yếu trong 7 ngày đến {as_of}.",
+                )
+            news_by_t[t] = n_sig.model_copy(update={"ticker": t, "as_of": as_of})
+
+            ml_scaled = None if prior_map[t] is None else round(float(np.tanh(float(prior_map[t]) / 0.12)), 3)
             judge_items.append({
-                "ticker": t,
-                "ml_prior_score": None if prior_map[t] is None else round(float(prior_map[t]), 4),
+                "ticker": alias,
+                "ml_prior_raw": None if prior_map[t] is None else round(float(prior_map[t]), 4),
+                "ml_prior_scaled": ml_scaled,
                 "technical_score": round(tech_by_t[t].score, 3),
                 "technical_signal": tech_by_t[t].signal,
                 "fundamental_pit_status": fund_map[t].pit_status,
@@ -248,28 +345,35 @@ class MultiAgentOrchestrator:
 
         has_any_prior = any(v is not None for v in prior_map.values())
         prior_guide = (
-            "Lấy `ml_prior_score` (P(outperform)-0.5, thường trong [-0.15, +0.15]) làm mỏ neo định lượng chính (~75% trọng số; ví dụ +0.04 -> target_score khoảng +0.30, -0.04 -> khoảng -0.30), sau đó điều chỉnh tinh theo Kỹ thuật và Tin tức có độ tin cậy cao."
+            "Lấy `ml_prior_scaled` (đã quy chuẩn về [-1, +1]) làm mỏ neo định lượng chính (~75-80% trọng số), sau đó chỉ điều chỉnh tối đa ±0.20 theo Kỹ thuật, Cơ bản (`VERIFIED_PIT`) và Tin tức trọng yếu. Giữ thứ bậc xếp hạng chéo chuẩn xác theo sức mạnh tương đối giữa các mã!"
             if has_any_prior
-            else "Dựa trên xếp hạng chéo Tín hiệu Kỹ thuật và Tin tức giữa 7 ngân hàng để phân hóa rõ Top 2 cổ phiếu mạnh nhất (target_score dương rõ) và nhóm yếu (target_score âm)."
+            else "Xếp hạng chéo giữa các ngân hàng theo Tín hiệu Kỹ thuật, Cơ bản (`VERIFIED_PIT`) và Tin tức: phân hóa rõ quanh 0 (Top 2-3 mã mạnh nhất đặt `target_score` dương rõ từ +0.15 đến +0.60, nhóm yếu nhất đặt âm từ -0.60 đến -0.15)."
+        )
+        judge_header = (
+            f"Họp Hội đồng Đầu tư Danh mục (mã hóa) cho {len(sorted_rows)} ngân hàng HOSE.\n"
+            if self.anonymize_tickers
+            else f"Họp Hội đồng Đầu tư Danh mục ngày {as_of} (sau đóng cửa phiên) cho {len(sorted_rows)} ngân hàng HOSE.\n"
         )
         judge_prompt = (
-            f"Họp Hội đồng Đầu tư Danh mục ngày {as_of} (sau đóng cửa phiên) cho 7 ngân hàng HOSE.\n"
-            f"Chế độ thị trường: {regime_sig.regime} (trần tỷ trọng cổ phiếu đã được khóa tự động ở `max_equity_exposure={regime_sig.max_equity_exposure:.2f}`).\n"
-            f"Nguyên tắc ra quyết định: {prior_guide} Không phạt kép chế độ thị trường vào `target_score` để giữ thứ bậc xếp hạng khách quan giữa 7 mã; giữ `ml_prior_score` khớp giá trị đầu vào.\n\n"
-            f"Bảng tổng hợp 7 ngân hàng:\n{json.dumps(judge_items, ensure_ascii=False, indent=2)}"
+            judge_header
+            + f"Chế độ thị trường: {regime_sig.regime} (trần tỷ trọng cổ phiếu đã được khóa tự động ở `max_equity_exposure={regime_sig.max_equity_exposure:.2f}`).\n"
+            + f"Nguyên tắc ra quyết định: {prior_guide} Khi `fundamental_pit_status == 'VERIFIED_PIT'`, hãy kết hợp thêm `fundamental_score`; khi `NO_VERIFIED_FUNDAMENTAL`, bỏ qua kênh cơ bản (không phạt điểm). Không dồn toàn bộ `target_score` về âm chỉ vì `regime={regime_sig.regime}`, tuyệt đối không phạt kép chế độ thị trường; dùng ĐÚNG chuỗi `ticker` trong bảng và giữ `ml_prior_score` bằng `ml_prior_raw`. Giữ `rationale` ngắn gọn 1 câu.\n\n"
+            + f"Bảng tổng hợp:\n{json.dumps(judge_items, ensure_ascii=False, separators=(',', ':'))}"
         )
         judge_batch = judge_client.generate_structured(
             prompt=judge_prompt,
             response_model=DayJudgeBatch,
             system_prompt="Bạn là Trưởng ban Đầu tư Danh mục Đa tác tử Ngân hàng Việt Nam.",
+            max_retries=2,
         )
-        judge_by_t = {d.ticker: d for d in judge_batch.decisions}
+        raw_judge_by_id = {d.ticker: d for d in judge_batch.decisions}
         rule_judge_fallback = JudgeAgent(mode="rule")
 
         snapshots: List[MultiAgentSnapshot] = []
         for row in sorted_rows:
             t = str(row["ticker"])
-            j_dec = judge_by_t.get(t)
+            alias = alias_by_ticker[t]
+            j_dec = raw_judge_by_id.get(alias) or raw_judge_by_id.get(t)
             if j_dec is None:
                 j_dec = rule_judge_fallback.evaluate(
                     technical=tech_by_t[t],
@@ -286,9 +390,9 @@ class MultiAgentOrchestrator:
                     ticker=t,
                     as_of=as_of,
                     pit_checked=True,
-                    technical=tech_by_t[t].model_copy(update={"ticker": t, "as_of": as_of}),
+                    technical=tech_by_t[t],
                     fundamental=fund_map[t],
-                    news=news_by_t[t].model_copy(update={"ticker": t, "as_of": as_of}),
+                    news=news_by_t[t],
                     regime=regime_sig,
                     judge=j_dec,
                 )

@@ -132,14 +132,18 @@ def run_track_b_ablation(
     stage3_register_path: Optional[Path] = None,
     tables_dir: Optional[Path] = None,
     quality_dir: Optional[Path] = None,
+    top_k: Optional[int] = None,
 ) -> pd.DataFrame:
     """Run Track B Multi-Modal PIT Fundamental Ablation on 2025-02..2026-09 OOS."""
     cfg = load_config()
     rebal_n = int(cfg.get("trading", {}).get("decision_every_n_days", 5))
+    eff_top_k = int(top_k or cfg.get("trading", {}).get("top_k", 2))
 
     src_tech = Path(tech_path) if tech_path else RESEARCH_DATA_DIR / "technical_features_v1_1.parquet"
     src_oos = Path(oos_pred_path) if oos_pred_path else TABLES_DIR / "track_a_oos_predictions.parquet"
-    src_news = Path(news_path) if news_path else RESEARCH_DATA_DIR / "news_clean.parquet"
+    struct_news = RESEARCH_DATA_DIR / "news_structured_pit.parquet"
+    raw_news = RESEARCH_DATA_DIR / "news_clean.parquet"
+    src_news = Path(news_path) if news_path else (struct_news if struct_news.is_file() else raw_news)
     out_tables = Path(tables_dir) if tables_dir else TABLES_DIR
     out_qual = Path(quality_dir) if quality_dir else QUALITY_DIR
     out_tables.mkdir(parents=True, exist_ok=True)
@@ -221,7 +225,7 @@ def run_track_b_ablation(
             rebalance_dates=rebalance_dates,
             score_col="judge_score",
             exposure_col="max_equity_exposure",
-            top_k=2,
+            top_k=eff_top_k,
             entry_threshold=0.06,
             hold_threshold=-0.10,
             switch_margin=0.22,
@@ -248,8 +252,9 @@ def run_track_b_ablation(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Track B Multi-Modal PIT Fundamental Ablation.")
     parser.add_argument("--start-date", default="2025-02-03")
+    parser.add_argument("--top-k", type=int, default=None, help="Max simultaneous positions")
     args = parser.parse_args()
-    df = run_track_b_ablation(start_date=args.start_date)
+    df = run_track_b_ablation(start_date=args.start_date, top_k=args.top_k)
     cols = [
         "strategy", "pit_coverage_pct", "total_return", "cagr",
         "sharpe_ratio", "max_drawdown", "excess_return", "n_executed_trades",

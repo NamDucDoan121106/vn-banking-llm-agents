@@ -11,6 +11,7 @@ from src.agents import (
     JudgeDecision,
     MultiAgentOrchestrator,
     NewsSentimentAgent,
+    NewsSentimentSignal,
     TechnicalSignal,
     allocate_weights_with_hysteresis,
 )
@@ -220,3 +221,199 @@ def test_news_agent_does_not_misclassify_interest_rate_cuts_as_negative():
     assert sig.n_articles == 1
     assert sig.sentiment != "NEGATIVE"
     assert sig.score >= 0.0
+
+
+def test_news_agent_reads_structured_pit_and_filters_admin():
+    agent = NewsSentimentAgent(mode="rule", lookback_days=7)
+    struct_df = pd.DataFrame([
+        {
+            "article_id": "adm1",
+            "ticker": "VCB",
+            "effective_date": pd.Timestamp("2025-05-10"),
+            "doc_category": "DISCLOSURE_ADMIN",
+            "extraction_status": "RULE_ROUTINE_ADMIN",
+            "event_type": "routine_admin",
+            "sentiment": "neutral",
+            "sentiment_score": 0.0,
+            "materiality": "low",
+            "summary_en": "Branch address change.",
+        },
+        {
+            "article_id": "mat1",
+            "ticker": "VCB",
+            "effective_date": pd.Timestamp("2025-05-09"),
+            "doc_category": "DISCLOSURE_MATERIAL",
+            "extraction_status": "LLM_EXTRACTED",
+            "event_type": "earnings",
+            "sentiment": "positive",
+            "sentiment_score": 0.8,
+            "materiality": "high",
+            "summary_en": "VCB reported strong Q1 profit growth.",
+        },
+        {
+            "article_id": "fut1",
+            "ticker": "VCB",
+            "effective_date": pd.Timestamp("2025-05-12"),
+            "doc_category": "MARKET_NEWS",
+            "extraction_status": "LLM_EXTRACTED",
+            "event_type": "risk_legal",
+            "sentiment": "negative",
+            "sentiment_score": -0.9,
+            "materiality": "high",
+            "summary_en": "Future negative headline.",
+        },
+    ])
+
+    sig = agent.evaluate("VCB", "2025-05-10", news_df=struct_df)
+    assert sig.n_articles == 1
+    assert sig.sentiment == "POSITIVE"
+    assert sig.score == pytest.approx(0.8)
+    assert "earnings" in sig.key_events[0]
+
+
+def test_batched_llm_orchestrator_anonymizes_tickers_and_restores_output():
+    from src.agents.schemas import DayJudgeBatch, DaySpecialistBatch
+
+    day_panel = pd.DataFrame([
+        {
+            "date": pd.Timestamp("2025-05-10"),
+            "ticker": "VCB",
+            "ret_1d": -0.01,
+            "momentum_5d": -0.02,
+            "momentum_20d": 0.03,
+            "momentum_60d": 0.05,
+            "close_to_sma_20d": -0.01,
+            "close_to_sma_50d": 0.02,
+            "rsi_14": 46.0,
+            "relative_strength_20d": 0.02,
+            "volatility_20d_ann": 0.17,
+            "volume_zscore_20d": 0.3,
+            "vni_momentum_5d": 0.005,
+            "vni_momentum_20d": 0.02,
+            "vni_volatility_20d_ann": 0.16,
+            "pred_ML_Logistic": 0.06,
+        },
+        {
+            "date": pd.Timestamp("2025-05-10"),
+            "ticker": "BID",
+            "ret_1d": 0.03,
+            "momentum_5d": 0.05,
+            "momentum_20d": 0.06,
+            "momentum_60d": 0.08,
+            "close_to_sma_20d": 0.04,
+            "close_to_sma_50d": 0.05,
+            "rsi_14": 71.0,
+            "relative_strength_20d": 0.04,
+            "volatility_20d_ann": 0.22,
+            "volume_zscore_20d": 1.8,
+            "vni_momentum_5d": 0.005,
+            "vni_momentum_20d": 0.02,
+            "vni_volatility_20d_ann": 0.16,
+            "pred_ML_Logistic": -0.04,
+        },
+    ])
+    struct_news = pd.DataFrame([
+        {
+            "article_id": "n1",
+            "ticker": "VCB",
+            "effective_date": pd.Timestamp("2025-05-09"),
+            "doc_category": "DISCLOSURE_MATERIAL",
+            "extraction_status": "LLM_EXTRACTED",
+            "event_type": "earnings",
+            "sentiment": "positive",
+            "sentiment_score": 0.7,
+            "materiality": "high",
+            "summary_en": "VCB announced strong quarterly dividend.",
+        }
+    ])
+
+    captured_prompts = []
+
+    def _fake_generate(prompt, response_model, system_prompt="", **kwargs):
+        captured_prompts.append(prompt)
+        if response_model is DaySpecialistBatch:
+            return DaySpecialistBatch(
+                as_of="2025-05-10",
+                technical_signals=[
+                    TechnicalSignal(ticker="BANK_2", as_of="2025-05-10", signal="BEARISH", score=-0.3, confidence=0.7, rationale="Overbought"),
+                    TechnicalSignal(ticker="BANK_6", as_of="2025-05-10", signal="BULLISH", score=0.4, confidence=0.8, rationale="Pullback"),
+                ],
+                news_signals=[
+                    NewsSentimentSignal(ticker="BANK_2", as_of="2025-05-10", n_articles=0, sentiment="NO_NEWS", score=0.0, confidence=0.0, rationale="None"),
+                    NewsSentimentSignal(ticker="BANK_6", as_of="2025-05-10", n_articles=1, sentiment="POSITIVE", score=0.7, confidence=0.85, rationale="Dividend"),
+                ],
+            )
+        return DayJudgeBatch(
+            as_of="2025-05-10",
+            decisions=[
+                JudgeDecision(ticker="BANK_2", as_of="2025-05-10", action="REDUCE", conviction=0.6, target_score=-0.3, ml_prior_score=-0.04, rationale="Weak"),
+                JudgeDecision(ticker="BANK_6", as_of="2025-05-10", action="BUY", conviction=0.75, target_score=0.4, ml_prior_score=0.06, rationale="Strong"),
+            ],
+        )
+
+    fake_client = MagicMock(spec=LLMClient)
+    fake_client.generate_structured.side_effect = _fake_generate
+
+    orch = MultiAgentOrchestrator(
+        mode="llm",
+        llm_client=fake_client,
+        batch_day_llm=True,
+        anonymize_tickers=True,
+    )
+    snaps = orch.evaluate_day(day_panel, news_df=struct_news, ml_prior_col="pred_ML_Logistic")
+
+    assert len(captured_prompts) == 2
+    for p in captured_prompts:
+        assert "VCB" not in p
+        assert "BID" not in p
+        assert "BANK_6" in p
+        assert "BANK_2" in p
+
+    by_t = {s.ticker: s for s in snaps}
+    assert set(by_t.keys()) == {"BID", "VCB"}
+    assert by_t["VCB"].judge.action == "BUY"
+    assert by_t["VCB"].judge.target_score == pytest.approx(0.4)
+    assert by_t["BID"].judge.action == "REDUCE"
+
+
+def test_fundamental_agent_llm_quarterly_cache_and_anonymization():
+    verified_df = pd.DataFrame([{
+        "ticker": "VCB",
+        "fiscal_period": "2025-Q3",
+        "available_date": "2025-10-31",
+        "pit_eligible": True,
+        "roe_ttm": 0.21,
+        "nim_ttm": 0.035,
+        "cir_proxy": 0.32,
+        "profit_growth_yoy": 0.18,
+    }])
+
+    captured_prompts = []
+
+    def _fake_fund_gen(prompt, response_model, system_prompt=""):
+        captured_prompts.append(prompt)
+        return response_model(
+            ticker="BANK_6",
+            as_of="2025-10-31",
+            pit_status="VERIFIED_PIT",
+            signal="BULLISH",
+            score=0.55,
+            confidence=0.8,
+            key_metrics=["ROE=21.0%", "NIM=3.5%"],
+            rationale="Strong profitability.",
+        )
+
+    fake_client = MagicMock(spec=LLMClient)
+    fake_client.generate_structured.side_effect = _fake_fund_gen
+
+    agent = FundamentalAgent(mode="llm", llm_client=fake_client)
+    res1 = agent.evaluate("VCB", "2025-11-05", fundamental_df=verified_df, ticker_alias="BANK_6")
+    res2 = agent.evaluate("VCB", "2025-11-12", fundamental_df=verified_df, ticker_alias="BANK_6")
+
+    assert len(captured_prompts) == 2
+    assert captured_prompts[0] == captured_prompts[1]
+    assert "VCB" not in captured_prompts[0]
+    assert "BANK_6" in captured_prompts[0]
+    assert "2025-10-31" in captured_prompts[0]
+    assert res1.ticker == "VCB" and res1.as_of == "2025-11-05" and res1.pit_status == "VERIFIED_PIT"
+    assert res2.ticker == "VCB" and res2.as_of == "2025-11-12" and res2.pit_status == "VERIFIED_PIT"

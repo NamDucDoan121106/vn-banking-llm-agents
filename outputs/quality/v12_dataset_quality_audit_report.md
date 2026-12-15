@@ -1,6 +1,6 @@
 # V12 Dataset Quality Audit & Point-in-Time Validation Report
 
-- **Thoi gian tao:** 2026-11-02 11:18:31
+- **Thoi gian tao:** 2026-12-14 19:30:21
 - **So luong ma co phieu:** 7 (VCB, BID, CTG, MBB, ACB, TCB, VPB)
 - **Tong so phien giao dich:** 11,762 dong
 - **So phien co du lieu BCTC Point-in-Time:** 2,844 dong

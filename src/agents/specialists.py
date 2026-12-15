@@ -171,6 +171,7 @@ class FundamentalAgent:
         ticker: str,
         as_of: str | pd.Timestamp,
         fundamental_df: Optional[pd.DataFrame] = None,
+        ticker_alias: Optional[str] = None,
     ) -> FundamentalSignal:
         as_of_ts = pd.to_datetime(as_of).normalize()
         as_of_str = as_of_ts.strftime("%Y-%m-%d")
@@ -214,17 +215,25 @@ class FundamentalAgent:
         }
 
         if self.mode == "llm" and self.llm_client is not None:
+            prompt_ticker = ticker_alias or ticker
             prompt = render_prompt(
                 "fundamental_agent.txt",
-                ticker=ticker,
-                as_of=as_of_str,
+                ticker=prompt_ticker,
+                as_of=metrics["available_date"],
                 pit_status="VERIFIED_PIT",
                 metrics_json=json.dumps(metrics, ensure_ascii=False, indent=2),
             )
-            return self.llm_client.generate_structured(
+            parsed = self.llm_client.generate_structured(
                 prompt=prompt,
                 response_model=FundamentalSignal,
                 system_prompt=self.SYSTEM_PROMPT,
+            )
+            return parsed.model_copy(
+                update={
+                    "ticker": ticker,
+                    "as_of": as_of_str,
+                    "pit_status": "VERIFIED_PIT",
+                }
             )
 
         score = 0.0
@@ -276,13 +285,39 @@ class NewsSentimentAgent:
         mode: AgentMode = "rule",
         llm_client: Optional[LLMClient] = None,
         lookback_days: int = 7,
+        event_study_priors: Optional[Dict[str, float]] = None,
     ):
         self.mode = mode
         self.llm_client = llm_client
         self.lookback_days = lookback_days
+        self.event_study_priors = dict(event_study_priors) if event_study_priors else {}
         self._cache_lock = threading.Lock()
         self._cached_news_key: Optional[tuple[int, int]] = None
         self._cached_news_df: Optional[pd.DataFrame] = None
+        self._cached_struct_key: Optional[tuple[int, int]] = None
+        self._cached_struct_df: Optional[pd.DataFrame] = None
+
+    @staticmethod
+    def _is_structured_pit(news_df: pd.DataFrame) -> bool:
+        return {"effective_date", "extraction_status"}.issubset(news_df.columns)
+
+    def _get_prepared_structured_news(self, news_df: pd.DataFrame) -> pd.DataFrame:
+        cache_key = (id(news_df), len(news_df))
+        if self._cached_struct_key == cache_key and self._cached_struct_df is not None:
+            return self._cached_struct_df
+
+        with self._cache_lock:
+            if self._cached_struct_key == cache_key and self._cached_struct_df is not None:
+                return self._cached_struct_df
+            df = news_df.copy()
+            eff = pd.to_datetime(df["effective_date"], errors="coerce")
+            if eff.dt.tz is not None:
+                eff = eff.dt.tz_convert("Asia/Ho_Chi_Minh").dt.tz_localize(None)
+            df["_eff_date"] = eff.dt.normalize()
+            df = df[df["_eff_date"].notna()].sort_values("_eff_date").reset_index(drop=True)
+            self._cached_struct_key = cache_key
+            self._cached_struct_df = df
+            return df
 
     def _get_prepared_news(self, news_df: pd.DataFrame) -> pd.DataFrame:
         cache_key = (id(news_df), len(news_df))
@@ -313,7 +348,13 @@ class NewsSentimentAgent:
         as_of_ts = pd.to_datetime(as_of).normalize()
         as_of_str = as_of_ts.strftime("%Y-%m-%d")
 
-        if news_df is None or news_df.empty or "published_at" not in news_df.columns:
+        if news_df is None or news_df.empty:
+            return self._no_news(ticker, as_of_str)
+
+        if self._is_structured_pit(news_df):
+            return self._evaluate_structured_pit(ticker=ticker, as_of_ts=as_of_ts, as_of_str=as_of_str, news_df=news_df)
+
+        if "published_at" not in news_df.columns:
             return self._no_news(ticker, as_of_str)
 
         cutoff_ts = pd.Timestamp(f"{as_of_str} 16:00:00", tz="Asia/Ho_Chi_Minh")
@@ -400,6 +441,127 @@ class NewsSentimentAgent:
             confidence=conf,
             key_events=events,
             rationale=f"Có {n_articles} tin hợp lệ trước 16:00 {as_of_str} (pos={pos_hits}, neg={neg_hits}) -> {sent}.",
+        )
+
+    def _evaluate_structured_pit(
+        self,
+        ticker: str,
+        as_of_ts: pd.Timestamp,
+        as_of_str: str,
+        news_df: pd.DataFrame,
+    ) -> NewsSentimentSignal:
+        """Evaluate pre-extracted Point-in-Time structured news/disclosures."""
+        window_start = as_of_ts - pd.Timedelta(days=self.lookback_days)
+        df = self._get_prepared_structured_news(news_df)
+
+        sub = df[(df["_eff_date"] <= as_of_ts) & (df["_eff_date"] > window_start)].copy()
+        if not sub.empty:
+            assert_no_future(sub, as_of=as_of_ts, date_col="_eff_date")
+
+        if not sub.empty:
+            if "doc_category" in sub.columns:
+                sub = sub[sub["doc_category"] != "DISCLOSURE_ADMIN"]
+            sub = sub[sub["extraction_status"] != "RULE_ROUTINE_ADMIN"]
+
+        if not sub.empty:
+            if "ticker" in sub.columns:
+                sub = sub[sub["ticker"].astype(str).str.upper() == ticker.upper()]
+            elif "ticker_candidates" in sub.columns:
+                mask = sub["ticker_candidates"].apply(
+                    lambda c: ticker in c if isinstance(c, (list, tuple, set, np.ndarray)) else (str(c) == ticker)
+                )
+                sub = sub[mask]
+
+        if sub.empty:
+            return self._no_news(ticker, as_of_str)
+
+        mat_rank = {"high": 3, "medium": 2, "low": 1}
+        sub = sub.copy()
+        sub["_mat_rank"] = sub["materiality"].map(mat_rank).fillna(0) if "materiality" in sub.columns else 0
+        sub = sub.sort_values(["_mat_rank", "_eff_date"], ascending=[False, False]).head(10)
+        n_articles = int(len(sub))
+
+        if self.mode == "llm" and self.llm_client is not None:
+            lines = []
+            for _, art in sub.iterrows():
+                eff_s = art["_eff_date"].strftime("%Y-%m-%d")
+                if art.get("extraction_status") == "LLM_EXTRACTED":
+                    sc = _safe_float(art.get("sentiment_score"), 0.0)
+                    lines.append(
+                        f"- [{eff_s} | {art.get('materiality', 'low')} | {art.get('event_type', 'market_commentary')} | "
+                        f"{art.get('sentiment', 'neutral')} {sc:+.2f}] {art.get('summary_en', '')}"
+                    )
+                else:
+                    lines.append(f"- [{eff_s}] {art.get('title', '')} | {art.get('lead', '')}")
+            prompt = render_prompt(
+                "news_agent.txt",
+                ticker=ticker,
+                as_of=as_of_str,
+                n_articles=n_articles,
+                articles_text="\n".join(lines),
+            )
+            return self.llm_client.generate_structured(
+                prompt=prompt,
+                response_model=NewsSentimentSignal,
+                system_prompt=self.SYSTEM_PROMPT,
+            )
+
+        ext = sub[sub["extraction_status"] == "LLM_EXTRACTED"]
+        if not ext.empty:
+            weights_map = {"high": 1.0, "medium": 0.6, "low": 0.25}
+            w = ext["materiality"].map(weights_map).fillna(0.25).astype(float)
+            s = pd.to_numeric(ext["sentiment_score"], errors="coerce").fillna(0.0).astype(float)
+            ev_active = False
+            if self.event_study_priors and "event_type" in ext.columns:
+                ev_raw = ext["event_type"].astype(str).map(self.event_study_priors)
+                ev_mask = ev_raw.notna()
+                if ev_mask.any():
+                    ev_scaled = (ev_raw.fillna(0.0).astype(float) / 0.02).clip(-0.35, 0.35)
+                    s = np.where(ev_mask, np.clip(0.75 * s + 0.25 * ev_scaled, -1.0, 1.0), s)
+                    s = pd.Series(s, index=ext.index, dtype=float)
+                    ev_active = True
+            score = _clip_unit(float((w * s).sum() / max(float(w.sum()), 1e-9)))
+            sent = "POSITIVE" if score > 0.15 else ("NEGATIVE" if score < -0.15 else "NEUTRAL")
+            events = [
+                f"[{r.get('event_type', 'news')}] {str(r.get('summary_en') or r.get('title') or '')[:100]}"
+                for _, r in ext.head(3).iterrows()
+            ]
+            conf = float(np.clip(0.30 + 0.15 * min(len(ext), 4), 0.25, 0.90))
+            ev_tag = " (EventStudy prior active)" if ev_active else ""
+            return NewsSentimentSignal(
+                ticker=ticker,
+                as_of=as_of_str,
+                n_articles=n_articles,
+                sentiment=sent,
+                score=score,
+                confidence=conf,
+                key_events=events,
+                rationale=f"Tổng hợp {len(ext)}/{n_articles} tin PIT có cấu trúc đến {as_of_str} -> {sent} ({score:+.2f}){ev_tag}.",
+            )
+
+        # Fallback to deterministic lexicon scoring if rows are still PENDING_LLM_EXTRACTION
+        pos_hits = 0
+        neg_hits = 0
+        events_fb: List[str] = []
+        for _, art in sub.iterrows():
+            txt = f"{art.get('title', '')} {art.get('lead', '')}".lower()
+            pos_hits += sum(1 for kw in POSITIVE_KEYWORDS if kw in txt)
+            neg_hits += sum(1 for kw in NEGATIVE_KEYWORDS if kw in txt)
+            if len(events_fb) < 3 and art.get("title"):
+                events_fb.append(str(art["title"])[:100])
+        total_hits = pos_hits + neg_hits
+        score_fb = _clip_unit((pos_hits - neg_hits) / max(total_hits, 2))
+        sent_fb = "POSITIVE" if score_fb > 0.15 else ("NEGATIVE" if score_fb < -0.15 else "NEUTRAL")
+        conf_fb = float(np.clip(0.25 + 0.15 * min(n_articles, 4), 0.2, 0.85))
+        return NewsSentimentSignal(
+            ticker=ticker,
+            as_of=as_of_str,
+            n_articles=n_articles,
+            sentiment=sent_fb,
+            score=score_fb,
+            confidence=conf_fb,
+            key_events=events_fb,
+            rationale=f"Có {n_articles} tin PIT (pending LLM) đến {as_of_str} (pos={pos_hits}, neg={neg_hits}) -> {sent_fb}.",
         )
 
     @staticmethod

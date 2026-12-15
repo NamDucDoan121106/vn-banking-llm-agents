@@ -1,0 +1,38 @@
+{
+  "account_name": "Acc3_Trained_5Agent_LLM_v2_pit31",
+  "start_date": "2025-07-22",
+  "end_date": "2026-09-30",
+  "n_sessions": 297,
+  "initial_capital_vnd": 500000000.0,
+  "ending_nav_vnd": 537348230.0,
+  "cash_vnd": 403728230.0,
+  "stock_value_vnd": 133620000.0,
+  "net_profit_vnd": 37348230.0,
+  "total_return_pct": 7.47,
+  "cagr_pct": 6.3,
+  "sharpe_ratio": 0.251,
+  "max_drawdown_pct": -28.69,
+  "vnindex_return_pct": 17.16,
+  "excess_return_pct": -9.69,
+  "realized_pnl_vnd": 40408230.0,
+  "unrealized_pnl_vnd": -3060000.0,
+  "total_fees_vnd": 34531770.0,
+  "eff_slippage_bps": 12.67,
+  "n_orders_executed": 155,
+  "n_closed_sells": 81,
+  "closed_sell_win_rate_pct": 32.1,
+  "profit_factor": 1.234,
+  "avg_win_vnd": 10834081.25,
+  "avg_loss_vnd": -4150374.32,
+  "open_positions": [
+    {
+      "ticker": "MBB",
+      "shares": 6800,
+      "avg_cost_vnd": 20100.0,
+      "last_close_vnd": 19650.0,
+      "market_value_vnd": 133620000.0,
+      "unrealized_pnl_vnd": -3060000.0,
+      "unrealized_return_pct": -2.24
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+﻿decision_date,exec_date,ticker,side,shares,open_ref_vnd,fill_vwap_vnd,slippage_bps,gross_vnd,fee_vnd,trade_realized_pnl_vnd,cash_after_vnd,bot_action,bot_score,bot_rationale
+2025-07-29,2025-07-30,ACB,BUY,8400,19620.0,19600.0,0.0,164640000.0,246960.0,-246960.0,335113040.0,BUY,0.42,Positive news sentiment and stable ML prior support a moderate long position.
+2025-07-29,2025-07-30,BID,BUY,4800,34220.0,34200.0,0.0,164160000.0,246240.0,-246240.0,170706800.0,BUY,0.25,Bullish technical signal provides a modest boost to the positive ML prior.
+2025-07-29,2025-07-30,MBB,BUY,10100,16340.0,16350.0,6.12,165135000.0,247702.5,-247702.5,5324097.5,BUY,0.32,Strong news sentiment reinforces the positive ML prior trend.
+2025-08-05,2025-08-06,MBB,SELL,10100,18320.0,18250.0,38.21,184325000.0,460812.5,18729187.5,189188285.0,REDUCE,-0.4,"ML và kỹ thuật đồng thuận BEARISH, cần giảm tỷ trọng để quản trị rủi ro."
+2025-08-05,2025-08-06,ACB,BUY,200,20440.0,20450.0,4.89,4090000.0,6135.0,-6135.0,185092150.0,BUY,0.4,Động lực ML tích cực kết hợp tín hiệu kỹ thuật BULLISH củng cố vị thế mua.
+2025-08-05,2025-08-06,BID,BUY,100,35690.0,35700.0,2.8,3570000.0,5355.0,-5355.0,181516795.0,HOLD,0.15,ML trung tính nhưng kỹ thuật BULLISH hỗ trợ giữ vị thế chờ tín hiệu rõ ràng hơn.
+2025-08-05,2025-08-06,VPB,BUY,8500,20690.0,20700.0,4.83,175950000.0,263925.0,-263925.0,5302870.0,HOLD,0.2,"ML mạnh mẽ bù đắp cho kỹ thuật tiêu cực, giữ vị thế dựa trên nền tảng cơ bản."
+2025-08-12,2025-08-13,BID,SELL,4900,38250.0,38200.0,13.07,187180000.0,467950.0,18982050.0,192014920.0,REDUCE,-0.35,Consistent bearish signals from both ML and technical indicators warrant a reduction.
+2025-08-12,2025-08-13,ACB,BUY,4800,21040.0,21050.0,4.75,101040000.0,151560.0,-151560.0,90823360.0,BUY,0.26,ML prior remains positive with supportive technical momentum in a calm bull market.
+2025-08-12,2025-08-13,VPB,BUY,3800,22830.0,22900.0,30.66,87020000.0,130530.0,-130530.0,3672830.0,HOLD,0.39,"High ML prior is tempered by poor technicals, but verified fundamentals support a hold."
+2025-08-19,2025-08-20,ACB,SELL,13400,24580.0,24550.0,12.21,328970000.0,822425.0,58377575.0,331820405.0,REDUCE,-0.45,"ML prior is weak and technicals are bearish, outweighing the minor positive news sentiment."
+2025-08-19,2025-08-20,VPB,BUY,11700,27740.0,27800.0,21.63,325260000.0,487890.0,-487890.0,6072515.0,HOLD,0.25,Positive ML prior and verified fundamentals support the position despite bearish technicals.
+2025-08-26,2025-08-27,VPB,SELL,16000,26890.0,26850.0,14.88,429600000.0,1074000.0,62696000.0,434598515.0,HOLD,0.181,Fundamental and news tailwinds help mitigate the impact of strong bearish technicals.
+2025-08-26,2025-08-27,MBB,BUY,9600,22590.0,22600.0,4.43,216960000.0,325440.0,-325440.0,217313075.0,HOLD,0.368,Strong ML prior is tempered by significant bearish technical signals.
+2025-08-26,2025-08-27,VCB,BUY,3300,64110.0,64200.0,14.04,211860000.0,317790.0,-317790.0,5135285.0,HOLD,0.19,Positive fundamental and news sentiment significantly improve the neutral ML prior outlook.
+2025-09-04,2025-09-05,VCB,SELL,3300,68550.0,68500.0,7.29,226050000.0,565125.0,13624875.0,230620160.0,REDUCE,-0.45,Điểm ML âm kết hợp kỹ thuật BEARISH mạnh áp đảo các yếu tố cơ bản tích cực.
+2025-09-04,2025-09-05,MBB,BUY,200,22830.0,22850.0,8.76,4570000.0,6855.0,-6855.0,226043305.0,REDUCE,0.62,Điểm ML cao nhưng bị áp lực bởi tín hiệu kỹ thuật BEARISH mạnh cần thận trọng.
+2025-09-04,2025-09-05,TCB,BUY,8700,25430.0,25450.0,7.86,221415000.0,332122.5,-332122.5,4296182.5,BUY,0.36,"Sự kết hợp đồng thuận giữa ML, cơ bản VERIFIED và kỹ thuật tạo điểm mua hấp dẫn."
+2025-09-11,2025-09-12,MBB,SELL,3000,21550.0,21500.0,23.2,64500000.0,161250.0,-3461250.0,68634932.5,BUY,0.84,High ML prior conviction drives the decision despite neutral technicals.
+2025-09-11,2025-09-12,TCB,SELL,2800,24860.0,24800.0,24.14,69440000.0,173600.0,-1993600.0,137901332.5,BUY,0.45,Strong fundamental verification and positive news sentiment bolster the ML prior.
+2025-09-11,2025-09-12,VPB,SELL,2200,25020.0,24950.0,27.98,54890000.0,137225.0,-6407225.0,192654107.5,BUY,0.95,Top-tier ML prior combined with verified fundamentals and bullish technicals.
+2025-09-18,2025-09-19,MBB,SELL,2000,21590.0,21550.0,18.53,43100000.0,107750.0,-2207750.0,235646357.5,BUY,0.65,"ML prior cao nhất nhì danh mục, duy trì vị thế mua ổn định trong thị trường đi ngang."
+2025-09-18,2025-09-19,TCB,SELL,1700,24700.0,24650.0,20.24,41905000.0,104762.5,-1464762.5,277446595.0,BUY,0.55,"Được hỗ trợ mạnh bởi VERIFIED_PIT và tin tức tích cực, nâng cao điểm số tổng thể."
+2025-09-18,2025-09-19,VPB,SELL,1500,24080.0,24050.0,12.46,36075000.0,90187.5,-5715187.5,313431407.5,BUY,0.7,Dẫn đầu danh mục với ML prior cao nhất và sự đồng thuận từ kỹ thuật lẫn cơ bản.
+2025-09-25,2025-09-26,TCB,SELL,100,24760.0,24700.0,24.23,2470000.0,6175.0,-81175.0,315895232.5,HOLD,0.373,Strong fundamental and news support offset the bearish technical signal.
+2025-10-02,2025-10-03,MBB,SELL,2400,21380.0,21350.0,14.03,51240000.0,128100.0,-3128100.0,367007132.5,HOLD,0.096,"Positive ML prior is dampened by bearish technicals, keeping the score near neutral."
+2025-10-02,2025-10-03,TCB,SELL,2100,25190.0,25150.0,15.88,52815000.0,132037.5,-762037.5,419690095.0,REDUCE,-0.077,Strong fundamental score partially mitigates the severe technical and ML weakness.
+2025-10-02,2025-10-03,VPB,SELL,2100,23500.0,23450.0,21.28,49245000.0,123112.5,-9258112.5,468811982.5,BUY,0.561,"Strongest relative performer supported by positive ML, technicals, and verified fundamentals."
+2025-10-09,2025-10-10,MBB,SELL,2400,21950.0,21900.0,22.78,52560000.0,131400.0,-1861400.0,521240582.5,REDUCE,-0.347,"Negative news sentiment compounds the weak ML prior, justifying a reduction."
+2025-10-09,2025-10-10,VPB,SELL,2200,25170.0,25100.0,27.81,55220000.0,138050.0,-6078050.0,576322532.5,REDUCE,-0.449,"Bearish technicals outweigh the moderate fundamental support, keeping the score in negative territory."
+2025-10-09,2025-10-10,TCB,BUY,22000,25550.0,25550.0,0.0,562100000.0,843150.0,-843150.0,13379382.5,HOLD,0.019,Strong fundamental score and bullish technicals successfully pivot the ML prior to a neutral-positive stance.
+2025-10-16,2025-10-17,TCB,SELL,11800,27220.0,27150.0,25.72,320370000.0,800925.0,18279075.0,332948457.5,HOLD,0.17,Strong fundamental score offsets the bearish technical signal to maintain a neutral outlook.
+2025-10-16,2025-10-17,CTG,BUY,8900,36550.0,36550.0,0.0,325295000.0,487942.5,-487942.5,7165515.0,HOLD,0.13,Stable ML prior with neutral technicals supports a hold stance.
+2025-10-23,2025-10-24,CTG,SELL,6000,33590.0,33550.0,11.91,201300000.0,503250.0,-18503250.0,207962265.0,HOLD,0.43,"Neutral technicals align with the positive ML prior, supporting a stable hold position."
+2025-10-23,2025-10-24,TCB,SELL,8100,24180.0,24150.0,12.41,195615000.0,489037.5,-11829037.5,403088227.5,BUY,0.65,"Strong alignment between positive ML, bullish technicals, and verified fundamental strength."
+2025-10-23,2025-10-24,VPB,BUY,4200,23300.0,23300.0,0.0,97860000.0,146790.0,-146790.0,305081437.5,BUY,0.37,Positive ML prior and bullish technicals supported by verified fundamental data.
+2025-10-30,2025-10-31,CTG,SELL,1500,33930.0,33900.0,8.84,50850000.0,127125.0,-4102125.0,355804312.5,HOLD,0.15,Giữ vị thế phòng thủ do thiếu động lực cơ bản và tin tức tiêu cực nhẹ.
+2025-10-30,2025-10-31,TCB,SELL,2000,23330.0,23300.0,12.86,46600000.0,116500.0,-4616500.0,402287812.5,BUY,0.75,"Dẫn đầu danh mục nhờ sự đồng thuận cao giữa ml_prior, kỹ thuật và cơ bản vững chắc."
+2025-10-30,2025-10-31,VPB,SELL,2100,22760.0,22700.0,26.36,47670000.0,119175.0,-1379175.0,449838637.5,BUY,0.35,Động lực kỹ thuật và cơ bản hỗ trợ tốt cho ml_prior trong bối cảnh thị trường khó khăn.
+2025-11-06,2025-11-07,VPB,SELL,2100,22170.0,22100.0,31.57,46410000.0,116025.0,-2636025.0,496132612.5,HOLD,-0.133,Bullish technicals and fundamental score provide a moderate offset to the negative ML prior.
+2025-11-06,2025-11-07,CTG,BUY,700,34380.0,34450.0,20.36,24115000.0,36172.5,-36172.5,471981440.0,HOLD,-0.064,"Fundamental strength provides a buffer against technical weakness, keeping the score near neutral."
+2025-11-06,2025-11-07,TCB,BUY,1200,21960.0,21950.0,0.0,26340000.0,39510.0,-39510.0,445601930.0,BUY,0.265,Positive ML prior supported by bullish technicals and verified fundamental quality.
+2025-11-13,2025-11-14,TCB,SELL,100,22740.0,22700.0,17.59,2270000.0,5675.0,-290675.0,447866255.0,HOLD,-0.05,Điểm cơ bản hỗ trợ tốt nhưng bị áp đảo bởi tín hiệu kỹ thuật tiêu cực trong ngắn hạn.
+2025-11-13,2025-11-14,CTG,BUY,100,33010.0,33000.0,0.0,3300000.0,4950.0,-4950.0,444561305.0,HOLD,-0.02,Nền tảng cơ bản vững chắc giúp giảm thiểu tác động tiêu cực từ chế độ thị trường.
+2025-11-20,2025-11-21,ACB,BUY,4600,21340.0,21350.0,4.69,98210000.0,147315.0,-147315.0,346203990.0,BUY,0.34,Động lượng kỹ thuật tích cực hỗ trợ xu hướng tăng trong bối cảnh thị trường đi ngang.
+2025-11-20,2025-11-21,CTG,BUY,700,33080.0,33100.0,6.05,23170000.0,34755.0,-34755.0,322999235.0,BUY,0.35,Nền tảng cơ bản vững chắc bù đắp cho sự suy yếu tạm thời của tín hiệu kỹ thuật.
+2025-11-20,2025-11-21,TCB,BUY,1100,22540.0,22550.0,4.44,24805000.0,37207.5,-37207.5,298157027.5,BUY,0.45,"Sự kết hợp đồng thuận giữa ML, kỹ thuật và cơ bản tạo ra vị thế dẫn đầu danh mục."
+2025-11-27,2025-11-28,TCB,BUY,100,22050.0,22050.0,0.0,2205000.0,3307.5,-3307.5,295948720.0,BUY,0.65,Dẫn đầu danh mục nhờ sự đồng thuận cao giữa ML prior và kỹ thuật mạnh.
+2025-12-04,2025-12-05,CTG,SELL,2900,35470.0,35400.0,19.73,102660000.0,256650.0,648350.0,398352070.0,HOLD,-0.15,Solid fundamental backing supports the price despite neutral technical signals.
+2025-12-04,2025-12-05,TCB,SELL,4400,23200.0,23150.0,21.55,101860000.0,254650.0,-2844650.0,499957420.0,REDUCE,-0.35,Weak ML prior and neutral technicals suggest limited upside potential.
+2025-12-04,2025-12-05,ACB,BUY,22700,21470.0,21450.0,0.0,486915000.0,730372.5,-730372.5,12312047.5,HOLD,-0.08,ML prior remains slightly negative but technical strength provides a floor for holding.
+2025-12-11,2025-12-12,ACB,SELL,18100,20740.0,20700.0,19.29,374670000.0,936675.0,-14051675.0,386045372.5,BUY,0.292,Đà tăng kỹ thuật tích cực củng cố cho tín hiệu ML dương trong bối cảnh thị trường ổn định.
+2025-12-11,2025-12-12,TCB,BUY,8800,21860.0,21900.0,18.3,192720000.0,289080.0,-289080.0,193036292.5,BUY,0.404,Sự đồng thuận giữa ML prior và kỹ thuật mạnh mẽ củng cố vị thế mua chủ đạo.
+2025-12-11,2025-12-12,VPB,BUY,8600,21900.0,21950.0,22.83,188770000.0,283155.0,-283155.0,3983137.5,BUY,0.567,Dẫn đầu danh mục nhờ sự kết hợp hoàn hảo giữa ML prior cao và động lực kỹ thuật vượt trội.
+2025-12-18,2025-12-19,ACB,SELL,4600,20610.0,20550.0,29.11,94530000.0,236325.0,-4376325.0,98276812.5,BUY,0.35,ML prior is positive and supported by bullish technical momentum in a sideways market.
+2025-12-18,2025-12-19,TCB,SELL,4400,21690.0,21650.0,18.44,95260000.0,238150.0,-1338150.0,193298662.5,BUY,0.25,Strong bullish technicals and positive fundamentals align well with the ML prior.
+2025-12-18,2025-12-19,VPB,SELL,4300,22020.0,21950.0,31.79,94385000.0,235962.5,-235962.5,287447700.0,REDUCE,0.1,Bearish technicals drag down the positive ML prior despite decent fundamental support.
+2025-12-25,2025-12-26,TCB,SELL,4400,21890.0,21850.0,18.27,96140000.0,240350.0,-460350.0,383347350.0,HOLD,0.22,"Positive fundamentals and news are offset by bearish technical signals, leading to a neutral stance."
+2025-12-25,2025-12-26,ACB,BUY,1800,20610.0,20600.0,0.0,37080000.0,55620.0,-55620.0,346211730.0,BUY,0.41,ML prior remains strong and technical momentum supports an upward bias despite lack of fundamental verification.
+2025-12-25,2025-12-26,MBB,BUY,6700,19780.0,19800.0,10.11,132660000.0,198990.0,-198990.0,213352740.0,BUY,0.45,Highest ML prior combined with verified strong fundamentals justifies a high conviction buy.
+2025-12-25,2025-12-26,VPB,BUY,1700,21980.0,22050.0,31.85,37485000.0,56227.5,-56227.5,175811512.5,BUY,0.32,Solid fundamental and news support provides a reliable tailwind for the ML prior.
+2026-01-05,2026-01-06,MBB,SELL,200,20380.0,20350.0,14.72,4070000.0,10175.0,99825.0,179871337.5,HOLD,0.4,High ML prior and strong fundamentals offset the current bearish technical signal.
+2026-01-05,2026-01-06,VPB,BUY,100,21700.0,21700.0,0.0,2170000.0,3255.0,-3255.0,177698082.5,BUY,0.65,Leading ML prior combined with strong technical momentum makes this the top conviction pick.
+2026-01-12,2026-01-13,ACB,SELL,6400,22160.0,22100.0,27.08,141440000.0,353600.0,5336400.0,318784482.5,REDUCE,-0.32,ML prior remains negative but technical strength provides a slight offset to the reduction stance.
+2026-01-12,2026-01-13,MBB,SELL,6500,22630.0,22600.0,13.26,146900000.0,367250.0,17832750.0,465317232.5,HOLD,-0.2,Solid fundamental score and bullish technicals mitigate the negative ML prior bias.
+2026-01-12,2026-01-13,VPB,SELL,6100,24390.0,24350.0,16.4,148535000.0,371337.5,14123662.5,613480895.0,REDUCE,-0.6,Strong technicals are insufficient to overcome the deeply negative ML prior signal.
+2026-01-19,2026-01-20,CTG,BUY,5100,39840.0,39850.0,2.51,203235000.0,304852.5,-304852.5,409941042.5,BUY,0.091,Strong fundamental score and positive news sentiment justify an upgrade despite weak ML prior.
+2026-01-19,2026-01-20,MBB,BUY,9100,22230.0,22250.0,9.0,202475000.0,303712.5,-303712.5,207162330.0,BUY,0.323,Solid fundamental backing combined with bullish technicals supports a high conviction buy.
+2026-01-19,2026-01-20,TCB,BUY,8500,23750.0,23750.0,0.0,201875000.0,302812.5,-302812.5,4984517.5,BUY,0.189,Technical strength and decent fundamentals outweigh the neutral ML prior.
+2026-01-26,2026-01-27,TCB,SELL,200,23200.0,23150.0,21.55,4630000.0,11575.0,-131575.0,9602942.5,BUY,0.35,Động lực từ tin tức tích cực bổ trợ tốt cho xu hướng tăng trưởng.
+2026-01-26,2026-01-27,MBB,BUY,200,20940.0,20950.0,4.78,4190000.0,6285.0,-6285.0,5406657.5,BUY,0.55,Điểm số ML cao nhất kết hợp với nền tảng cơ bản vững chắc.
+2026-02-02,2026-02-03,CTG,SELL,5100,39150.0,39100.0,12.77,199410000.0,498525.0,-4323525.0,204318132.5,REDUCE,-0.35,Fundamental strength provides a slight buffer against the negative ML prior trend.
+2026-02-02,2026-02-03,MBB,SELL,9300,22030.0,22000.0,13.62,204600000.0,511500.0,-2576500.0,408406632.5,REDUCE,-0.25,Fundamental support mitigates the bearish technical signal and negative ML prior.
+2026-02-02,2026-02-03,TCB,SELL,1900,23260.0,23200.0,25.8,44080000.0,110200.0,-1155200.0,452376432.5,BUY,0.5,Strongest ML prior combined with bullish technicals makes this the top pick.
+2026-02-02,2026-02-03,VPB,BUY,6900,21700.0,21700.0,0.0,149730000.0,224595.0,-224595.0,302421837.5,HOLD,0.1,Positive news sentiment and bullish technicals lift the score above the ML prior.
+2026-02-09,2026-02-10,TCB,SELL,6400,22740.0,22700.0,17.59,145280000.0,363200.0,-7083200.0,447338637.5,REDUCE,-0.275,Technical weakness and moderate fundamental score fail to overcome the negative ML prior.
+2026-02-09,2026-02-10,VPB,SELL,6900,20810.0,20750.0,28.83,143175000.0,357937.5,-6912937.5,590155700.0,REDUCE,-0.297,"Positive news and technicals provide a slight buffer, but the overall ML prior remains deeply negative."
+2026-02-09,2026-02-10,BID,BUY,1500,46450.0,46500.0,10.76,69750000.0,104625.0,-104625.0,520301075.0,HOLD,0.467,Strong fundamental backing supports a hold position despite neutral technicals in a stressed market.
+2026-02-09,2026-02-10,CTG,BUY,2000,36930.0,36950.0,5.42,73900000.0,110850.0,-110850.0,446290225.0,HOLD,0.096,Positive technical momentum and solid fundamentals provide resilience against market stress.
+2026-02-23,2026-02-24,BID,BUY,600,45750.0,45750.0,0.0,27450000.0,41175.0,-41175.0,418799050.0,BUY,0.24,Strong alignment between bullish technicals and verified fundamental strength supports an overweight position.
+2026-02-23,2026-02-24,CTG,BUY,500,37970.0,37950.0,0.0,18975000.0,28462.5,-28462.5,399795587.5,HOLD,0.15,"Solid fundamental backing provides a floor, though technical momentum is currently insufficient for aggressive accumulation."
+2026-02-23,2026-02-24,TCB,BUY,4200,23420.0,23400.0,0.0,98280000.0,147420.0,-147420.0,301368167.5,HOLD,0.35,Stable fundamental score and neutral technicals justify maintaining current exposure within the sideways range.
+2026-03-02,2026-03-03,CTG,SELL,2500,36240.0,36200.0,11.04,90500000.0,226250.0,-2601250.0,391641917.5,HOLD,-0.238,Fundamental strength and bullish technicals help offset the negative ML prior score.
+2026-03-02,2026-03-03,TCB,SELL,4200,22640.0,22600.0,17.67,94920000.0,237300.0,-3597300.0,486324617.5,HOLD,-0.246,Neutral technicals and moderate fundamentals keep the score anchored near the ML prior.
+2026-03-02,2026-03-03,BID,BUY,1300,41730.0,41800.0,16.77,54340000.0,81510.0,-81510.0,431903107.5,BUY,0.304,Strong fundamental verification and bullish technicals provide high conviction for this position.
+2026-03-02,2026-03-03,MBB,BUY,6400,22230.0,22250.0,9.0,142400000.0,213600.0,-213600.0,289289507.5,BUY,0.646,Highest ML prior score combined with verified fundamental support justifies a strong buy.
+2026-03-09,2026-03-10,BID,SELL,1600,38400.0,38350.0,13.02,61360000.0,153400.0,-13118400.0,350496107.5,HOLD,0.35,Strong fundamental score is partially offset by bearish technicals in a stressed market environment.
+2026-03-09,2026-03-10,MBB,SELL,3100,20900.0,20850.0,23.92,64635000.0,161587.5,-4501587.5,414969520.0,BUY,0.65,"Outperforming with positive sentiment and bullish technicals, justifying a higher target score despite market stress."
+2026-03-16,2026-03-17,BID,SELL,1800,37750.0,37700.0,13.25,67860000.0,169650.0,-9524650.0,482659870.0,HOLD,-0.182,Strong fundamental support and bullish technicals partially offset the negative ML prior in a stress regime.
+2026-03-16,2026-03-17,MBB,SELL,100,21140.0,21100.0,18.92,2110000.0,5275.0,-120275.0,484764595.0,HOLD,0.127,Solid fundamental backing provides a defensive buffer despite the neutral ML prior and technicals.
+2026-03-16,2026-03-17,VPB,BUY,3400,20110.0,20100.0,0.0,68340000.0,102510.0,-102510.0,416322085.0,HOLD,0.2,Positive ML prior combined with stable fundamentals makes this the most resilient asset in the current portfolio.
+2026-03-23,2026-03-24,VPB,SELL,3400,19050.0,19000.0,26.25,64600000.0,161500.0,-3901500.0,480760585.0,HOLD,-0.113,Strong technical momentum and verified fundamentals help neutralize the negative ML prior.
+2026-03-23,2026-03-24,MBB,BUY,3400,20620.0,20600.0,0.0,70040000.0,105060.0,-105060.0,410615525.0,HOLD,0.13,Strong fundamental backing supports a neutral-to-positive outlook despite the broader market stress.
+2026-03-30,2026-03-31,MBB,SELL,100,20780.0,20750.0,14.44,2075000.0,5187.5,-155187.5,412685337.5,HOLD,-0.017,Fundamental verification supports a slight upward adjustment to the ML prior score.
+2026-04-06,2026-04-07,MBB,SELL,2100,20620.0,20550.0,33.95,43155000.0,107887.5,-3677887.5,455732450.0,HOLD,0.35,Positive ML prior and solid fundamentals justify holding despite neutral technical signals.
+2026-04-06,2026-04-07,ACB,BUY,4500,20050.0,20050.0,0.0,90225000.0,135337.5,-135337.5,365372112.5,BUY,0.55,ML prior strong and positive news sentiment support an accumulation stance despite sideways market.
+2026-04-06,2026-04-07,VPB,BUY,4500,19950.0,19950.0,0.0,89775000.0,134662.5,-134662.5,275462450.0,HOLD,0.25,Positive ML prior and stable fundamentals support a hold in the current sideways environment.
+2026-04-13,2026-04-14,ACB,SELL,2300,20650.0,20600.0,24.21,47380000.0,118450.0,1146550.0,322724000.0,BUY,0.65,Dẫn đầu danh mục nhờ tín hiệu ML tích cực và tâm lý tin tức hỗ trợ mạnh mẽ trong bối cảnh thị trường.
+2026-04-13,2026-04-14,MBB,SELL,2300,21380.0,21350.0,14.03,49105000.0,122762.5,-47762.5,371706237.5,HOLD,0.25,Sự kết hợp giữa điểm cơ bản VERIFIED và ML trung tính tạo nền tảng giữ vị thế an toàn.
+2026-04-13,2026-04-14,VPB,SELL,2400,21280.0,21250.0,14.1,51000000.0,127500.0,2992500.0,422578737.5,BUY,0.55,Tận dụng điểm ML cao và tin tức tích cực để duy trì vị thế trong danh mục.
+2026-04-20,2026-04-21,ACB,BUY,4000,20690.0,20700.0,4.83,82800000.0,124200.0,-124200.0,339654537.5,BUY,0.62,ML prior remains strong and stable despite lack of verified fundamental data.
+2026-04-20,2026-04-21,MBB,BUY,4000,21140.0,21150.0,4.73,84600000.0,126900.0,-126900.0,254927637.5,BUY,0.52,"Strong alignment between ML prior, technicals, and verified fundamentals supports accumulation."
+2026-04-20,2026-04-21,VPB,BUY,3800,21820.0,21800.0,0.0,82840000.0,124260.0,-124260.0,171963377.5,BUY,0.65,Highest ML prior and strong fundamentals outweigh the bearish technical signal.
+2026-04-28,2026-04-29,ACB,BUY,2800,20260.0,20250.0,0.0,56700000.0,85050.0,-85050.0,115178327.5,BUY,0.42,Động lượng ML tích cực kết hợp tín hiệu kỹ thuật BULLISH củng cố vị thế mua.
+2026-04-28,2026-04-29,MBB,BUY,2600,20820.0,20800.0,0.0,54080000.0,81120.0,-81120.0,61017207.5,BUY,0.6,Sự đồng thuận giữa ML prior cao và cơ bản VERIFIED_PIT củng cố triển vọng tăng trưởng.
+2026-04-28,2026-04-29,VPB,BUY,2800,20890.0,20900.0,4.79,58520000.0,87780.0,-87780.0,2409427.5,BUY,0.95,"Dẫn đầu danh mục với sự kết hợp hoàn hảo giữa ML prior, kỹ thuật và cơ bản."
+2026-05-07,2026-05-08,VPB,SELL,8700,21900.0,21850.0,22.83,190095000.0,475237.5,6364762.5,192029190.0,HOLD,0.35,Điểm cơ bản cao là mỏ neo quan trọng bất chấp áp lực bán kỹ thuật ngắn hạn.
+2026-05-07,2026-05-08,ACB,BUY,300,19750.0,19750.0,0.0,5925000.0,8887.5,-8887.5,186095302.5,BUY,0.45,Động lượng kỹ thuật tích cực củng cố cho ml_prior trong bối cảnh thị trường BULL_CALM.
+2026-05-07,2026-05-08,MBB,BUY,100,20900.0,20900.0,0.0,2090000.0,3135.0,-3135.0,184002167.5,BUY,0.35,"Sự đồng thuận giữa ml_prior, kỹ thuật và cơ bản tạo nền tảng tăng trưởng ổn định."
+2026-05-07,2026-05-08,TCB,BUY,8100,21990.0,22000.0,4.55,178200000.0,267300.0,-267300.0,5534867.5,BUY,0.75,"Dẫn đầu danh mục nhờ sự kết hợp mạnh mẽ giữa ml_prior, kỹ thuật và cơ bản."
+2026-05-14,2026-05-15,TCB,BUY,100,22440.0,22450.0,4.46,2245000.0,3367.5,-3367.5,3286500.0,BUY,0.45,Strongest ML prior score supported by solid fundamentals justifies an aggressive accumulation.
+2026-05-21,2026-05-22,ACB,SELL,9300,19660.0,19600.0,30.52,182280000.0,455700.0,-7710700.0,185110800.0,HOLD,-0.056,ML prior remains neutral with no fundamental catalyst to drive significant deviation.
+2026-05-21,2026-05-22,MBB,BUY,200,19900.0,19900.0,0.0,3980000.0,5970.0,-5970.0,181124830.0,BUY,0.039,Bullish technical momentum and solid fundamentals offset the slightly negative ML prior.
+2026-05-21,2026-05-22,TCB,BUY,100,21620.0,21600.0,0.0,2160000.0,3240.0,-3240.0,178961590.0,BUY,0.673,Strongest performer supported by positive news sentiment and robust fundamental metrics.
+2026-05-21,2026-05-22,VPB,BUY,8100,21420.0,21400.0,0.0,173340000.0,260010.0,-260010.0,5361580.0,BUY,0.507,High fundamental conviction and positive technical alignment support a strong buy rating.
+2026-05-28,2026-05-29,MBB,SELL,4500,20020.0,19950.0,34.97,89775000.0,224437.5,-4469437.5,94912142.5,HOLD,-0.075,Solid fundamental backing and bullish technicals justify holding despite the negative ML prior.
+2026-05-28,2026-05-29,TCB,SELL,4200,21780.0,21750.0,13.77,91350000.0,228375.0,-1278375.0,186033767.5,BUY,0.551,Positive sentiment and strong fundamentals align with the bullish ML prior for a buy recommendation.
+2026-05-28,2026-05-29,VPB,SELL,4000,21570.0,21500.0,32.45,86000000.0,215000.0,185000.0,271818767.5,BUY,0.356,"High fundamental score reinforces the positive ML prior, supporting a buy position."
+2026-06-04,2026-06-05,MBB,SELL,4500,20060.0,20000.0,29.91,90000000.0,225000.0,-4215000.0,361593767.5,HOLD,-0.2,Chỉ số cơ bản VERIFIED_PIT hỗ trợ giữ giá trong giai đoạn thị trường biến động tiêu cực.
+2026-06-04,2026-06-05,TCB,SELL,1000,21020.0,20950.0,33.3,20950000.0,52375.0,-1102375.0,382491392.5,BUY,0.15,Tín hiệu kỹ thuật BULLISH kết hợp cơ bản tốt tạo lợi thế cạnh tranh trong danh mục.
+2026-06-04,2026-06-05,VPB,SELL,1000,21020.0,20950.0,33.3,20950000.0,52375.0,-502375.0,403389017.5,BUY,0.25,"Dẫn đầu về sức mạnh tương đối với điểm cơ bản cao nhất, là lựa chọn ưu tiên trong danh mục."
+2026-06-18,2026-06-19,TCB,SELL,3100,20850.0,20800.0,23.98,64480000.0,161200.0,-3886200.0,467707817.5,HOLD,-0.25,Bullish technicals and decent fundamentals help stabilize the negative ML prior outlook.
+2026-06-18,2026-06-19,VPB,BUY,3200,20860.0,20850.0,0.0,66720000.0,100080.0,-100080.0,400887737.5,HOLD,-0.05,Strongest fundamental profile and neutral technicals support a defensive hold position.
+2026-06-25,2026-06-26,VPB,SELL,100,21220.0,21150.0,32.99,2115000.0,5287.5,-30287.5,402997450.0,BUY,0.3,Strong fundamental score reinforces the positive ML prior anchor.
+2026-06-25,2026-06-26,ACB,BUY,5900,22350.0,22350.0,0.0,131865000.0,197797.5,-197797.5,270934652.5,BUY,0.35,ML prior is positive and supported by strong positive news sentiment despite neutral technicals.
+2026-07-02,2026-07-03,ACB,SELL,5900,22550.0,22500.0,22.17,132750000.0,331875.0,553125.0,403352777.5,HOLD,-0.116,ML prior remains neutral-negative with supportive technicals providing a slight buffer against further downside.
+2026-07-02,2026-07-03,VPB,SELL,6200,21970.0,21900.0,31.86,135780000.0,339450.0,4520550.0,538793327.5,REDUCE,-0.425,Strong fundamentals are currently overshadowed by aggressive bearish technicals and negative ML prior.
+2026-07-16,2026-07-17,VPB,BUY,13000,20580.0,20600.0,9.72,267800000.0,401700.0,-401700.0,270591627.5,BUY,0.15,Sự kết hợp giữa ML prior dương và cơ bản mạnh mẽ tạo ra cơ hội mua tốt nhất trong danh mục.
+2026-07-23,2026-07-24,VPB,SELL,9700,19350.0,19300.0,25.84,187210000.0,468025.0,-13078025.0,457333602.5,HOLD,-0.065,"Bearish technicals offset the positive ML prior, leading to a cautious neutral stance."
+2026-07-23,2026-07-24,TCB,BUY,3300,19280.0,19300.0,10.37,63690000.0,95535.0,-95535.0,393548067.5,BUY,0.1,Positive news sentiment and strong fundamentals drive a tactical upgrade to a positive score.
+2026-07-30,2026-07-31,TCB,SELL,3300,19720.0,19650.0,35.5,64845000.0,162112.5,992887.5,458230955.0,HOLD,-0.097,Sức mạnh kỹ thuật vượt trội và cơ bản tốt giúp cân bằng lại điểm số ML.
+2026-07-30,2026-07-31,VPB,SELL,1200,19990.0,19950.0,20.01,23940000.0,59850.0,-839850.0,482111105.0,BUY,0.363,Sự kết hợp giữa điểm cơ bản cao và kỹ thuật tích cực tạo lợi thế trong danh mục.
+2026-07-30,2026-07-31,ACB,BUY,1900,22600.0,22600.0,0.0,42940000.0,64410.0,-64410.0,439106695.0,HOLD,0.381,Duy trì vị thế nhờ tín hiệu kỹ thuật tích cực bù đắp cho thiếu hụt dữ liệu cơ bản.
+2026-07-30,2026-07-31,MBB,BUY,2200,19030.0,19050.0,10.51,41910000.0,62865.0,-62865.0,397133830.0,HOLD,0.293,Điểm cơ bản tốt hỗ trợ duy trì vị thế trong bối cảnh thị trường chung khó khăn.
+2026-08-06,2026-08-07,ACB,SELL,1900,22050.0,22000.0,22.68,41800000.0,104500.0,-1244500.0,438829330.0,REDUCE,-0.339,ML prior remains weak and lacks fundamental support to justify holding in a stress regime.
+2026-08-06,2026-08-07,MBB,SELL,100,19910.0,19850.0,30.14,1985000.0,4962.5,75037.5,440809367.5,REDUCE,0.012,Bearish technicals drag down the positive ML prior despite strong fundamental backing.
+2026-08-06,2026-08-07,TCB,BUY,2200,19450.0,19450.0,0.0,42790000.0,64185.0,-64185.0,397955182.5,HOLD,0.108,Positive news and strong technicals provide sufficient upside to maintain position.
+2026-08-06,2026-08-07,VPB,BUY,100,19750.0,19750.0,0.0,1975000.0,2962.5,-2962.5,395977220.0,HOLD,0.087,Strong fundamental score and bullish technicals justify holding despite the negative ML prior.
+2026-08-13,2026-08-14,TCB,SELL,2200,21150.0,21100.0,23.64,46420000.0,116050.0,3513950.0,442281170.0,REDUCE,-0.678,"Bearish technical signal reinforces the negative ML prior, necessitating a significant reduction."
+2026-08-13,2026-08-14,VPB,SELL,2200,19910.0,19850.0,30.14,43670000.0,109175.0,-1674175.0,485841995.0,HOLD,-0.152,Bullish technicals and strong fundamentals provide enough support to upgrade the outlook to hold.
+2026-08-13,2026-08-14,MBB,BUY,11000,20150.0,20150.0,0.0,221650000.0,332475.0,-332475.0,263859520.0,HOLD,0.206,Positive ML prior combined with strong fundamentals supports a hold position in a sideways market.
+2026-08-20,2026-08-21,MBB,SELL,100,20300.0,20250.0,24.63,2025000.0,5062.5,114937.5,265879457.5,HOLD,0.26,High fundamental score supports the position despite bearish technical signals.
+2026-08-20,2026-08-21,VPB,BUY,13100,19750.0,19750.0,0.0,258725000.0,388087.5,-388087.5,6766370.0,BUY,0.18,Positive ML prior combined with strong fundamentals and bullish technicals supports accumulation.
+2026-08-27,2026-08-28,VPB,SELL,13100,21500.0,21450.0,23.26,280995000.0,702487.5,21567512.5,287058882.5,REDUCE,-0.655,Strongly bearish technicals combined with negative ML prior signal a clear reduction despite good fundamentals.
+2026-08-27,2026-08-28,MBB,BUY,13300,21050.0,21050.0,0.0,279965000.0,419947.5,-419947.5,6673935.0,HOLD,0.104,"High fundamental score significantly improves the outlook, moving the target score into positive territory."
+2026-09-08,2026-09-09,MBB,SELL,13000,20150.0,20100.0,24.81,261300000.0,653250.0,896750.0,267320685.0,HOLD,0.123,Động lực kỹ thuật mạnh mẽ cùng nền tảng cơ bản xuất sắc đẩy điểm mục tiêu lên vùng tích cực.
+2026-09-08,2026-09-09,VPB,BUY,12000,21690.0,21700.0,4.61,260400000.0,390600.0,-390600.0,6530085.0,HOLD,0.167,"ML prior cao nhất danh mục giúp cân bằng lại áp lực kỹ thuật BEARISH, duy trì vị thế nắm giữ."
+2026-09-15,2026-09-16,MBB,SELL,13300,20050.0,20000.0,24.94,266000000.0,665000.0,-14630000.0,271865085.0,HOLD,-0.35,Strong fundamental score and bullish technicals support a neutral stance despite ML prior.
+2026-09-15,2026-09-16,VPB,SELL,12000,21930.0,21900.0,13.68,262800000.0,657000.0,1743000.0,534008085.0,REDUCE,-0.25,Bearish technical signal outweighs the fundamental strength in the current regime.
+2026-09-22,2026-09-23,MBB,BUY,8800,20100.0,20100.0,0.0,176880000.0,265320.0,-265320.0,356862765.0,BUY,0.25,Solid fundamental backing and neutral technicals support a constructive outlook.
+2026-09-22,2026-09-23,TCB,BUY,8200,21520.0,21500.0,0.0,176300000.0,264450.0,-264450.0,180298315.0,BUY,0.2,Stable fundamental profile aligns with neutral technicals to maintain a slight positive bias.
+2026-09-22,2026-09-23,VPB,BUY,7900,22090.0,22100.0,4.53,174590000.0,261885.0,-261885.0,5446430.0,HOLD,0.25,High fundamental score supports the strong ML prior despite the current bearish technical signal.
+2026-09-29,2026-09-30,MBB,SELL,2000,19650.0,19600.0,25.45,39200000.0,98000.0,-1098000.0,44548430.0,BUY,0.28,Highest conviction due to positive ML prior and strong fundamental support in a challenging market.
+2026-09-29,2026-09-30,TCB,SELL,8200,21880.0,21850.0,13.71,179170000.0,447925.0,2422075.0,223270505.0,REDUCE,-0.482,Bearish technical signal combined with negative ML prior necessitates a reduction despite decent fundamentals.
+2026-09-29,2026-09-30,VPB,SELL,7900,22950.0,22900.0,21.79,180910000.0,452275.0,5867725.0,403728230.0,REDUCE,-0.207,"Strong bearish technicals outweigh the neutral ML prior and solid fundamentals, requiring a reduction."
