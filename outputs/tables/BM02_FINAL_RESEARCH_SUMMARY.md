@@ -1,6 +1,6 @@
 # BÁO CÁO TỔNG HỢP KẾT QUẢ NGHIÊN CỨU KHOA HỌC (ĐỀ CƯƠNG BM02)
 
-- **Thời điểm tổng hợp:** `2026-12-15 20:24:48`
+- **Thời điểm tổng hợp:** `2026-12-16 19:31:54`
 - **Đề tài:** *Ứng dụng mô hình ngôn ngữ lớn (LLM) và hệ thống đa tác tử (Multi-agents) hỗ trợ ra quyết định tham khảo trong phân tích tài chính và giao dịch chứng khoán.*
 - **Phạm vi cổ phiếu:** 7 ngân hàng niêm yết trên HOSE (`VCB, BID, CTG, MBB, ACB, TCB, VPB`) giai đoạn `2020-01-02` → `2026-09-30`.
 
@@ -312,8 +312,54 @@
 | Acc3_Trained_5Agent_LLM_v2_pit31 | 537,348,230 | +37,348,230 | +7.47 | +0.251 | -28.69 | 32.10 | 1.23 | +112,875,560 | +118,224,418 |
 | Acc4_SelfLearning_Bot_M6 | 510,784,288 | +10,784,288 | +2.16 | +0.060 | -29.42 | 45.10 | 1.11 | +86,311,618 | +91,660,475 |
 
+### 8.4. Nghiên cứu Tối ưu P0 (Volatility Targeting & Kiểm soát Turnover — Hiệu chỉnh chặt trên `<= 2025-12-31`)
+#### Hiệu chỉnh trên tập Pre-2026 (`2022-01-13` → `2025-12-31`, không nhìn trước `Test 2026`)
+| profile | total_return | sharpe_ratio | max_drawdown | calmar_ratio | n_executed_trades | total_costs_pct | selected_for_oos |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline_BM02 | +50.70% | +0.541 | -29.20% | 0.377 | 452 | 22.86% | False |
+| P0_LowBV40_Cap | +47.50% | +0.512 | -29.01% | 0.358 | 452 | 22.35% | False |
+| P0_VolTarget16 | +38.67% | +0.446 | -25.88% | 0.335 | 452 | 20.86% | False |
+| P0_Turnover_SM32_NTB05 | +41.33% | +0.440 | -29.20% | 0.315 | 447 | 21.53% | False |
+| P0_Stride2_RegimeAware | +60.34% | +0.637 | -22.69% | 0.563 | 429 | 15.69% | True |
+| P0_Combined_VolTarget_Turnover | +51.65% | +0.602 | -21.39% | 0.523 | 424 | 14.52% | False |
+
+#### Kiểm chứng Khóa Tham số Ngoài Mẫu (`Baseline_BM02` vs `Selected P0`)
+| model | window | profile | total_return | sharpe_ratio | max_drawdown | n_executed_trades | total_costs_pct |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M5_rule | Full_OOS_1172 | Baseline_BM02 | +50.19% | +0.440 | -30.84% | 540 | 29.88% |
+| M5_rule | Pre2026_Calib | Baseline_BM02 | +50.70% | +0.541 | -29.20% | 452 | 22.86% |
+| M5_rule | Test_2026_Unseen | Baseline_BM02 | +0.01% | -0.130 | -13.92% | 88 | 4.81% |
+| M5_llm_v2_pit31 | Live_60Dates | Baseline_BM02 | +9.84% | +0.333 | -27.85% | 166 | 8.85% |
+| M5_llm_v2_pit31 | Test_2026_Unseen | Baseline_BM02 | -5.61% | -0.745 | -14.84% | 100 | 4.30% |
+| M5_OnlineHedge_0Tok | Live_60Dates | Baseline_BM02 | +18.90% | +0.641 | -24.05% | 160 | 9.28% |
+| M5_OnlineHedge_0Tok | Test_2026_Unseen | Baseline_BM02 | +3.12% | +0.159 | -10.28% | 91 | 4.96% |
+| M6_SelfLearning_LLM_Compact | Live_60Dates | Baseline_BM02 | +4.35% | +0.141 | -28.69% | 205 | 9.87% |
+| M6_SelfLearning_LLM_Compact | Test_2026_Unseen | Baseline_BM02 | -3.08% | -0.430 | -15.97% | 123 | 4.58% |
+| M5_rule | Full_OOS_1172 | P0_Stride2_RegimeAware | +46.96% | +0.413 | -25.76% | 506 | 20.13% |
+| M5_rule | Pre2026_Calib | P0_Stride2_RegimeAware | +60.34% | +0.637 | -22.69% | 429 | 15.69% |
+| M5_rule | Test_2026_Unseen | P0_Stride2_RegimeAware | -8.03% | -1.034 | -14.27% | 77 | 2.91% |
+| M5_llm_v2_pit31 | Live_60Dates | P0_Stride2_RegimeAware | -1.09% | -0.100 | -27.60% | 162 | 5.75% |
+| M5_llm_v2_pit31 | Test_2026_Unseen | P0_Stride2_RegimeAware | +1.34% | -0.002 | -11.76% | 100 | 3.46% |
+| M5_OnlineHedge_0Tok | Live_60Dates | P0_Stride2_RegimeAware | +24.27% | +0.828 | -19.72% | 152 | 7.40% |
+| M5_OnlineHedge_0Tok | Test_2026_Unseen | P0_Stride2_RegimeAware | +6.43% | +0.469 | -10.12% | 85 | 3.71% |
+| M6_SelfLearning_LLM_Compact | Live_60Dates | P0_Stride2_RegimeAware | -1.89% | -0.121 | -24.23% | 200 | 7.38% |
+| M6_SelfLearning_LLM_Compact | Test_2026_Unseen | P0_Stride2_RegimeAware | -1.99% | -0.325 | -17.01% | 123 | 4.16% |
+
+#### Tác động trên Tài khoản Giả lập Sổ lệnh HOSE 500 Triệu VND (Trước vs Sau P0)
+| signal_source | profile | ending_nav_vnd | total_return_pct | sharpe_ratio | max_drawdown_pct | n_trades | total_fees_vnd | closed_sell_win_rate_pct |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| M5_llm_v2_pit31 | Baseline_BM02 | 537,348,230 | +7.47 | +0.251 | -28.69 | 155 | 34,531,770 | 32.10 |
+| M5_llm_v2_pit31 | P0_Turnover_SM32_NTB05 | 537,426,012 | +7.49 | +0.252 | -28.68 | 153 | 34,148,988 | 32.91 |
+| M5_llm_v2_pit31 | P0_Stride2_RegimeAware | 487,591,415 | -2.48 | -0.164 | -28.06 | 144 | 22,608,585 | 41.56 |
+| M5_OnlineHedge_0Tok | Baseline_BM02 | 581,246,175 | +16.25 | +0.557 | -24.28 | 152 | 36,288,825 | 48.15 |
+| M5_OnlineHedge_0Tok | P0_Turnover_SM32_NTB05 | 594,497,200 | +18.90 | +0.646 | -22.42 | 152 | 36,487,800 | 50.00 |
+| M5_OnlineHedge_0Tok | P0_Stride2_RegimeAware | 610,838,262 | +22.17 | +0.765 | -19.85 | 142 | 29,106,738 | 47.95 |
+| M6_SelfLearning_LLM_Compact | Baseline_BM02 | 510,784,288 | +2.16 | +0.060 | -29.42 | 192 | 38,500,712 | 45.10 |
+| M6_SelfLearning_LLM_Compact | P0_Turnover_SM32_NTB05 | 527,157,562 | +5.43 | +0.178 | -27.12 | 181 | 38,262,438 | 42.27 |
+| M6_SelfLearning_LLM_Compact | P0_Stride2_RegimeAware | 482,758,295 | -3.45 | -0.192 | -24.88 | 178 | 28,881,705 | 45.65 |
+
 ---
 
 ## 9. Phụ lục — Danh mục Bảng biểu & Biểu đồ Đã kiểm chứng
-- **Bảng kết quả (`outputs/tables/`):** `agent_component_ablation.csv`, `bm02_3class_classification_metrics.csv`, `bm02_event_study_integration_ablation.csv`, `bm02_val2025_vs_test2026_split.csv`, `cost_sensitivity_summary.csv`, `event_study_bctc_disclosures.csv`, `event_study_structured_news_events.csv`, `event_study_structured_news_summary.csv`, `event_study_summary.csv`, `hose_lob_execution_stress_test.csv`, `live_llm_topk_apples_to_apples.csv`, `live_llm_vs_rule_rank_diagnostics.csv`, `llm_limitations_audit.csv`, `lob_microstructure_bot_benchmark.csv`, `multi_agent_ablation_metrics.csv`, `multi_agent_decisions_m5.csv`, `multi_agent_decisions_m5_llm.csv`, `multi_agent_decisions_m5_llm_v2.csv`, `multi_agent_decisions_m5_llm_v2_pit31.csv`, `multi_agent_decisions_m6_self_learning.csv`, `multi_agent_live_llm_benchmark.csv`, `multi_agent_live_llm_v2_benchmark.csv`, `multi_agent_live_llm_v2_pit31_benchmark.csv`, `regime_attribution_summary.csv`, `self_learning_token_efficiency_benchmark.csv`, `self_learning_weight_evolution.csv`, `statistical_significance_summary.csv`, `topk_sensitivity_summary.csv`, `track_a_baseline_metrics.csv`, `track_a_fold_summary.csv`, `track_b_fundamental_ablation.csv`
-- **Biểu đồ nghiên cứu (`outputs/figures/`):** `agent_component_ablation.png`, `event_study_car.png`, `hose_lob_execution_demo.png`, `lob_microstructure_bot_demo.png`, `multi_agent_ablation_curves.png`, `multi_agent_live_llm_curves.png`, `multi_agent_live_llm_v2_curves.png`, `multi_agent_live_llm_v2_pit31_curves.png`, `news_coverage_heatmap.png`, `news_research_coverage_heatmap.png`, `paper_trading_500m_dashboard.png`, `self_learning_bot_analysis.png`, `track_a_drawdowns.png`, `track_a_equity_curves.png`
+- **Bảng kết quả (`outputs/tables/`):** `agent_component_ablation.csv`, `bm02_3class_classification_metrics.csv`, `bm02_event_study_integration_ablation.csv`, `bm02_val2025_vs_test2026_split.csv`, `cost_sensitivity_summary.csv`, `event_study_bctc_disclosures.csv`, `event_study_structured_news_events.csv`, `event_study_structured_news_summary.csv`, `event_study_summary.csv`, `hose_lob_execution_stress_test.csv`, `live_llm_topk_apples_to_apples.csv`, `live_llm_vs_rule_rank_diagnostics.csv`, `llm_limitations_audit.csv`, `lob_microstructure_bot_benchmark.csv`, `multi_agent_ablation_metrics.csv`, `multi_agent_decisions_m5.csv`, `multi_agent_decisions_m5_llm.csv`, `multi_agent_decisions_m5_llm_v2.csv`, `multi_agent_decisions_m5_llm_v2_pit31.csv`, `multi_agent_decisions_m6_self_learning.csv`, `multi_agent_live_llm_benchmark.csv`, `multi_agent_live_llm_v2_benchmark.csv`, `multi_agent_live_llm_v2_pit31_benchmark.csv`, `p0_calibration_pre2026.csv`, `p0_oos_validation_comparison.csv`, `p0_paper_trading_500m_before_after.csv`, `p0_regime_attribution_before_after.csv`, `regime_attribution_summary.csv`, `self_learning_token_efficiency_benchmark.csv`, `self_learning_weight_evolution.csv`, `statistical_significance_summary.csv`, `topk_sensitivity_summary.csv`, `track_a_baseline_metrics.csv`, `track_a_fold_summary.csv`, `track_b_fundamental_ablation.csv`
+- **Biểu đồ nghiên cứu (`outputs/figures/`):** `agent_component_ablation.png`, `event_study_car.png`, `hose_lob_execution_demo.png`, `lob_microstructure_bot_demo.png`, `multi_agent_ablation_curves.png`, `multi_agent_live_llm_curves.png`, `multi_agent_live_llm_v2_curves.png`, `multi_agent_live_llm_v2_pit31_curves.png`, `news_coverage_heatmap.png`, `news_research_coverage_heatmap.png`, `p0_optimization_before_after.png`, `paper_trading_500m_dashboard.png`, `self_learning_bot_analysis.png`, `track_a_drawdowns.png`, `track_a_equity_curves.png`

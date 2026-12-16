@@ -16,12 +16,45 @@ REGIME_EXPOSURE_CAP: Dict[str, float] = {
     "BEAR_STRESS": 0.25,
 }
 
+P0_REGIME_EXPOSURE_CAP: Dict[str, float] = {
+    "BULL_CALM": 1.00,
+    "BULL_VOLATILE": 0.40,
+    "SIDEWAYS": 0.45,
+    "BEAR_STRESS": 0.25,
+}
+
 REGIME_SCORE_MAP: Dict[str, float] = {
     "BULL_CALM": 0.80,
     "BULL_VOLATILE": 0.35,
     "SIDEWAYS": 0.00,
     "BEAR_STRESS": -0.80,
 }
+
+
+def compute_volatility_targeted_exposure(
+    df: pd.DataFrame,
+    bull_volatile_cap: float = 0.40,
+    sideways_cap: float = 0.45,
+    bear_stress_cap: float = 0.25,
+    target_vol_ann: float | None = 0.16,
+    vol_floor: float = 0.10,
+    vol_col: str = "vni_volatility_20d_ann",
+) -> pd.Series:
+    """Compute strictly backward-looking P0 Regime + Volatility-Targeted exposure cap."""
+    work = df if "market_regime" in df.columns else detect_market_regimes(df)
+    cap_map = {
+        "BULL_CALM": 1.00,
+        "BULL_VOLATILE": float(np.clip(bull_volatile_cap, 0.0, 1.0)),
+        "SIDEWAYS": float(np.clip(sideways_cap, 0.0, 1.0)),
+        "BEAR_STRESS": float(np.clip(bear_stress_cap, 0.0, 1.0)),
+    }
+    base_cap = work["market_regime"].map(cap_map).fillna(0.50).astype(float)
+    if target_vol_ann is None or vol_col not in work.columns:
+        return base_cap.clip(0.0, 1.0)
+
+    vol = pd.to_numeric(work[vol_col], errors="coerce").fillna(float(target_vol_ann)).clip(lower=vol_floor)
+    vol_scale = (float(target_vol_ann) / vol).clip(upper=1.0)
+    return (base_cap * vol_scale).clip(0.0, 1.0)
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOSE Banking AI Advisor — Tư vấn Đầu tư Đa Tác Tử</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <h1>HOSE Banking AI Advisor</h1>
+        <p class="subtitle">
+          Hệ thống Đa tác tử BM02 · Dữ liệu Internet CafeF (OHLCV, Tin tức, BCTC PIT) · <span id="syncMeta">Đang tải...</span>
+        </p>
+      </div>
+
+      <div class="toolbar" role="region" aria-label="Cấu hình danh mục và đồng bộ dữ liệu">
+        <div class="field-group">
+          <label for="capitalInput">Vốn đầu tư (VND)</label>
+          <input id="capitalInput" type="number" min="10000000" max="100000000000" step="10000000" value="500000000" />
+        </div>
+        <div class="field-group">
+          <label for="riskSelect">Khẩu vị rủi ro</label>
+          <select id="riskSelect">
+            <option value="conservative">Thận trọng (0.7x Cap)</option>
+            <option value="balanced" selected>Cân bằng (Chuẩn BM02)</option>
+            <option value="growth">Tăng trưởng (Top-2)</option>
+          </select>
+        </div>
+        <label class="llm-toggle" title="Siết trần BULL_VOLATILE/SIDEWAYS & biến động mục tiêu 16%/năm (P0)">
+          <input id="p0GuardToggle" type="checkbox" checked />
+          <span>P0 Vol-Target Guard</span>
+        </label>
+        <button id="applyCfgBtn" type="button" class="btn btn-secondary">Tính lại phân bổ</button>
+        <button id="syncBtn" type="button" class="btn btn-primary">
+          <span aria-hidden="true">↻</span> Cập nhật dữ liệu Internet
+        </button>
+      </div>
+    </header>
+
+    <div id="statusToast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <section class="kpi-strip" aria-label="Tổng quan thị trường và phân bổ">
+      <article class="kpi-card">
+        <span class="kpi-label">Phiên dữ liệu mới nhất</span>
+        <strong class="kpi-value" id="kpiDate">—</strong>
+        <small class="kpi-sub" id="kpiSource">—</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">VN-Index &amp; Market Regime</span>
+        <strong class="kpi-value" id="kpiRegime">—</strong>
+        <small class="kpi-sub" id="kpiVniStats">—</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Giải ngân đề xuất (Lô 100)</span>
+        <strong class="kpi-value" id="kpiInvested">—</strong>
+        <small class="kpi-sub" id="kpiCashReserve">—</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Dữ liệu thu thập mạng</span>
+        <strong class="kpi-value" id="kpiCorpus">—</strong>
+        <small class="kpi-sub" id="kpiBctcCoverage">—</small>
+      </article>
+    </section>
+
+    <div class="workspace-grid">
+      <main class="main-pane">
+        <div class="tabs-bar" role="tablist" aria-label="Phân hệ dữ liệu và phân tích">
+          <button id="tab-recommend" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-recommend" type="button">
+            Đề xuất Đầu tư
+          </button>
+          <button id="tab-news" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-news" type="button">
+            Tin tức Internet (CafeF)
+          </button>
+          <button id="tab-bctc" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-bctc" type="button">
+            BCTC 7 Ngân hàng (PIT)
+          </button>
+        </div>
+
+        <section id="panel-recommend" class="tab-panel" role="tabpanel" aria-labelledby="tab-recommend">
+          <div class="card">
+            <div class="card-head">
+              <h2>Bảng xếp hạng 7 Cổ phiếu Ngân hàng HOSE</h2>
+              <span class="hint">Chọn một dòng để xem biểu đồ 90 phiên &amp; chi tiết 5 tác tử</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Mã</th>
+                    <th class="num">Giá ĐC</th>
+                    <th class="num">1D</th>
+                    <th class="num">5D</th>
+                    <th class="num">RSI14</th>
+                    <th class="num">Judge</th>
+                    <th>Tín hiệu</th>
+                    <th class="num">Tỷ trọng</th>
+                    <th class="num">Số CP (Lô 100)</th>
+                    <th class="num">Giá trị ước tính</th>
+                  </tr>
+                </thead>
+                <tbody id="banksBody">
+                  <tr><td colspan="11" class="empty-cell">Đang tải bảng xếp hạng...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="detail-grid">
+            <article class="card">
+              <div class="card-head">
+                <h2 id="detailChartTitle">Biểu đồ Giá &amp; SMA20/50 (90 phiên)</h2>
+                <span class="hint" id="detailPriceBadge">—</span>
+              </div>
+              <svg id="priceChart" class="price-svg" viewBox="0 0 640 220" role="img" aria-label="Biểu đồ giá 90 phiên"></svg>
+              <div class="chart-legend">
+                <span class="leg-item"><i class="dot dot-close"></i> Giá đóng cửa</span>
+                <span class="leg-item"><i class="dot dot-sma20"></i> SMA 20</span>
+                <span class="leg-item"><i class="dot dot-sma50"></i> SMA 50</span>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-head">
+                <h2 id="detailAgentTitle">Phân rã Hội đồng Đa Tác Tử</h2>
+                <span class="hint" id="detailActionBadge">—</span>
+              </div>
+              <div id="agentBars" class="agent-bars"></div>
+              <div class="rationale-box">
+                <h3>Lý luận tổng hợp (Judge)</h3>
+                <p id="detailRationale">—</p>
+              </div>
+              <div class="ticker-news-mini">
+                <h3>Tin CafeF gần nhất của mã đang chọn</h3>
+                <ul id="detailTickerNews" class="mini-news-list"></ul>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="panel-news" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-news">
+          <div class="card">
+            <div class="card-head news-filters">
+              <h2>Luồng Tin tức &amp; CBTT thu thập từ CafeF</h2>
+              <div class="filter-controls">
+                <label class="sr-only" for="newsTickerFilter">Lọc mã cổ phiếu</label>
+                <select id="newsTickerFilter">
+                  <option value="ALL">Tất cả 7 mã</option>
+                  <option value="VCB">VCB</option>
+                  <option value="BID">BID</option>
+                  <option value="CTG">CTG</option>
+                  <option value="MBB">MBB</option>
+                  <option value="ACB">ACB</option>
+                  <option value="TCB">TCB</option>
+                  <option value="VPB">VPB</option>
+                </select>
+                <label class="sr-only" for="newsMatFilter">Mức độ trọng yếu</label>
+                <select id="newsMatFilter">
+                  <option value="ALL">Mọi mức trọng yếu</option>
+                  <option value="high">Trọng yếu cao (High)</option>
+                  <option value="medium">Trung bình (Medium)</option>
+                  <option value="low">Thấp (Low)</option>
+                </select>
+                <label class="sr-only" for="newsSearchInput">Tìm tiêu đề tin</label>
+                <input id="newsSearchInput" type="search" placeholder="Tìm từ khóa (lợi nhuận, cổ tức, tín dụng...)" />
+              </div>
+            </div>
+            <div id="newsFeedList" class="news-feed"></div>
+          </div>
+        </section>
+
+        <section id="panel-bctc" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-bctc">
+          <div class="card">
+            <div class="card-head">
+              <h2>Báo cáo Tài chính Hợp nhất Point-in-Time (7 Ngân hàng)</h2>
+              <span class="hint">Chỉ hiển thị kỳ BCTC có ngày công bố khả dụng trước/bằng ngày đánh giá</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã</th>
+                    <th>Kỳ BCTC</th>
+                    <th>Ngày công bố</th>
+                    <th>Trạng thái PIT</th>
+                    <th class="num">ROE TTM</th>
+                    <th class="num">ROA TTM</th>
+                    <th class="num">NIM TTM</th>
+                    <th class="num">CIR</th>
+                    <th class="num">LDR</th>
+                    <th class="num">LN YoY</th>
+                    <th class="num">Tín dụng YoY</th>
+                  </tr>
+                </thead>
+                <tbody id="bctcBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card playbook-card">
+            <h2>Playbook Kinh nghiệm Tự Học Đang Kích Hoạt</h2>
+            <ul id="playbookList" class="playbook-list"></ul>
+          </div>
+        </section>
+      </main>
+
+      <aside class="chat-pane" aria-label="Chatbot tư vấn đầu tư dựa trên dữ liệu thực tế">
+        <div class="card chat-card">
+          <div class="chat-header">
+            <div>
+              <h2>Chatbot Tư vấn Đầu tư AI</h2>
+              <p class="hint">Trả lời bám sát dữ liệu CafeF &amp; BCTC vừa thu thập</p>
+            </div>
+            <label class="llm-toggle" title="Bật gọi Gemini LLM (có fallback tự động về 0-token nếu hết quota)">
+              <input id="useLlmToggle" type="checkbox" checked />
+              <span>Live LLM</span>
+            </label>
+          </div>
+
+          <div class="quick-prompts" role="group" aria-label="Câu hỏi gợi ý nhanh">
+            <button type="button" class="chip-btn" data-prompt="Với số vốn và khẩu vị rủi ro hiện tại, tôi nên phân bổ danh mục như thế nào?">Đề xuất danh mục</button>
+            <button type="button" class="chip-btn" data-prompt="Phân tích chi tiết mã xếp hạng #1 và mã #2 hiện tại.">Mã #1 &amp; #2</button>
+            <button type="button" class="chip-btn" data-prompt="So sánh BCTC ROE, NIM và tăng trưởng lợi nhuận của 7 ngân hàng.">So sánh BCTC</button>
+            <button type="button" class="chip-btn" data-prompt="Tin tức CafeF mới nhất đang tác động gì đến nhóm ngân hàng?">Tin tức mới nhất</button>
+          </div>
+
+          <div id="chatMessages" class="chat-messages" aria-live="polite">
+            <div class="msg msg-bot">
+              <div class="msg-meta">Hệ thống · Sẵn sàng</div>
+              <div class="msg-body">
+                Xin chào! Tôi đã nạp dữ liệu OHLCV, tin tức CafeF và BCTC PIT mới nhất của 7 ngân hàng HOSE. Hãy hỏi tôi về mã cụ thể (ví dụ <strong>MBB</strong>, <strong>VCB</strong>, <strong>TCB</strong>), chiến lược giải ngân theo vốn của bạn, hoặc bối cảnh VN-Index Regime hiện tại.
+              </div>
+            </div>
+          </div>
+
+          <form id="chatForm" class="chat-form">
+            <label class="sr-only" for="chatInput">Nhập câu hỏi đầu tư</label>
+            <textarea id="chatInput" rows="2" placeholder="Hỏi AI (ví dụ: Có nên mua MBB lúc này không? So sánh TCB vs CTG)..." required></textarea>
+            <button id="chatSendBtn" type="submit" class="btn btn-primary">Gửi câu hỏi</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="footer-note" id="disclaimerFooter">
+      Lưu ý học thuật (BM02): Thông tin trên trang chỉ phục vụ nghiên cứu khoa học và tham khảo mô phỏng, không phải lời khuyên đầu tư tài chính chính thức.
+    </footer>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

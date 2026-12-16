@@ -1,0 +1,10 @@
+﻿signal_source,profile,ending_nav_vnd,net_profit_vnd,total_return_pct,sharpe_ratio,max_drawdown_pct,n_trades,total_fees_vnd,closed_sell_win_rate_pct,profit_factor
+M5_llm_v2_pit31,Baseline_BM02,537348230.0,37348230.0,7.47,0.251,-28.69,155,34531770.0,32.1,1.234
+M5_llm_v2_pit31,P0_Turnover_SM32_NTB05,537426012.5,37426012.5,7.49,0.2515,-28.68,153,34148987.5,32.91,1.234
+M5_llm_v2_pit31,P0_Stride2_RegimeAware,487591415.0,-12408585.0,-2.48,-0.164,-28.06,144,22608585.0,41.56,0.997
+M5_OnlineHedge_0Tok,Baseline_BM02,581246175.0,81246175.0,16.25,0.5572,-24.28,152,36288825.0,48.15,1.486
+M5_OnlineHedge_0Tok,P0_Turnover_SM32_NTB05,594497200.0,94497200.0,18.9,0.6461,-22.42,152,36487800.0,50.0,1.583
+M5_OnlineHedge_0Tok,P0_Stride2_RegimeAware,610838262.5,110838262.5,22.17,0.765,-19.85,142,29106737.5,47.95,1.697
+M6_SelfLearning_LLM_Compact,Baseline_BM02,510784287.5,10784287.5,2.16,0.0598,-29.42,192,38500712.5,45.1,1.114
+M6_SelfLearning_LLM_Compact,P0_Turnover_SM32_NTB05,527157562.5,27157562.5,5.43,0.1779,-27.12,181,38262437.5,42.27,1.196
+M6_SelfLearning_LLM_Compact,P0_Stride2_RegimeAware,482758295.0,-17241705.0,-3.45,-0.1916,-24.88,178,28881705.0,45.65,0.978

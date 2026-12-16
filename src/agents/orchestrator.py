@@ -418,30 +418,53 @@ def allocate_weights_with_hysteresis(
     entry_threshold: float = 0.0,
     hold_threshold: float = -0.02,
     switch_margin: float = 0.05,
+    no_trade_band: float = 0.0,
+    rebalance_stride: int = 1,
+    regime_override_delta: float = 0.15,
 ) -> pd.DataFrame:
     """Convert scores + regime exposure caps into low-turnover target weights.
 
-    Hysteresis rule:
+    Hysteresis & P0 turnover-control rules:
     - Currently held tickers stay eligible if their score remains > `hold_threshold`.
     - A new challenger replaces a held ticker only if its score exceeds the held
       ticker's score by at least `switch_margin` (avoids churning on tiny noise).
     - Total equity allocation on each rebalance date is capped by `max_equity_exposure`.
+    - Optional `rebalance_stride > 1` skips intermediate rebalances unless exposure cap
+      changes by `>= regime_override_delta`; optional `no_trade_band` suppresses small
+      exposure-only reweights when selected holdings stay identical.
     """
     all_tickers = sorted(decisions_df["ticker"].unique().tolist())
     prev_held: List[str] = []
+    prev_weights: Optional[Dict[str, float]] = None
+    prev_budget: Optional[float] = None
+    eff_stride = max(1, int(rebalance_stride))
     rows = []
 
-    for d in rebalance_dates:
+    for idx, d in enumerate(rebalance_dates):
         day_df = decisions_df[decisions_df["date"] == d].dropna(subset=[score_col]).copy()
         if day_df.empty:
             for t in all_tickers:
                 rows.append({"date": d, "ticker": t, "target_weight": 0.0})
             prev_held = []
+            prev_weights = {t: 0.0 for t in all_tickers}
+            prev_budget = 0.0
             continue
 
         scores = dict(zip(day_df["ticker"], day_df[score_col].astype(float)))
         budget = float(day_df[exposure_col].iloc[0]) if exposure_col in day_df.columns else 1.0
         budget = float(np.clip(budget, 0.0, 1.0))
+
+        # Stride skip unless regime exposure shifted meaningfully
+        if (
+            eff_stride > 1
+            and idx % eff_stride != 0
+            and prev_weights is not None
+            and prev_budget is not None
+            and abs(budget - prev_budget) < float(regime_override_delta)
+        ):
+            for t in all_tickers:
+                rows.append({"date": d, "ticker": t, "target_weight": prev_weights.get(t, 0.0)})
+            continue
 
         if budget <= 1e-6:
             chosen: List[str] = []
@@ -472,8 +495,24 @@ def allocate_weights_with_hysteresis(
                     break
 
         w = (budget / len(chosen)) if chosen else 0.0
+        new_weights = {t: (w if t in chosen else 0.0) for t in all_tickers}
+
+        # Suppress small exposure drift when holdings are unchanged
+        if (
+            no_trade_band > 0.0
+            and prev_weights is not None
+            and set(chosen) == set(prev_held)
+        ):
+            max_diff = max(abs(new_weights[t] - prev_weights.get(t, 0.0)) for t in all_tickers)
+            if max_diff < float(no_trade_band):
+                new_weights = dict(prev_weights)
+                chosen = list(prev_held)
+                budget = prev_budget if prev_budget is not None else budget
+
         for t in all_tickers:
-            rows.append({"date": d, "ticker": t, "target_weight": w if t in chosen else 0.0})
+            rows.append({"date": d, "ticker": t, "target_weight": new_weights[t]})
         prev_held = list(chosen)
+        prev_weights = new_weights
+        prev_budget = budget
 
     return pd.DataFrame(rows)

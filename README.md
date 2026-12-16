@@ -177,6 +177,25 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_live_bot_daily.ps1
 start .\outputs\live_bot\live_dashboard.html
 ```
 
+### 4.7. Bước 6 — Khởi chạy Web App Đề xuất Đầu tư & Chatbot AI
+Giao diện web tương tác kết hợp bảng xếp hạng 7 ngân hàng, **P0 Vol-Target Guard**, phân bổ lô 100 theo vốn/khẩu vị rủi ro, luồng tin CafeF & BCTC PIT thu thập trực tuyến, nút **Cập nhật dữ liệu Internet** và **Chatbot Tư vấn Đầu tư** bám sát dữ liệu thực tế (hỗ trợ Gemini LLM + fallback 0-token tự động):
+```powershell
+.\.venv\Scripts\python.exe -m src.web.server --host 127.0.0.1 --port 8501 --open-browser
+# Hoac chay nhanh bang script:
+powershell -ExecutionPolicy Bypass -File .\scripts\run_advisor_web.ps1
+```
+
+### 4.8. Bước 7 — Tối ưu P0 (Chống p-hacking) & Cài lịch Forward-Test Hàng ngày
+```powershell
+# Chay nghien cuu P0 Volatility Targeting & Turnover Control (hieu chinh chat <= 2025-12-31)
+.\.venv\Scripts\python.exe -m src.experiments.p0_optimization
+.\.venv\Scripts\python.exe -m src.reporting.build_final_report
+
+# Kiem tra / Cai dat lich tu dong chay Live Bot 15:15 Thu 2 - Thu 6 (Windows Task Scheduler)
+powershell -ExecutionPolicy Bypass -File .\scripts\install_live_bot_task.ps1 -Action Status
+powershell -ExecutionPolicy Bypass -File .\scripts\install_live_bot_task.ps1 -Action Install
+```
+
 ---
 
 ## 5. Bản đồ Tài liệu Dự án

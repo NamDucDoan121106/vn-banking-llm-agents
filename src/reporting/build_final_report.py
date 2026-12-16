@@ -597,6 +597,71 @@ def build_final_bm02_report(
             "",
         ])
 
+    p0_cal_p = t_dir / "p0_calibration_pre2026.csv"
+    p0_val_p = t_dir / "p0_oos_validation_comparison.csv"
+    p0_paper_p = t_dir / "p0_paper_trading_500m_before_after.csv"
+    if p0_cal_p.is_file() or p0_val_p.is_file() or p0_paper_p.is_file():
+        sections.extend([
+            "### 8.4. Nghiên cứu Tối ưu P0 (Volatility Targeting & Kiểm soát Turnover — Hiệu chỉnh chặt trên `<= 2025-12-31`)",
+        ])
+        if p0_cal_p.is_file():
+            cal_df = pd.read_csv(p0_cal_p)
+            sections.extend([
+                "#### Hiệu chỉnh trên tập Pre-2026 (`2022-01-13` → `2025-12-31`, không nhìn trước `Test 2026`)",
+                _df_to_md(
+                    _select_cols(cal_df, [
+                        "profile", "total_return", "sharpe_ratio", "max_drawdown",
+                        "calmar_ratio", "n_executed_trades", "total_costs_pct", "selected_for_oos",
+                    ]),
+                    {
+                        "total_return": "+.2%",
+                        "sharpe_ratio": "+.3f",
+                        "max_drawdown": "+.2%",
+                        "calmar_ratio": ".3f",
+                        "total_costs_pct": ".2%",
+                    },
+                ),
+                "",
+            ])
+        if p0_val_p.is_file():
+            val_df = pd.read_csv(p0_val_p)
+            sections.extend([
+                "#### Kiểm chứng Khóa Tham số Ngoài Mẫu (`Baseline_BM02` vs `Selected P0`)",
+                _df_to_md(
+                    _select_cols(val_df, [
+                        "model", "window", "profile", "total_return", "sharpe_ratio",
+                        "max_drawdown", "n_executed_trades", "total_costs_pct",
+                    ]),
+                    {
+                        "total_return": "+.2%",
+                        "sharpe_ratio": "+.3f",
+                        "max_drawdown": "+.2%",
+                        "total_costs_pct": ".2%",
+                    },
+                ),
+                "",
+            ])
+        if p0_paper_p.is_file():
+            pp_df = pd.read_csv(p0_paper_p)
+            sections.extend([
+                "#### Tác động trên Tài khoản Giả lập Sổ lệnh HOSE 500 Triệu VND (Trước vs Sau P0)",
+                _df_to_md(
+                    _select_cols(pp_df, [
+                        "signal_source", "profile", "ending_nav_vnd", "total_return_pct",
+                        "sharpe_ratio", "max_drawdown_pct", "n_trades", "total_fees_vnd", "closed_sell_win_rate_pct",
+                    ]),
+                    {
+                        "ending_nav_vnd": ",.0f",
+                        "total_return_pct": "+.2f",
+                        "sharpe_ratio": "+.3f",
+                        "max_drawdown_pct": ".2f",
+                        "total_fees_vnd": ",.0f",
+                        "closed_sell_win_rate_pct": ".2f",
+                    },
+                ),
+                "",
+            ])
+
     sections.extend([
         "---",
         "",
