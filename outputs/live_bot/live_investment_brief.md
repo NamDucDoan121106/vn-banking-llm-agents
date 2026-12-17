@@ -1,41 +1,41 @@
 # BÁO CÁO ĐÁNH GIÁ ĐẦU TƯ THỜI GIAN THỰC (LIVE REAL-TIME AI BOT)
 
-- **Thời điểm đồng bộ:** `2026-12-16T19:23:45.353069+07:00` | **Phiên dữ liệu mới nhất:** `2026-12-16` | **Chế độ:** `llm_compact`
-- **VN-Index Regime:** `BEAR_STRESS` (Trần tỷ trọng cổ phiếu: `25%`, VNI mom20=`-4.00%`, vol20=`18.1%`)
-- **Chi phí token chu kỳ này:** `925` tokens (`~4.6 VND`)
+- **Thời điểm đồng bộ:** `2026-12-17T20:10:29.217842+07:00` | **Phiên dữ liệu mới nhất:** `2026-12-17` | **Chế độ:** `online_hedge`
+- **VN-Index Regime:** `BEAR_STRESS` (Trần tỷ trọng cổ phiếu: `25%`, VNI mom20=`-3.19%`, vol20=`17.6%`)
+- **Chi phí token chu kỳ này:** `0` tokens (`~0.0 VND`)
 
 ## 1. Trạng thái Đồng bộ Dữ liệu Thời gian thực (`data/live/`)
-- **OHLCV (vnstock):** Đến ngày `2026-12-16` (cộng thêm `7` dòng mới, tổng `11,979` dòng).
-- **Tin tức & CBTT (CafeF):** Thu `140` bài trang 1, thêm `7` tin mới (`LLM=6`, `Admin=1`), mới nhất `2026-12-16 10:25:53+00:00`.
+- **OHLCV (vnstock):** Đến ngày `2026-12-17` (cộng thêm `0` dòng mới, tổng `11,986` dòng).
+- **Tin tức & CBTT (CafeF):** Thu `340` bài trang 1, thêm `0` tin mới (`LLM=0`, `Admin=0`), mới nhất `2026-12-17 11:00:00+00:00`.
 - **BCTC Quý (`vnstock Fundamental`):** Quý mới phát hiện: `Chưa có kỳ mới hơn V12` | Độ phủ hiện tại: `{'VCB': '2026-Q3', 'BID': '2026-Q3', 'CTG': '2026-Q3', 'MBB': '2026-Q3', 'ACB': '2026-Q3', 'TCB': '2026-Q3', 'VPB': '2026-Q3'}`.
 
 ## 2. Xếp hạng Cơ hội Đầu tư 7 Ngân hàng HOSE & Lệnh Tham khảo (Lô 100)
 | Hạng | Mã | Giá ĐC (VND) | 5d Mom | RSI14 | Tech | Fund PIT | News PIT | Judge Score | Tín hiệu | Tỷ trọng Mục tiêu | Lệnh Đề xuất | Lý luận AI |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- |
-| 1 | **VCB** | 47,250 | -4.26% | 30.1 | +0.15 | +0.34 | +0.00 | **+0.450** | BUY | 8.3% | BUY 800 | Deep pullback entry; z5 below -1.2 triggers mean reversion. |
-| 2 | **MBB** | 18,250 | -1.35% | 40.9 | -0.18 | +0.76 | +0.00 | **+0.250** | BUY | 8.3% | BUY 2,200 | Strong fundamental carry; favorable risk-reward profile. |
-| 3 | **VPB** | 19,950 | -1.24% | 42.3 | +0.06 | +0.48 | +0.01 | **+0.200** | BUY | 8.3% | BUY 2,000 | Solid fundamental support; favorable entry for long-term hold. |
-| 4 | **CTG** | 29,800 | -0.33% | 44.6 | -0.35 | +0.50 | +0.01 | **+0.150** | HOLD | 0.0% | HOLD | Strong fundamentals offset by high z5; hold for stability. |
-| 5 | **TCB** | 20,750 | -1.43% | 45.6 | -0.11 | +0.34 | +0.19 | **+0.100** | HOLD | 0.0% | HOLD | Dilution risk from share issuance offsets fundamental strength. |
-| 6 | **ACB** | 19,700 | -1.50% | 39.5 | +0.02 | +0.07 | +0.00 | **-0.150** | REDUCE | 0.0% | HOLD | Weak momentum and negative qPrior; maintain defensive stance. |
-| 7 | **BID** | 24,550 | -2.19% | 23.3 | +0.02 | +0.23 | +0.19 | **-0.250** | REDUCE | 0.0% | HOLD | High volatility and negative momentum; avoid catching falling knife. |
+| 1 | **MBB** | 18,050 | -1.63% | 37.3 | +0.02 | +0.76 | +0.01 | **+0.152** | BUY | 12.5% | BUY 3,400 | Ưu tiên giải ngân có kiểm soát trong BEAR_STRESS (Judge +0.152): BCTC PIT tích cực (+0.76). |
+| 2 | **TCB** | 20,400 | -3.09% | 41.6 | +0.29 | +0.34 | +0.19 | **+0.125** | BUY | 12.5% | BUY 3,000 | Ưu tiên giải ngân có kiểm soát trong BEAR_STRESS (Judge +0.125): BCTC PIT tích cực (+0.34); kỹ thuật hỗ trợ hồi (+0.29, RSI14=41.6); tin tức thuận lợi (+0.19). |
+| 3 | **CTG** | 29,600 | -0.34% | 41.9 | -0.23 | +0.50 | +0.01 | **-0.035** | HOLD | 0.0% | HOLD | Quan sát nắm giữ cân bằng (Judge -0.035): BCTC PIT tích cực (+0.50); kỹ thuật yếu (-0.23, Mom5d=-0.3%). |
+| 4 | **VPB** | 19,950 | -0.50% | 42.3 | -0.40 | +0.48 | +0.01 | **-0.047** | HOLD | 0.0% | HOLD | Quan sát nắm giữ cân bằng (Judge -0.047): BCTC PIT tích cực (+0.48); kỹ thuật yếu (-0.40, Mom5d=-0.5%). |
+| 5 | **ACB** | 19,500 | -2.01% | 36.2 | +0.05 | +0.07 | +0.00 | **-0.076** | HOLD | 0.0% | HOLD | Quan sát nắm giữ cân bằng (Judge -0.076): RSI14=36.2, Mom5d=-2.0%. |
+| 6 | **BID** | 24,400 | -1.41% | 22.8 | -0.26 | +0.23 | +0.19 | **-0.251** | REDUCE | 0.0% | HOLD | Giữ thế phòng thủ / giảm tỷ trọng trong BEAR_STRESS (Judge -0.251): kỹ thuật yếu (-0.26, Mom5d=-1.4%); tin tức thuận lợi (+0.19). |
+| 7 | **VCB** | 46,850 | -3.70% | 28.7 | +0.08 | +0.04 | +0.00 | **-0.260** | REDUCE | 0.0% | HOLD | Giữ thế phòng thủ / giảm tỷ trọng trong BEAR_STRESS (Judge -0.260): RSI14=28.7, Mom5d=-3.7%. |
 
 ## 3. Tin tức & Công bố Thông tin Mới nhất đã Cấu trúc hóa
 | Ngày đăng | Hiệu lực | Mã | Phân loại | Cảm xúc | Trọng yếu | Tiêu đề |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-16 | 2026-12-17 | CTG | governance_management | neutral (+0.00) | medium | CTG: Nghị quyết HĐQT về việc thông qua phương án phân phối lợi nhuận năm 2024, 2025 |
-| 2026-12-16 | 2026-12-17 | MBB | governance_management | neutral (+0.00) | low | MBB: Thông báo thay đổi nhân sự |
-| 2026-12-16 | 2026-12-16 | BID | market_commentary | positive (+0.80) | low | BIDV: Từ dẫn dắt dòng vốn xanh đến kiến tạo thị trường tài chính bền vững |
-| 2026-12-15 | 2026-12-16 | TCB | governance_management | neutral (+0.00) | medium | TCB: Nghị quyết HĐQT về việc phê duyệt TCBS cung cấp dịch vụ phát hành trái phiếu TCB lần 26,27,28,29 |
-| 2026-12-15 | 2026-12-16 | TCB | dividend_capital | neutral (+0.00) | medium | TCB: Nghị quyết HĐQT về việc thông qua kết quả phân phối cổ phiếu ESOP 2026 và phương án xử lý CP không phân phối hết |
-| 2026-12-15 | 2026-12-16 | VPB | governance_management | neutral (+0.00) | medium | VPB: CBTT lấy ý kiến cổ đông bằng VB (kèm tài liệu) |
-| 2026-12-15 | 2026-12-16 | BID | governance_management | neutral (+0.00) | medium | BID: CBTT giao dịch với bên có liên quan BIDC |
-| 2026-12-15 | 2026-12-16 | BID | dividend_capital | positive (+0.50) | medium | BID: Báo cáo kết quả đợt phát hành cổ phiếu để trả cổ tức và Thông báo thay đổi số lượng cổ phiếu có quyền biểu quyết đa |
+| 2026-12-17 | 2026-12-18 | VPB | Tín dụng / Vĩ mô | Trung tính (+0.00) | Trung bình | Chốt tỷ giá, ký hợp đồng trong vài phút với nền tảng VPBank Forex |
+| 2026-12-17 | 2026-12-18 | CTG | Cổ tức / Tăng vốn | Tích cực (+0.65) | Cao | VietinBank chuẩn bị chia cổ tức bằng cổ phiếu, tăng vốn điều lệ lên gần 92.000 tỷ đồng |
+| 2026-12-17 | 2026-12-17 | BID | Cổ tức / Tăng vốn | Tích cực (+0.50) | Cao | BID: Thông báo nhận được Văn bản của UBCKNN về báo cáo kết quả đợt phát hành cổ phiếu để trả cổ tức |
+| 2026-12-17 | 2026-12-17 | ACB | Nhận định thị trường | Trung tính (+0.00) | Thấp | Ngày 17/12/2026: 10 cổ phiếu nóng dưới góc nhìn PTKT của Vietstock |
+| 2026-12-16 | 2026-12-17 | BID | Nhận định thị trường | Trung tính (+0.00) | Thấp | Ngân hàng muốn cấp tài chính xanh, nhưng ai thẩm định dự án là xanh? |
+| 2026-12-16 | 2026-12-17 | CTG | Quản trị / HĐQT | Trung tính (+0.00) | Trung bình | CTG: Nghị quyết HĐQT về việc thông qua phương án phân phối lợi nhuận năm 2024, 2025 |
+| 2026-12-16 | 2026-12-17 | MBB | Tín dụng / Vĩ mô | Trung tính (+0.00) | Trung bình | Ngày 16/12, gửi dưới 100 triệu đồng kỳ hạn 3 tháng tại MB, VPBank, Techcombank, Sacombank, SHB, HDBank và ACB nhận được  |
+| 2026-12-16 | 2026-12-17 | MBB | Quản trị / HĐQT | Trung tính (+0.00) | Thấp | MBB: Thông báo thay đổi nhân sự |
 
 ## 4. Playbook Tự học Nhân quả Đang Áp dụng
-- **R1:** Execute pullbacks only when z5 is below -1.2 to ensure deeper mean reversion.
-- **R2:** Strictly avoid high-conviction entries during negative z5 momentum phases to prevent losses.
-- **R3:** Prioritize fundamental carry strategies while ignoring short-term earnings-driven volatility.
-- **R4:** Maintain 75% anchor on qPrior with maximum 0.25 discretionary deviation for stability.
+- **R1:** Chỉ vào lệnh bắt nhịp hồi (pullback) khi chỉ số lệch chuẩn 5 phiên z5 < -1.2 để tránh bắt đáy sớm.
+- **R2:** Hạn chế mở vị thế tỷ trọng lớn khi động lượng ngắn hạn z5 đang suy yếu âm sâu.
+- **R3:** Ưu tiên cổ phiếu có nền tảng cơ bản BCTC PIT vững (ROE/tăng trưởng cao), bỏ qua nhiễu tin ngắn hạn.
+- **R4:** Giữ 75% neo định lượng theo ML Prior, chỉ điều chỉnh tối đa ±0.25 từ hội đồng tác tử để ổn định.
 
 > *Lưu ý học thuật (BM02): Các đánh giá và đề xuất tỷ trọng trên hoàn toàn mang tính tham khảo cho nghiên cứu và mô phỏng, không phải khuyến nghị mua bán chứng khoán thực tế.*

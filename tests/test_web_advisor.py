@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import threading
+import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -101,7 +103,20 @@ def test_web_server_routes_and_security(advisor_service: InvestmentAdvisorServic
 
         r_health = requests.get(f"{base}/api/health", timeout=5)
         assert r_health.status_code == 200
-        assert r_health.json()["status"] == "ok"
+        h_js = r_health.json()
+        assert h_js["status"] == "ok"
+        assert "auto_sync" in h_js
+
+        r_fav = requests.get(f"{base}/favicon.ico", timeout=5)
+        assert r_fav.status_code == 204
+
+        r_bad_sync = requests.post(f"{base}/api/sync", json={"max_new_news": "not-an-int"}, timeout=5)
+        assert r_bad_sync.status_code == 400
+
+        r_rep = requests.get(f"{base}/reports/replay", timeout=5)
+        assert r_rep.status_code in (200, 404)
+        r_ld = requests.get(f"{base}/reports/live-dashboard", timeout=5)
+        assert r_ld.status_code in (200, 404)
 
         r_state = requests.get(f"{base}/api/state?capital=800000000&risk=growth", timeout=5)
         assert r_state.status_code == 200
@@ -112,6 +127,9 @@ def test_web_server_routes_and_security(advisor_service: InvestmentAdvisorServic
         assert requests.get(f"{base}/api/ticker/VCB?days=30", timeout=5).status_code == 200
         assert requests.get(f"{base}/api/ticker/UNKNOWN", timeout=5).status_code == 404
         assert requests.get(f"{base}/api/news?ticker=TCB&limit=5", timeout=5).status_code == 200
+        r_ev = requests.get(f"{base}/api/events?ticker=VCB&limit=5", timeout=5)
+        assert r_ev.status_code == 200
+        assert "items" in r_ev.json()
 
         r_bad = requests.post(f"{base}/api/chat", json={"message": "   "}, timeout=5)
         assert r_bad.status_code == 400
@@ -135,3 +153,55 @@ def test_advisor_fallback_to_research_when_live_dir_empty(tmp_path: Path) -> Non
     assert svc.data_source_mode == "research_fallback"
     st = svc.get_dashboard_state()
     assert len(st["banks"]) == 7
+
+
+def test_vietnamese_rationale_consistency_and_rsi_formatting(advisor_service: InvestmentAdvisorService) -> None:
+    st = advisor_service.get_dashboard_state()
+    for b in st["banks"]:
+        rat = b["rationale"]
+        if b["action"] == "REDUCE":
+            assert "phòng thủ" in rat.lower() or "giảm tỷ trọng" in rat.lower()
+            assert "deep pullback entry" not in rat.lower()
+        elif b["action"] == "BUY":
+            assert "giải ngân" in rat.lower()
+
+    r_mbb = advisor_service.chat("Phân tích MBB", use_llm=False)
+    m = re.search(r"RSI14:\s*`([0-9.]+)`", r_mbb["reply"])
+    assert m is not None
+    assert len(m.group(1).split(".")[1]) == 1
+
+
+def test_auto_sync_scheduler_lifecycle(advisor_service: InvestmentAdvisorService) -> None:
+    calls: list[dict] = []
+    orig_sync = advisor_service.sync_from_internet
+
+    def _fake_sync(**kwargs):
+        calls.append(kwargs)
+        return 200, {"status": "ok", "message": "mocked sync"}
+
+    advisor_service.sync_from_internet = _fake_sync  # type: ignore[method-assign]
+    try:
+        advisor_service.start_auto_sync(interval_minutes=1, initial_delay_seconds=0.05, stale_after_seconds=0)
+        deadline = time.time() + 2.0
+        while not calls and time.time() < deadline:
+            time.sleep(0.05)
+        assert len(calls) >= 1
+        status = advisor_service.get_auto_sync_status()
+        assert status["enabled"] is True
+        assert status["last_status"] == "ok"
+    finally:
+        advisor_service.stop_auto_sync()
+        advisor_service.sync_from_internet = orig_sync  # type: ignore[method-assign]
+        assert advisor_service.get_auto_sync_status()["enabled"] is False
+
+
+def test_corporate_events_chat_query(advisor_service: InvestmentAdvisorService) -> None:
+    r_div = advisor_service.chat("Lịch chia cổ tức gần nhất?", use_llm=False)
+    assert r_div["mode"] == "offline"
+    assert len(r_div["reply"]) > 15
+
+    r_vcb = advisor_service.chat("Cổ tức VCB", use_llm=False)
+    assert r_vcb["mode"] == "offline"
+    assert "VCB" in r_vcb["reply"]
+    assert ("Cổ tức" in r_vcb["reply"] or "sự kiện" in r_vcb["reply"])
+    assert "Đề xuất cho vốn" not in r_vcb["reply"]

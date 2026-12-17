@@ -9,7 +9,16 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 import pandas as pd
 
-from src.live.data_updater import sync_live_fundamentals, sync_live_news, sync_live_ohlcv
+from src.live.data_updater import (
+    _enrich_pending_news_with_vn_rules,
+    _parse_cafef_bctc_payload,
+    _parse_cafef_events_payload,
+    _parse_rss_xml_items,
+    _recompute_bctc_ratios_and_growth,
+    sync_live_fundamentals,
+    sync_live_news,
+    sync_live_ohlcv,
+)
 from src.live.realtime_bot import run_live_bot_cycle
 
 
@@ -194,6 +203,7 @@ def test_run_live_bot_cycle_offline_creates_brief_and_dashboard(tmp_path: Path):
     assert (out_dir / "live_portfolio_state.json").is_file()
     html = res["paths"]["dashboard"].read_text(encoding="utf-8")
     assert 'http-equiv="refresh"' in html
+    assert "OnlineHedge BANK_" not in html
     assert len(res["snapshots"]) == 7
 
 
@@ -237,4 +247,115 @@ def test_sync_live_fundamentals_promotes_cafef_bctc_disclosure(tmp_path: Path):
     vcb_row = updated_df[(updated_df["ticker"] == "VCB") & (updated_df["fiscal_period"] == "2026-Q3")]
     assert bool(vcb_row["pit_eligible"].iloc[0]) is True
     assert str(vcb_row["pit_mode"].iloc[0]) == "CAFEF_LIVE_BCTC_DISCLOSURE_OBSERVED"
+
+
+def test_parse_rss_xml_items_multi_source():
+    sample_xml = """<?xml version="1.0" encoding="utf-8"?>
+    <rss version="2.0">
+      <channel>
+        <title>Vietstock Co Phieu</title>
+        <item>
+          <title>MBB báo lãi quý 3 tăng trưởng mạnh</title>
+          <link>https://vietstock.vn/2026/10/mbb-lai-manh.htm</link>
+          <description>&lt;p&gt;Ngân hàng Quân đội (MBB) công bố kết quả tích cực.&lt;/p&gt;</description>
+          <pubDate>Fri, 16 Oct 2026 09:30:00 +0700</pubDate>
+        </item>
+      </channel>
+    </rss>
+    """
+    items = _parse_rss_xml_items(sample_xml, source_name="vietstock_rss_cp")
+    assert len(items) == 1
+    assert items[0]["source"] == "vietstock_rss_cp"
+    assert "MBB" in items[0]["title"]
+    assert items[0]["published_at"].tzinfo is not None
+    assert "<p>" not in items[0]["lead"]
+
+
+def test_parse_cafef_bctc_and_recompute_yoy():
+    inc_entries = []
+    bs_entries = []
+    for yr in (2023, 2024):
+        for q in (1, 2, 3, 4):
+            inc_entries.append({
+                "Year": yr,
+                "Quater": q,
+                "Value": [
+                    {"Code": "TotalIncome", "Value": 40_000_000_000},
+                    {"Code": "TongChiPhi", "Value": 25_000_000_000},
+                    {"Code": "TotalProfit", "Value": 10_000_000_000},
+                    {"Code": "NetIncome", "Value": 8_000_000_000 if yr == 2023 else 9_600_000_000},
+                ],
+            })
+            bs_entries.append({
+                "Year": yr,
+                "Quater": q,
+                "Value": [
+                    {"Code": "TotalAsset", "Value": 2_000_000_000_000},
+                    {"Code": "TienChoVay", "Value": 1_200_000_000_000 if yr == 2023 else 1_320_000_000_000},
+                    {"Code": "TienGui", "Value": 1_500_000_000_000},
+                    {"Code": "VonQui", "Value": 200_000_000_000},
+                    {"Code": "DauTuCK", "Value": 150_000_000_000},
+                ],
+            })
+
+    parsed = _parse_cafef_bctc_payload("VCB", {"Data": {"Value": inc_entries}}, {"Data": {"Value": bs_entries}})
+    assert len(parsed) == 8
+    assert parsed["total_assets_bil"].iloc[0] == 2_000_000.0
+    enriched = _recompute_bctc_ratios_and_growth(parsed)
+    q2024 = enriched[enriched["fiscal_period"] == "2024-Q4"].iloc[0]
+    assert abs(float(q2024["profit_growth_yoy"]) - 0.20) < 1e-6
+    assert abs(float(q2024["credit_growth_yoy"]) - 0.10) < 1e-6
+    assert q2024["roe_ttm"] > 0.15
+
+
+def test_parse_cafef_events_and_vn_news_enrichment():
+    payload = {
+        "Data": [
+            {
+                "Time": "/Date(1784739600000)/",
+                "type": 1,
+                "Text": [
+                    "Cổ tức bằng Tiền, tỷ lệ 4.5%",
+                    "Cổ tức bằng Cổ phiếu, tỷ lệ 100:17.9636",
+                    "Bán ưu đãi, tỷ lệ 10:1",
+                ],
+            },
+        ]
+    }
+    ev = _parse_cafef_events_payload("BID", payload)
+    assert len(ev) == 3
+    assert ev[0]["event_type"] == "cash_dividend"
+    assert ev[0]["value"] == 4.5
+    assert ev[1]["event_type"] == "stock_dividend"
+    assert ev[1]["value_text"] == "100:17.9636"
+    assert abs(float(ev[1]["value"]) - 17.96) < 0.01
+    assert ev[2]["event_type"] == "issuance"
+    assert ev[2]["value_text"] == "10:1"
+
+    df_news = pd.DataFrame([
+        {
+            "title": "NHNN giảm lãi suất điều hành hỗ trợ tăng trưởng tín dụng",
+            "lead": "Chính sách tiền tệ nới lỏng giúp ngân hàng mở rộng cho vay.",
+            "extraction_status": "PENDING_LLM_EXTRACTION",
+            "event_type": "market_commentary",
+            "materiality": "low",
+            "sentiment": "neutral",
+            "sentiment_score": 0.0,
+        },
+        {
+            "title": "VCB công bố KQKD",
+            "lead": "Đã trích xuất LLM",
+            "extraction_status": "LLM_EXTRACTED",
+            "event_type": "earnings",
+            "materiality": "high",
+            "sentiment": "positive",
+            "sentiment_score": 0.7,
+        },
+    ])
+    out_df, cnt = _enrich_pending_news_with_vn_rules(df_news)
+    assert cnt == 1
+    assert out_df.loc[0, "extraction_status"] == "RULE_VN_LEXICON"
+    assert out_df.loc[0, "sentiment"] != "negative"
+    assert out_df.loc[1, "extraction_status"] == "LLM_EXTRACTED"
+    assert out_df.loc[1, "sentiment_score"] == 0.7
 

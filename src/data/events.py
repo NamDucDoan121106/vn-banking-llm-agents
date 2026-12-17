@@ -64,11 +64,12 @@ def classify_event_type(raw_type: str, raw_text: str) -> str:
     """
     combined = (str(raw_type) + " " + str(raw_text)).lower()
 
-    # 1. Phát hành / quyền mua / chào bán ưu tiên trước
+    # 1. Phát hành / quyền mua / chào bán / bán ưu đãi ưu tiên trước
     if (
         "phát hành" in combined
         or "chào bán" in combined
         or "quyền mua" in combined
+        or "bán ưu đãi" in combined
         or "issuance" in combined
     ) and "trả cổ tức" not in combined and "thưởng cổ phiếu" not in combined:
         return "issuance"

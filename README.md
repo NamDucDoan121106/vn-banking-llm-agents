@@ -76,7 +76,7 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 
 ### Điểm mạnh đã đạt được
 1. **Đúng 100% tinh thần tên đề tài BM02:** Đã triển khai đầy đủ kiến trúc 5 tác tử + ML Prior + PIT BCTC + PIT Tin tức + Sổ lệnh HOSE + Bot tự học nhân quả + Bot thời gian thực, không gian lận p-hacking.
-2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 102/102 unit tests vượt qua.
+2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 117/117 unit tests vượt qua.
 3. **Chi phí cực thấp & khả năng chịu tải thật:** `M6` chỉ tốn ~`287 VND` cho 60 chu kỳ lịch sử (`~4.6 VND/ngày` ở chế độ live); `OnlineHedge` chạy hoàn toàn 0 token nhưng cho Sharpe `+0.641` trên cửa sổ 60 kỳ và `+34.55%` trên toàn kỳ OOS.
 
 ### Hạn chế thực nghiệm cần nêu thẳng khi bảo vệ NCKH
@@ -97,13 +97,13 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 4. **Hạn mức API an toàn:** Các lệnh `--mode llm` đã có sẵn **SHA-256 Disk Cache** và cơ chế dừng an toàn khi chạm giới hạn quota (`LLMQuotaExhaustedError`), tự động fallback về `OnlineHedge (0 token)` ở bot thời gian thực.
 5. **Luôn dùng Python trong `.venv`:** Thực thi bằng `.\.venv\Scripts\python.exe` để tránh xung đột thư viện hệ thống.
 
-### 4.2. Bước 1 — Kiểm tra Môi trường & 102 Unit Tests (Bắt buộc trước mọi bước)
+### 4.2. Bước 1 — Kiểm tra Môi trường & 117 Unit Tests (Bắt buộc trước mọi bước)
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m src.utils.check_env
 .\.venv\Scripts\python.exe -m pytest -q
 ```
-> Kết quả mong đợi: `102 passed`.
+> Kết quả mong đợi: `117 passed`.
 
 ### 4.3. Bước 2 — Tái lập Toàn bộ Nghiên cứu Offline (0 Token / 0 VND)
 Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp:
@@ -178,7 +178,7 @@ start .\outputs\live_bot\live_dashboard.html
 ```
 
 ### 4.7. Bước 6 — Khởi chạy Web App Đề xuất Đầu tư & Chatbot AI
-Giao diện web tương tác kết hợp bảng xếp hạng 7 ngân hàng, **P0 Vol-Target Guard**, phân bổ lô 100 theo vốn/khẩu vị rủi ro, luồng tin CafeF & BCTC PIT thu thập trực tuyến, nút **Cập nhật dữ liệu Internet** và **Chatbot Tư vấn Đầu tư** bám sát dữ liệu thực tế (hỗ trợ Gemini LLM + fallback 0-token tự động):
+Giao diện web tương tác kết hợp bảng xếp hạng 7 ngân hàng, **P0 Vol-Target Guard**, phân bổ lô 100 theo vốn/khẩu vị rủi ro, **bot tự động thu thập đa nguồn** (CafeF OHLCV/CBTT/RSS, Vietstock RSS, VnExpress RSS & BCTC PIT định kỳ mỗi 30 phút không cần bấm tay), biểu đồ tương tác 30P–180P và **Chatbot Tư vấn Đầu tư AI thu gọn ở góc màn hình** (hỗ trợ Gemini LLM + fallback 0-token tự động):
 ```powershell
 .\.venv\Scripts\python.exe -m src.web.server --host 127.0.0.1 --port 8501 --open-browser
 # Hoac chay nhanh bang script:

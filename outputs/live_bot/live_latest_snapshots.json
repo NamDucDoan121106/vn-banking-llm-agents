@@ -1,0 +1,77 @@
+{
+  "as_of": "2026-12-17",
+  "synced_at": "2026-12-17T20:10:29.217842+07:00",
+  "mode": "online_hedge",
+  "snapshots": [
+    {
+      "ticker": "MBB",
+      "judge_score": 0.15160713423679936,
+      "action": "BUY",
+      "conviction": 0.1895089177959992,
+      "rationale": "Ưu tiên giải ngân có kiểm soát trong BEAR_STRESS (Judge +0.152): BCTC PIT tích cực (+0.76).",
+      "tech_score": 0.02212491480339404,
+      "fund_score": 0.7632519493583076,
+      "news_score": 0.0056875
+    },
+    {
+      "ticker": "TCB",
+      "judge_score": 0.1252091510818119,
+      "action": "BUY",
+      "conviction": 0.15651143885226487,
+      "rationale": "Ưu tiên giải ngân có kiểm soát trong BEAR_STRESS (Judge +0.125): BCTC PIT tích cực (+0.34); kỹ thuật hỗ trợ hồi (+0.29, RSI14=41.6); tin tức thuận lợi (+0.19).",
+      "tech_score": 0.291155677976081,
+      "fund_score": 0.34009386846130585,
+      "news_score": 0.1937115384615385
+    },
+    {
+      "ticker": "CTG",
+      "judge_score": -0.035460097134013616,
+      "action": "HOLD",
+      "conviction": 0.1,
+      "rationale": "Quan sát nắm giữ cân bằng (Judge -0.035): BCTC PIT tích cực (+0.50); kỹ thuật yếu (-0.23, Mom5d=-0.3%).",
+      "tech_score": -0.23245763885041684,
+      "fund_score": 0.5015637653559214,
+      "news_score": 0.011375
+    },
+    {
+      "ticker": "VPB",
+      "judge_score": -0.04651919816044601,
+      "action": "HOLD",
+      "conviction": 0.1,
+      "rationale": "Quan sát nắm giữ cân bằng (Judge -0.047): BCTC PIT tích cực (+0.48); kỹ thuật yếu (-0.40, Mom5d=-0.5%).",
+      "tech_score": -0.3983260390039862,
+      "fund_score": 0.4750831269610766,
+      "news_score": 0.011375
+    },
+    {
+      "ticker": "ACB",
+      "judge_score": -0.07609895406638185,
+      "action": "HOLD",
+      "conviction": 0.1,
+      "rationale": "Quan sát nắm giữ cân bằng (Judge -0.076): RSI14=36.2, Mom5d=-2.0%.",
+      "tech_score": 0.05196487363883456,
+      "fund_score": 0.071396042873443,
+      "news_score": 0.0
+    },
+    {
+      "ticker": "BID",
+      "judge_score": -0.25124195531121535,
+      "action": "REDUCE",
+      "conviction": 0.31405244413901917,
+      "rationale": "Giữ thế phòng thủ / giảm tỷ trọng trong BEAR_STRESS (Judge -0.251): kỹ thuật yếu (-0.26, Mom5d=-1.4%); tin tức thuận lợi (+0.19).",
+      "tech_score": -0.2603701381898987,
+      "fund_score": 0.23290939274632344,
+      "news_score": 0.19449784482758622
+    },
+    {
+      "ticker": "VCB",
+      "judge_score": -0.26047717534619913,
+      "action": "REDUCE",
+      "conviction": 0.3255964691827489,
+      "rationale": "Giữ thế phòng thủ / giảm tỷ trọng trong BEAR_STRESS (Judge -0.260): RSI14=28.7, Mom5d=-3.7%.",
+      "tech_score": 0.0781133829547823,
+      "fund_score": 0.044087488001831876,
+      "news_score": 0.0
+    }
+  ]
+}

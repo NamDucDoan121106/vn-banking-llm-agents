@@ -29,6 +29,74 @@ logger = setup_logger("live_realtime_bot")
 
 PRICE_SCALE_TO_VND = 1000.0
 
+_EVENT_TYPE_VI: Dict[str, str] = {
+    "earnings": "KQKD / Lợi nhuận",
+    "dividend_capital": "Cổ tức / Tăng vốn",
+    "governance_management": "Quản trị / HĐQT",
+    "credit_macro_policy": "Tín dụng / Vĩ mô",
+    "risk_legal": "Rủi ro / Pháp lý",
+    "market_commentary": "Nhận định thị trường",
+    "routine_admin": "Hành chính",
+}
+
+_SENTIMENT_VI: Dict[str, str] = {
+    "positive": "Tích cực",
+    "neutral": "Trung tính",
+    "negative": "Tiêu cực",
+}
+
+_MATERIALITY_VI: Dict[str, str] = {
+    "high": "Cao",
+    "medium": "Trung bình",
+    "low": "Thấp",
+}
+
+
+def _translate_playbook_rule_vi(rule: str) -> str:
+    """Translate standard English self-learning playbook rules into Vietnamese."""
+    r = str(rule or "").strip()
+    low = r.lower()
+    if "z5 is below -1.2" in low or "mean reversion" in low:
+        return "Chỉ vào lệnh bắt nhịp hồi (pullback) khi chỉ số lệch chuẩn 5 phiên z5 < -1.2 để tránh bắt đáy sớm."
+    if "negative z5 momentum" in low or "avoid high-conviction" in low:
+        return "Hạn chế mở vị thế tỷ trọng lớn khi động lượng ngắn hạn z5 đang suy yếu âm sâu."
+    if "fundamental carry" in low:
+        return "Ưu tiên cổ phiếu có nền tảng cơ bản BCTC PIT vững (ROE/tăng trưởng cao), bỏ qua nhiễu tin ngắn hạn."
+    if "anchor on qprior" in low or "75% anchor" in low:
+        return "Giữ 75% neo định lượng theo ML Prior, chỉ điều chỉnh tối đa ±0.25 từ hội đồng tác tử để ổn định."
+    return r
+
+
+def _format_live_rationale_vi(snap: MultiAgentSnapshot, rsi_val: float, mom5_pct: float) -> str:
+    """Produce concise Vietnamese rationale aligned with action and agent scores."""
+    act = snap.judge.action
+    js = float(snap.judge.target_score)
+    tech = float(snap.technical.score)
+    fund = float(snap.fundamental.score)
+    news = float(snap.news.score)
+    reg_name = snap.regime.regime
+
+    drivers: List[str] = []
+    if fund >= 0.25:
+        drivers.append(f"BCTC PIT tích cực ({fund:+.2f})")
+    elif fund <= -0.15:
+        drivers.append(f"BCTC PIT kém tích cực ({fund:+.2f})")
+    if tech >= 0.08:
+        drivers.append(f"kỹ thuật hỗ trợ hồi ({tech:+.2f}, RSI14={rsi_val:.1f})")
+    elif tech <= -0.10:
+        drivers.append(f"kỹ thuật yếu ({tech:+.2f}, Mom5d={mom5_pct:+.1f}%)")
+    if news >= 0.10:
+        drivers.append(f"tin tức thuận lợi ({news:+.2f})")
+    elif news <= -0.10:
+        drivers.append(f"tin tức kém thuận lợi ({news:+.2f})")
+
+    detail = "; ".join(drivers) if drivers else f"RSI14={rsi_val:.1f}, Mom5d={mom5_pct:+.1f}%"
+    if act == "BUY":
+        return f"Ưu tiên giải ngân có kiểm soát trong {reg_name} (Judge {js:+.3f}): {detail}."
+    if act == "REDUCE":
+        return f"Giữ thế phòng thủ / giảm tỷ trọng trong {reg_name} (Judge {js:+.3f}): {detail}."
+    return f"Quan sát nắm giữ cân bằng (Judge {js:+.3f}): {detail}."
+
 
 def _score_latest_day_with_ml(tech_df: pd.DataFrame, horizon_h: int = 5) -> pd.DataFrame:
     """Train ML_Logistic & ML_MLP strictly on matured historical labels and score `latest_date`."""
@@ -47,12 +115,13 @@ def _score_latest_day_with_ml(tech_df: pd.DataFrame, horizon_h: int = 5) -> pd.D
     latest_panel = latest_panel.sort_values("ticker").reset_index(drop=True)
 
     registry = _build_model_registry(seed=42)
-    X_train = matured[TECH_FEATURE_COLS]
+    valid_cols = [c for c in TECH_FEATURE_COLS if matured[c].notna().any()]
+    X_train = matured[valid_cols]
     y_train = matured["target_outperform_5d"].to_numpy(dtype=int)
-    X_latest = latest_panel[TECH_FEATURE_COLS]
+    X_latest = latest_panel[valid_cols]
 
     for m_name in ("ML_Logistic", "ML_MLP"):
-        if m_name in registry and len(matured) >= 50:
+        if m_name in registry and len(matured) >= 50 and valid_cols:
             _, est = registry[m_name]
             est.fit(X_train, y_train)
             prob = est.predict_proba(X_latest)[:, 1]
@@ -191,6 +260,15 @@ def _save_live_outputs(
 
     sorted_snaps = sorted(snaps, key=lambda x: x.judge.target_score, reverse=True)
     orders_by_t = {o["ticker"]: o for o in port_info["orders"]}
+    vi_rat_by_t = {
+        s.ticker: _format_live_rationale_vi(
+            s,
+            rsi_val=rsi_by_t.get(s.ticker, 50.0),
+            mom5_pct=mom5_by_t.get(s.ticker, 0.0),
+        )
+        for s in sorted_snaps
+    }
+    vi_rules = [_translate_playbook_rule_vi(r) for r in bot.memory.playbook_rules]
 
     # Recent breaking news snapshot (newest 8 across 7 banks)
     recent_news: List[Dict[str, Any]] = []
@@ -199,14 +277,17 @@ def _save_live_outputs(
         nd["pub_sort"] = pd.to_datetime(nd["published_at"], utc=True, errors="coerce")
         nd = nd.sort_values("pub_sort", ascending=False).head(8)
         for _, r in nd.iterrows():
+            cat_raw = str(r.get("event_type", ""))
+            sent_raw = str(r.get("sentiment", "")).lower()
+            mat_raw = str(r.get("materiality", "")).lower()
             recent_news.append({
                 "pub": str(r.get("pub_date", ""))[:10],
                 "eff": str(r.get("effective_date", ""))[:10],
                 "ticker": str(r.get("ticker", "")),
-                "cat": str(r.get("event_type", "")),
-                "sent": str(r.get("sentiment", "")),
+                "cat": _EVENT_TYPE_VI.get(cat_raw, cat_raw),
+                "sent": _SENTIMENT_VI.get(sent_raw, sent_raw),
                 "score": float(r.get("sentiment_score") or 0.0),
-                "mat": str(r.get("materiality", "")),
+                "mat": _MATERIALITY_VI.get(mat_raw, mat_raw),
                 "title": str(r.get("title", ""))[:120],
                 "summary": str(r.get("summary_en", ""))[:160],
             })
@@ -244,7 +325,7 @@ def _save_live_outputs(
         lines.append(
             f"| {rank} | **{t}** | {close_by_t.get(t, 0):,.0f} | {mom5_by_t.get(t, 0):+.2f}% | {rsi_by_t.get(t, 50):.1f} | "
             f"{s.technical.score:+.2f} | {f_txt} | {s.news.score:+.2f} | **{s.judge.target_score:+.3f}** | "
-            f"{s.judge.action} | {o.get('target_weight_pct', 0):.1f}% | {ord_txt} | {s.judge.rationale} |"
+            f"{s.judge.action} | {o.get('target_weight_pct', 0):.1f}% | {ord_txt} | {vi_rat_by_t[t]} |"
         )
 
     lines.extend([
@@ -262,7 +343,7 @@ def _save_live_outputs(
         "",
         "## 4. Playbook Tự học Nhân quả Đang Áp dụng",
     ])
-    for idx_r, r in enumerate(bot.memory.playbook_rules, start=1):
+    for idx_r, r in enumerate(vi_rules, start=1):
         lines.append(f"- **R{idx_r}:** {r}")
     lines.append("\n> *Lưu ý học thuật (BM02): Các đánh giá và đề xuất tỷ trọng trên hoàn toàn mang tính tham khảo cho nghiên cứu và mô phỏng, không phải khuyến nghị mua bán chứng khoán thực tế.*")
 
@@ -280,7 +361,7 @@ def _save_live_outputs(
         f"<td><span class='badge b-{s.judge.action}'>{s.judge.action}</span></td>"
         f"<td class='num'>{orders_by_t.get(s.ticker,{}).get('target_weight_pct',0):.1f}%</td>"
         f"<td><b>{orders_by_t.get(s.ticker,{}).get('action_order','HOLD')} {abs(orders_by_t.get(s.ticker,{}).get('delta_shares',0)):,}</b></td>"
-        f"<td class='rat'>{s.judge.rationale}</td></tr>"
+        f"<td class='rat'>{vi_rat_by_t[s.ticker]}</td></tr>"
         for i, s in enumerate(sorted_snaps, start=1)
     )
     news_html = "\n".join(
@@ -288,7 +369,7 @@ def _save_live_outputs(
         f"<td>{n['sent']} ({n['score']:+.2f})</td><td>{n['mat']}</td><td>{n['title']}</td></tr>"
         for n in recent_news
     )
-    rules_html = "".join(f"<div class='rule'><b>R{i}:</b> {r}</div>" for i, r in enumerate(bot.memory.playbook_rules, start=1))
+    rules_html = "".join(f"<div class='rule'><b>R{i}:</b> {r}</div>" for i, r in enumerate(vi_rules, start=1))
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="vi">
@@ -321,20 +402,20 @@ def _save_live_outputs(
 <body>
 <div class="wrap">
   <div class="card">
-    <h1>HOSE Real-Time AI Multi-Agent Control Center (Auto-Sync &amp; Evaluation)</h1>
+    <h1>Trung Tâm Điều Hành Bot Đầu Tư AI HOSE (Tự Động Thu Thập &amp; Đánh Giá)</h1>
     <div style="font-size:12px;color:#8b949e;margin-top:4px;">Đồng bộ lần cuối: {synced_at} | Tự động làm mới trang mỗi 60 giây | Chi phí token lượt này: {token_usage.get('est_total_tokens',0):,} tokens (~{est_cost_vnd:.1f} VND)</div>
   </div>
   <div class="kpis">
     <div class="card kpi"><div class="lbl">Phiên Giá Mới Nhất</div><div class="val">{ohlcv_m.get('latest_date', as_of)} (+{ohlcv_m.get('new_rows_added',0)} dòng)</div></div>
-    <div class="card kpi"><div class="lbl">Chế Độ Thị Trường</div><div class="val">{reg.regime if reg else 'N/A'} (Cap {reg.max_equity_exposure*100:.0f}% )</div></div>
-    <div class="card kpi"><div class="lbl">Tin Tức CafeF Mới</div><div class="val">+{news_m.get('new_unique_rows_added',0)} tin (LLM: {news_m.get('llm_extracted_now',0)})</div></div>
+    <div class="card kpi"><div class="lbl">Chế Độ Thị Trường</div><div class="val">{reg.regime if reg else 'N/A'} (Trần {reg.max_equity_exposure*100:.0f}%)</div></div>
+    <div class="card kpi"><div class="lbl">Tin Tức Đa Nguồn Mới</div><div class="val">+{news_m.get('new_unique_rows_added',0)} tin (LLM: {news_m.get('llm_extracted_now',0)})</div></div>
     <div class="card kpi"><div class="lbl">BCTC Quý Mới Nhất</div><div class="val">{fund_m.get('latest_quarter_by_ticker',{}).get('VCB','2026-Q3')} ({len(fund_m.get('new_quarters_found',[]))} quý mới)</div></div>
     <div class="card kpi"><div class="lbl">NAV Danh Mục Tham Chiếu</div><div class="val">{port_info['nav_vnd']:,.0f} VND</div></div>
   </div>
   <div class="card">
     <h2>Bảng Điểm Cơ Hội Đầu Tư 7 Ngân Hàng HOSE ({as_of})</h2>
     <table>
-      <thead><tr><th>#</th><th>Mã</th><th class="num">Giá ĐC</th><th class="num">Mom5d</th><th class="num">RSI14</th><th class="num">Tech</th><th class="num">Fund</th><th class="num">News</th><th class="num">Judge</th><th>Signal</th><th class="num">Mục tiêu</th><th>Lệnh Đề xuất</th><th>Lý luận AI</th></tr></thead>
+      <thead><tr><th>#</th><th>Mã</th><th class="num">Giá ĐC</th><th class="num">Mom5d</th><th class="num">RSI14</th><th class="num">Kỹ thuật</th><th class="num">BCTC</th><th class="num">Tin tức</th><th class="num">Judge</th><th>Tín hiệu</th><th class="num">Mục tiêu</th><th>Lệnh Đề xuất</th><th>Lý luận AI</th></tr></thead>
       <tbody>{rows_html}</tbody>
     </table>
   </div>
@@ -369,7 +450,28 @@ def _save_live_outputs(
     with hist_p.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(hist_entry, ensure_ascii=False) + "\n")
 
-    return {"brief": brief_p, "dashboard": dash_p, "history": hist_p}
+    snaps_p = out_dir / "live_latest_snapshots.json"
+    snaps_payload = {
+        "as_of": as_of,
+        "synced_at": synced_at,
+        "mode": mode,
+        "snapshots": [
+            {
+                "ticker": s.ticker,
+                "judge_score": float(s.judge.target_score),
+                "action": s.judge.action,
+                "conviction": float(s.judge.conviction),
+                "rationale": vi_rat_by_t[s.ticker],
+                "tech_score": float(s.technical.score),
+                "fund_score": float(s.fundamental.score),
+                "news_score": float(s.news.score),
+            }
+            for s in sorted_snaps
+        ],
+    }
+    snaps_p.write_text(json.dumps(snaps_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    return {"brief": brief_p, "dashboard": dash_p, "history": hist_p, "snapshots": snaps_p}
 
 
 def run_live_bot_cycle(

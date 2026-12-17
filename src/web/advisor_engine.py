@@ -7,6 +7,7 @@ data-grounded AI investment chatbot (LLM with automatic 0-token fallback).
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
 import math
 from pathlib import Path
@@ -34,7 +35,7 @@ from src.llm.client import LLMClient, LLMQuotaExhaustedError
 from src.regime.detector import compute_volatility_targeted_exposure
 from src.reporting.llm_audit import REF_INPUT_USD_PER_1M, REF_OUTPUT_USD_PER_1M, VND_PER_USD
 from src.utils.logger import setup_logger
-from src.utils.paths import DATA_DIR, OUTPUTS_DIR, RESEARCH_DATA_DIR, TABLES_DIR
+from src.utils.paths import DATA_DIR, OUTPUTS_DIR, PROCESSED_DATA_DIR, RESEARCH_DATA_DIR, TABLES_DIR
 
 logger = setup_logger("web_advisor_engine")
 
@@ -63,6 +64,132 @@ RISK_PROFILES: Dict[str, Dict[str, Any]] = {
 }
 
 TICKER_RE = re.compile(r"\b(VCB|BID|CTG|MBB|ACB|TCB|VPB)\b", re.IGNORECASE)
+VN_TZ = timezone(timedelta(hours=7))
+
+DEFAULT_ACTIVE_SOURCES: List[str] = [
+    "CafeF OHLCV / vnstock",
+    "CafeF BCTC",
+    "CafeF Sự kiện",
+    "CafeF CBTT",
+    "CafeF RSS",
+    "Vietstock RSS",
+    "VnExpress RSS",
+]
+
+CORP_EVENT_TYPE_VI: Dict[str, str] = {
+    "cash_dividend": "Cổ tức tiền mặt",
+    "stock_dividend": "Cổ tức / Thưởng CP",
+    "issuance": "Phát hành / Tăng vốn",
+    "agm_egm": "ĐHĐCĐ",
+    "earnings": "KQKD",
+    "other": "Sự kiện khác",
+}
+
+PIT_STATUS_VI: Dict[str, str] = {
+    "CONFIRMED_HOSE_DISCLOSURE": "Xác minh HOSE",
+    "CONFIRMED_IR_PORTAL": "Xác minh IR",
+    "CONFIRMED_OFFICIAL_PDF": "Xác minh PDF",
+    "VERIFIED_CAFEF_CBTT": "Xác minh CBTT CafeF",
+    "VERIFIED_PIT": "Xác minh CBTT CafeF",
+    "VERIFIED_LIVE_CAFEF_DISCLOSURE": "Xác minh CBTT CafeF",
+    "VERIFIED_LIVE_VNSTOCK": "Xác minh VNStock",
+    "STATUTORY_DEADLINE_CONSERVATIVE_PIT": "Hạn luật định PIT",
+}
+
+EVENT_TYPE_VI: Dict[str, str] = {
+    "earnings": "KQKD / Lợi nhuận",
+    "dividend_capital": "Cổ tức / Tăng vốn",
+    "governance_management": "Quản trị / HĐQT",
+    "credit_macro_policy": "Tín dụng / Vĩ mô",
+    "risk_legal": "Rủi ro / Pháp lý",
+    "market_commentary": "Nhận định thị trường",
+    "routine_admin": "Hành chính",
+}
+
+SENTIMENT_VI: Dict[str, str] = {
+    "positive": "Tích cực",
+    "neutral": "Trung tính",
+    "negative": "Tiêu cực",
+}
+
+MATERIALITY_VI: Dict[str, str] = {
+    "high": "Cao",
+    "medium": "Trung bình",
+    "low": "Thấp",
+}
+
+
+def _source_label(raw_source: str) -> str:
+    s = str(raw_source or "").strip().lower()
+    if "vietstock" in s:
+        return "Vietstock"
+    if "vnexpress" in s:
+        return "VnExpress"
+    if "rss" in s and "cafef" in s:
+        return "CafeF RSS"
+    if "cafef" in s:
+        return "CafeF CBTT"
+    return raw_source or "CafeF"
+
+
+def _build_vietnamese_rationale(
+    snap: MultiAgentSnapshot,
+    row: Optional[pd.Series],
+    fund: Dict[str, Any],
+) -> str:
+    """Generate consistent Vietnamese rationale directly from the snapshot's actual scores & action."""
+    act = snap.judge.action
+    js = float(snap.judge.target_score)
+    tech = float(snap.technical.score)
+    f_score = float(snap.fundamental.score)
+    n_score = float(snap.news.score)
+    reg_name = snap.regime.regime
+
+    rsi_val = float(row["rsi_14"]) if (row is not None and pd.notna(row.get("rsi_14"))) else None
+    mom5 = float(row["momentum_5d"]) if (row is not None and pd.notna(row.get("momentum_5d"))) else None
+    roe = fund.get("roe_ttm")
+    roe_txt = f"ROE {float(roe) * 100:.1f}%" if roe is not None and math.isfinite(float(roe)) else ""
+    rsi_txt = f"RSI14={rsi_val:.1f}" if rsi_val is not None else ""
+    mom_txt = f"Mom5d={mom5 * 100:+.1f}%" if mom5 is not None else ""
+
+    drivers: List[str] = []
+    if f_score >= 0.25:
+        drivers.append(f"nền tảng BCTC PIT tích cực ({f_score:+.2f}" + (f", {roe_txt}" if roe_txt else "") + ")")
+    elif f_score <= -0.15:
+        drivers.append(f"BCTC PIT kém tích cực ({f_score:+.2f})")
+
+    if tech >= 0.08:
+        drivers.append(f"kỹ thuật hỗ trợ hồi phục ({tech:+.2f}" + (f", {rsi_txt}" if rsi_txt else "") + ")")
+    elif tech <= -0.10:
+        drivers.append(f"kỹ thuật ngắn hạn suy yếu ({tech:+.2f}" + (f", {mom_txt}" if mom_txt else "") + ")")
+
+    if n_score >= 0.10:
+        drivers.append(f"tin tức thuận lợi ({n_score:+.2f})")
+    elif n_score <= -0.10:
+        drivers.append(f"tin tức kém thuận lợi ({n_score:+.2f})")
+
+    detail_str = "; ".join(drivers) if drivers else (f"{rsi_txt}, {mom_txt}".strip(", ") or f"điểm tổng hợp {js:+.3f}")
+
+    if act == "BUY":
+        return f"Ưu tiên giải ngân có kiểm soát trong {reg_name} (Judge {js:+.3f}): {detail_str}."
+    if act == "REDUCE":
+        return f"Giữ thế phòng thủ / giảm tỷ trọng trong {reg_name} (Judge {js:+.3f}): {detail_str}."
+    return f"Quan sát nắm giữ cân bằng (Judge {js:+.3f}): {detail_str}."
+
+
+def _translate_playbook_rule(rule: str) -> str:
+    """Translate standard English self-learning playbook rules into Vietnamese."""
+    r = str(rule or "").strip()
+    low = r.lower()
+    if "z5 is below -1.2" in low or "mean reversion" in low:
+        return "Chỉ vào lệnh bắt nhịp hồi (pullback) khi chỉ số lệch chuẩn 5 phiên z5 < -1.2 để tránh bắt đáy sớm."
+    if "negative z5 momentum" in low or "avoid high-conviction" in low:
+        return "Hạn chế mở vị thế tỷ trọng lớn khi động lượng ngắn hạn z5 đang suy yếu âm sâu."
+    if "fundamental carry" in low:
+        return "Ưu tiên cổ phiếu có nền tảng cơ bản BCTC PIT vững (ROE/tăng trưởng cao), bỏ qua nhiễu tin ngắn hạn."
+    if "anchor on qprior" in low or "75% anchor" in low:
+        return "Giữ 75% neo định lượng theo ML Prior, chỉ điều chỉnh tối đa ±0.25 từ hội đồng tác tử để ổn định."
+    return r
 
 
 def json_safe(obj: Any) -> Any:
@@ -163,10 +290,18 @@ class InvestmentAdvisorService:
 
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
+        self._auto_sync_stop = threading.Event()
+        self._auto_sync_thread: Optional[threading.Thread] = None
+        self._auto_sync_enabled: bool = False
+        self._auto_sync_interval_sec: int = 1800
+        self._next_sync_at: Optional[str] = None
+        self._last_auto_sync_status: str = "idle"
+        self._last_auto_sync_message: str = "Sẵn sàng tự động đồng bộ đa nguồn"
 
         self.tech_df: pd.DataFrame = pd.DataFrame()
         self.news_df: pd.DataFrame = pd.DataFrame()
         self.fund_df: pd.DataFrame = pd.DataFrame()
+        self.events_df: pd.DataFrame = pd.DataFrame()
         self.manifest: Dict[str, Any] = {}
         self.data_source_mode: str = "live"
         self.latest_panel: pd.DataFrame = pd.DataFrame()
@@ -181,12 +316,112 @@ class InvestmentAdvisorService:
     def is_syncing(self) -> bool:
         return self._sync_lock.locked()
 
+    def is_data_stale(self, stale_after_seconds: int = 900) -> bool:
+        """Check whether live data should be refreshed automatically on startup or schedule."""
+        with self._lock:
+            if self.data_source_mode != "live":
+                return True
+            synced_at = str(self.manifest.get("synced_at", "")).strip()
+            as_of = str(self.as_of or "").strip()
+        if not synced_at:
+            return True
+        try:
+            synced_dt = datetime.fromisoformat(synced_at)
+            if synced_dt.tzinfo is None:
+                synced_dt = synced_dt.replace(tzinfo=VN_TZ)
+            now_vn = datetime.now(VN_TZ)
+            if (now_vn - synced_dt).total_seconds() >= stale_after_seconds:
+                return True
+            if as_of and now_vn.weekday() < 5 and as_of < now_vn.strftime("%Y-%m-%d"):
+                return True
+        except Exception:
+            return True
+        return False
+
+    def get_auto_sync_status(self) -> Dict[str, Any]:
+        """Return autonomous background collector state for UI status pill and /api/health."""
+        with self._lock:
+            sources = list(self.manifest.get("sources") or DEFAULT_ACTIVE_SOURCES)
+            last_sync_at = str(self.manifest.get("synced_at", ""))
+        return json_safe({
+            "enabled": bool(self._auto_sync_enabled),
+            "running": bool(self.is_syncing),
+            "interval_minutes": max(1, int(round(self._auto_sync_interval_sec / 60))),
+            "last_sync_at": last_sync_at,
+            "next_sync_at": self._next_sync_at,
+            "last_status": self._last_auto_sync_status,
+            "last_message": self._last_auto_sync_message,
+            "sources": sources,
+        })
+
+    def start_auto_sync(
+        self,
+        interval_minutes: int = 30,
+        initial_delay_seconds: float = 2.0,
+        stale_after_seconds: int = 900,
+        mode: str = "online_hedge",
+    ) -> None:
+        """Start autonomous background data collector thread (safe to call once)."""
+        if self._auto_sync_thread is not None and self._auto_sync_thread.is_alive():
+            return
+        self._auto_sync_stop.clear()
+        self._auto_sync_enabled = True
+        self._auto_sync_interval_sec = max(60, int(interval_minutes) * 60)
+
+        def _worker() -> None:
+            if initial_delay_seconds > 0 and self._auto_sync_stop.wait(initial_delay_seconds):
+                return
+            if self.is_data_stale(stale_after_seconds=stale_after_seconds):
+                self._run_auto_sync_once(mode=mode)
+
+            while not self._auto_sync_stop.is_set():
+                nxt = datetime.now(VN_TZ) + timedelta(seconds=self._auto_sync_interval_sec)
+                self._next_sync_at = nxt.isoformat()
+                if self._auto_sync_stop.wait(self._auto_sync_interval_sec):
+                    break
+                self._run_auto_sync_once(mode=mode)
+
+        self._auto_sync_thread = threading.Thread(
+            target=_worker,
+            name="advisor-auto-sync",
+            daemon=True,
+        )
+        self._auto_sync_thread.start()
+
+    def _run_auto_sync_once(self, mode: str = "online_hedge") -> None:
+        try:
+            self._last_auto_sync_status = "syncing"
+            self._last_auto_sync_message = "Bot đang tự động thu thập CafeF, Vietstock, VnExpress & BCTC..."
+            code, payload = self.sync_from_internet(mode=mode, max_new_news=15)
+            if code == 200:
+                self._last_auto_sync_status = "ok"
+                self._last_auto_sync_message = str(payload.get("message", "Đã tự động đồng bộ dữ liệu."))
+            elif code == 409:
+                self._last_auto_sync_status = "ok"
+            else:
+                self._last_auto_sync_status = "warning"
+                self._last_auto_sync_message = str(payload.get("message", "Đồng bộ tự động gặp cảnh báo."))
+        except Exception as exc:
+            logger.warning(f"Background auto-sync error: {exc}")
+            self._last_auto_sync_status = "warning"
+            self._last_auto_sync_message = f"Lỗi thu thập tự động: {exc}"
+
+    def stop_auto_sync(self) -> None:
+        """Stop autonomous background collector cleanly."""
+        self._auto_sync_enabled = False
+        self._auto_sync_stop.set()
+        if self._auto_sync_thread is not None and self._auto_sync_thread.is_alive():
+            self._auto_sync_thread.join(timeout=2.0)
+        self._auto_sync_thread = None
+
     def reload_data(self) -> None:
         """Load latest live (or fallback research) data and recompute Multi-Agent snapshots."""
         with self._lock:
             live_tech = self.live_data_dir / "live_technical_features.parquet"
             live_news = self.live_data_dir / "live_news_structured.parquet"
             live_fund = self.live_data_dir / "live_fundamentals_pit.parquet"
+            live_events = self.live_data_dir / "live_corporate_events.parquet"
+            proc_events = PROCESSED_DATA_DIR / "corporate_events.parquet"
             live_manifest = self.live_data_dir / "live_sync_manifest.json"
 
             if live_tech.is_file():
@@ -194,6 +429,11 @@ class InvestmentAdvisorService:
                 self.tech_df = pd.read_parquet(live_tech)
                 self.news_df = pd.read_parquet(live_news) if live_news.is_file() else pd.DataFrame()
                 self.fund_df = pd.read_parquet(live_fund) if live_fund.is_file() else pd.DataFrame()
+                self.events_df = (
+                    pd.read_parquet(live_events)
+                    if live_events.is_file()
+                    else (pd.read_parquet(proc_events) if proc_events.is_file() else pd.DataFrame())
+                )
                 self.manifest = (
                     json.loads(live_manifest.read_text(encoding="utf-8"))
                     if live_manifest.is_file()
@@ -205,6 +445,7 @@ class InvestmentAdvisorService:
                 res_news = self.research_data_dir / "news_structured_pit.parquet"
                 self.tech_df = pd.read_parquet(res_tech)
                 self.news_df = pd.read_parquet(res_news) if res_news.is_file() else pd.DataFrame()
+                self.events_df = pd.read_parquet(proc_events) if proc_events.is_file() else pd.DataFrame()
                 cal = pd.DatetimeIndex(sorted(pd.to_datetime(self.tech_df["date"]).dt.normalize().unique()))
                 strict_fund, _ = build_track_b_pit_fundamental_tables(market_calendar=cal)
                 self.fund_df = strict_fund
@@ -258,12 +499,14 @@ class InvestmentAdvisorService:
         latest = elig.groupby("ticker", as_index=False).last()
         out: Dict[str, Dict[str, Any]] = {}
         for _, r in latest.iterrows():
+            pit_st = str(r.get("pit_status", ""))
             out[str(r["ticker"])] = {
                 "fiscal_period": str(r.get("fiscal_period", "")),
                 "announce_date": str(r.get("announce_date", ""))[:10],
                 "available_date": str(r.get("available_date", ""))[:10],
                 "report_basis": str(r.get("report_basis", "")),
-                "pit_status": str(r.get("pit_status", "")),
+                "pit_status": pit_st,
+                "pit_status_vi": PIT_STATUS_VI.get(pit_st, pit_st or "PIT"),
                 "roe_ttm": json_safe(r.get("roe_ttm")),
                 "roa_ttm": json_safe(r.get("roa_ttm")),
                 "nim_ttm": json_safe(r.get("nim_ttm")),
@@ -355,7 +598,7 @@ class InvestmentAdvisorService:
             actual_w_pct = (est_val / cap * 100.0) if cap > 0 else 0.0
 
             f_info = fund_map.get(t, {})
-            rat = rat_map.get(t) or s.judge.rationale
+            rat = _build_vietnamese_rationale(s, row, f_info)
 
             banks.append({
                 "ticker": t,
@@ -421,7 +664,12 @@ class InvestmentAdvisorService:
             },
             "manifest": manifest,
             "banks": banks,
-            "playbook_rules": rules,
+            "events_summary": {
+                "total_events": int(len(self.events_df)) if self.events_df is not None else 0,
+                "recent_events": self.get_corporate_events(ticker="ALL", limit=12)["items"],
+            },
+            "playbook_rules": [_translate_playbook_rule(r) for r in rules],
+            "auto_sync": self.get_auto_sync_status(),
             "disclaimer": (
                 "Cảnh báo học thuật (BM02): Đề xuất đầu tư và phân bổ lô 100 hoàn toàn dựa trên dữ liệu "
                 "thu thập thực tế (CafeF OHLCV/Tin tức & BCTC PIT) và mô hình Multi-Agent phục vụ tham khảo, "
@@ -446,6 +694,7 @@ class InvestmentAdvisorService:
                     (self.fund_df["ticker"] == t) & avail.notna() & (avail <= as_ts)
                 ].sort_values("fiscal_period_end", ascending=False)
             news_rows = self.get_news_feed(ticker=t, limit=15)["items"]
+            event_rows = self.get_corporate_events(ticker=t, limit=12)["items"]
 
         sub["sma20_vnd"] = sub["Close"].rolling(20, min_periods=1).mean() * PRICE_SCALE_TO_VND
         sub["sma50_vnd"] = sub["Close"].rolling(50, min_periods=1).mean() * PRICE_SCALE_TO_VND
@@ -471,6 +720,7 @@ class InvestmentAdvisorService:
                 "available_date": str(r.get("available_date", ""))[:10],
                 "report_basis": str(r.get("report_basis", "")),
                 "pit_status": str(r.get("pit_status", "")),
+                "pit_status_vi": PIT_STATUS_VI.get(str(r.get("pit_status", "")), str(r.get("pit_status", ""))),
                 "roe_ttm": json_safe(r.get("roe_ttm")),
                 "roa_ttm": json_safe(r.get("roa_ttm")),
                 "nim_ttm": json_safe(r.get("nim_ttm")),
@@ -479,8 +729,10 @@ class InvestmentAdvisorService:
                 "provision_to_loans": json_safe(r.get("provision_to_loans")),
                 "profit_growth_yoy": json_safe(r.get("profit_growth_yoy")),
                 "credit_growth_yoy": json_safe(r.get("credit_growth_yoy")),
+                "profit_after_tax_bil": json_safe(r.get("profit_after_tax_bil")),
+                "total_assets_bil": json_safe(r.get("total_assets_bil")),
             }
-            for _, r in fund_rows.head(8).iterrows()
+            for _, r in fund_rows.head(28).iterrows()
         ]
 
         return json_safe({
@@ -489,18 +741,63 @@ class InvestmentAdvisorService:
             "series": series,
             "quarters": quarters,
             "news": news_rows,
+            "events": event_rows,
         })
+
+    def get_corporate_events(
+        self,
+        ticker: str = "ALL",
+        event_type: str = "ALL",
+        limit: int = 40,
+    ) -> Dict[str, Any]:
+        """Return dividends, stock bonus & capital issuance history for 7 banks."""
+        t_filter = str(ticker or "ALL").strip().upper()
+        et_filter = str(event_type or "ALL").strip().lower()
+        n_lim = int(np.clip(int(limit or 40), 1, 200))
+
+        with self._lock:
+            if self.events_df is None or self.events_df.empty:
+                return {"total": 0, "items": []}
+            ed = self.events_df.copy()
+
+        if t_filter in DEFAULT_BANK_TICKERS:
+            ed = ed[ed["ticker"].astype(str).str.upper() == t_filter]
+        if et_filter not in {"all", ""}:
+            ed = ed[ed["event_type"].astype(str).str.lower() == et_filter]
+
+        ed["ex_sort"] = pd.to_datetime(ed["ex_date"], errors="coerce")
+        ed = ed.sort_values(["ex_sort", "ticker"], ascending=[False, True])
+        total_matched = int(len(ed))
+        ed = ed.head(n_lim)
+
+        items: List[Dict[str, Any]] = []
+        for _, r in ed.iterrows():
+            et_raw = str(r.get("event_type", "other"))
+            ex_dt = pd.to_datetime(r.get("ex_date"), errors="coerce")
+            items.append({
+                "ticker": str(r.get("ticker", "")),
+                "event_type": et_raw,
+                "event_type_vi": CORP_EVENT_TYPE_VI.get(et_raw, et_raw),
+                "ex_date": ex_dt.strftime("%Y-%m-%d") if pd.notna(ex_dt) else "",
+                "value": json_safe(r.get("value")),
+                "value_text": str(r.get("value_text", "")) if pd.notna(r.get("value_text")) else "",
+                "raw_text": str(r.get("raw_text", "")),
+                "source": str(r.get("source", "cafef_lichsukien")),
+            })
+        return json_safe({"total": total_matched, "items": items})
 
     def get_news_feed(
         self,
         ticker: str = "ALL",
         query: str = "",
         materiality: str = "ALL",
+        source: str = "ALL",
         limit: int = 30,
     ) -> Dict[str, Any]:
-        """Return filtered, newest-first web-crawled CafeF news items."""
+        """Return filtered, newest-first web-crawled multi-source news items."""
         t_filter = str(ticker or "ALL").strip().upper()
         m_filter = str(materiality or "ALL").strip().lower()
+        s_filter = str(source or "ALL").strip().lower()
         q_text = str(query or "").strip().lower()
         n_lim = int(np.clip(int(limit or 30), 1, 100))
 
@@ -514,6 +811,8 @@ class InvestmentAdvisorService:
             nd = nd[nd["ticker"] == t_filter]
         if m_filter in {"high", "medium", "low"}:
             nd = nd[nd["materiality"].astype(str).str.lower() == m_filter]
+        if s_filter in {"cafef", "vietstock", "vnexpress"}:
+            nd = nd[nd["source"].astype(str).str.lower().str.contains(s_filter, regex=False)]
         if q_text:
             mask = (
                 nd["title"].astype(str).str.lower().str.contains(q_text, regex=False)
@@ -530,16 +829,24 @@ class InvestmentAdvisorService:
 
         items: List[Dict[str, Any]] = []
         for _, r in nd.iterrows():
+            raw_src = str(r.get("source", "cafef"))
+            ev_raw = str(r.get("event_type", ""))
+            sent_raw = str(r.get("sentiment", "neutral")).lower()
+            mat_raw = str(r.get("materiality", "low")).lower()
             items.append({
                 "article_id": str(r.get("article_id", "")),
                 "ticker": str(r.get("ticker", "")),
                 "pub_date": str(r.get("pub_date", ""))[:10],
                 "effective_date": str(r.get("effective_date", ""))[:10],
-                "source": str(r.get("source", "cafef")),
-                "event_type": str(r.get("event_type", "")),
-                "sentiment": str(r.get("sentiment", "neutral")),
+                "source": raw_src,
+                "source_label": _source_label(raw_src),
+                "event_type": ev_raw,
+                "event_type_vi": EVENT_TYPE_VI.get(ev_raw, ev_raw or "Tin thị trường"),
+                "sentiment": sent_raw,
+                "sentiment_vi": SENTIMENT_VI.get(sent_raw, sent_raw),
                 "sentiment_score": json_safe(r.get("sentiment_score")),
-                "materiality": str(r.get("materiality", "low")),
+                "materiality": mat_raw,
+                "materiality_vi": MATERIALITY_VI.get(mat_raw, mat_raw),
                 "title": str(r.get("title", "")),
                 "summary_en": str(r.get("summary_en", "")),
                 "url": str(r.get("url", "")),
@@ -593,10 +900,16 @@ class InvestmentAdvisorService:
             state = self.get_dashboard_state(capital_vnd=cap, risk_profile=risk_profile, p0_guard=p0_guard)
             return 200, json_safe({
                 "status": "ok",
-                "message": fallback_msg or "Đã đồng bộ dữ liệu OHLCV, Tin tức CafeF & BCTC mới nhất.",
+                "message": fallback_msg or "Đã đồng bộ dữ liệu đa nguồn (CafeF, Vietstock, VnExpress & BCTC PIT).",
                 "manifest": res.get("manifest", {}),
                 "token_usage": res.get("token_usage", {}),
                 "state": state,
+            })
+        except Exception as exc:
+            logger.error(f"sync_from_internet unexpected error: {exc}")
+            return 500, json_safe({
+                "status": "error",
+                "message": f"Không thể hoàn tất đồng bộ dữ liệu: {exc}",
             })
         finally:
             self._sync_lock.release()
@@ -645,7 +958,15 @@ class InvestmentAdvisorService:
                 f"{_fmt_signed_pct(f.get('profit_growth_yoy'), 1)}|{f.get('fiscal_period', 'N/A')}|{b['rationale']}"
             )
 
-        lines.extend(["", "TIN TUC CAFEF MOI NHAT DA CAU TRUC HOA:"])
+        lines.extend(["", "SU KIEN CO TUC & TANG VON GAN NHAT:"])
+        ev_items = self.get_corporate_events(
+            ticker=mentioned_tickers[0] if len(mentioned_tickers) == 1 else "ALL",
+            limit=6,
+        )["items"]
+        for ev in ev_items:
+            lines.append(f"- {ev['ex_date']} | {ev['ticker']} | {ev['event_type_vi']} | {ev['raw_text']}")
+
+        lines.extend(["", "TIN TUC DA NGUON MOI NHAT DA CAU TRUC HOA:"])
         citations: List[Dict[str, str]] = []
         for idx, n in enumerate(news_items, start=1):
             lines.append(
@@ -677,7 +998,32 @@ class InvestmentAdvisorService:
 
         parts: List[str] = []
 
-        # 1. Mentioned ticker(s) deep-dive
+        # 1. Corporate events / dividend query (supports both specific ticker(s) and market-wide)
+        if any(k in q_low for k in ("cổ tức", "chốt quyền", "gdkhq", "tăng vốn", "chia thưởng", "bán ưu đãi")):
+            if mentioned_tickers:
+                lines = [f"**Lịch sự kiện Cổ tức & Tăng vốn của {', '.join(mentioned_tickers[:3])}:**"]
+                found = 0
+                for t in mentioned_tickers[:3]:
+                    for ev in self.get_corporate_events(ticker=t, limit=6)["items"]:
+                        val_s = ev["value_text"] or (f"{ev['value']}%" if ev.get("value") is not None else "—")
+                        lines.append(
+                            f"- **[{ev['ticker']} | GDKHQ {ev['ex_date']}]** {ev['event_type_vi']} (`{val_s}`): {ev['raw_text']}"
+                        )
+                        found += 1
+                if found == 0:
+                    return f"Chưa ghi nhận sự kiện cổ tức/tăng vốn nào cho {', '.join(mentioned_tickers[:3])}."
+                return "\n".join(lines)
+
+            ev_items = self.get_corporate_events(ticker="ALL", limit=8)["items"]
+            if not ev_items:
+                return "Hiện chưa có dữ liệu sự kiện cổ tức/tăng vốn nào được đồng bộ."
+            lines = ["**Lịch sự kiện Cổ tức & Tăng vốn gần nhất (7 ngân hàng HOSE):**"]
+            for ev in ev_items:
+                val_s = ev["value_text"] or (f"{ev['value']}%" if ev.get("value") is not None else "—")
+                lines.append(f"- **[{ev['ticker']} | GDKHQ {ev['ex_date']}]** {ev['event_type_vi']} (`{val_s}`): {ev['raw_text']}")
+            return "\n".join(lines)
+
+        # 2. Mentioned ticker(s) deep-dive
         if mentioned_tickers:
             for t in mentioned_tickers[:3]:
                 b = by_t.get(t)
@@ -685,9 +1031,10 @@ class InvestmentAdvisorService:
                     continue
                 f = b.get("fundamental") or {}
                 t_news = self.get_news_feed(ticker=t, limit=2)["items"]
+                rsi_str = f"{float(b['rsi_14']):.1f}" if b.get("rsi_14") is not None else "N/A"
                 parts.append(
                     f"**{t} — Hạng #{b['rank']} ({b['action']}, Điểm Judge `{b['judge_score']:+.3f}`)**\n"
-                    f"- Giá đóng cửa ({state['as_of']}): **{_fmt_vnd(b['close_vnd'])}** | 1d: `{_fmt_signed_pct(b.get('ret_1d'))}` | 5d: `{_fmt_signed_pct(b.get('momentum_5d'))}` | 20d: `{_fmt_signed_pct(b.get('momentum_20d'))}` | RSI14: `{b.get('rsi_14', 'N/A')}`.\n"
+                    f"- Giá đóng cửa ({state['as_of']}): **{_fmt_vnd(b['close_vnd'])}** | 1d: `{_fmt_signed_pct(b.get('ret_1d'))}` | 5d: `{_fmt_signed_pct(b.get('momentum_5d'))}` | 20d: `{_fmt_signed_pct(b.get('momentum_20d'))}` | RSI14: `{rsi_str}`.\n"
                     f"- Đề xuất cho vốn **{_fmt_vnd(state['capital_vnd'])}** (`{state['risk_profile']}`): tỷ trọng mục tiêu **{b['actual_weight_pct']:.1f}%** (~**{b['target_shares']:,} cổ phiếu** lô 100, ước tính **{_fmt_vnd(b['est_order_vnd'])}**).\n"
                     f"- BCTC PIT ({f.get('fiscal_period', 'N/A')}, công bố `{f.get('announce_date', 'N/A')}`): ROE TTM `{_fmt_pct(f.get('roe_ttm'), 1)}`, NIM `{_fmt_pct(f.get('nim_ttm'), 2)}`, CIR `{_fmt_pct(f.get('cir_proxy'), 1)}`, Tăng trưởng LNST YoY `{_fmt_signed_pct(f.get('profit_growth_yoy'), 1)}`.\n"
                     f"- Lý luận mô hình: {b['rationale']}"
@@ -697,9 +1044,15 @@ class InvestmentAdvisorService:
                         "- Tin CafeF mới nhất của " + t + ": "
                         + " | ".join(f"[{n['pub_date']}] {n['title']} ({n['sentiment']})" for n in t_news)
                     )
+                t_events = self.get_corporate_events(ticker=t, limit=2)["items"]
+                if t_events:
+                    parts.append(
+                        "- Sự kiện cổ tức / tăng vốn gần nhất của " + t + ": "
+                        + " | ".join(f"[{ev['ex_date']}] {ev['raw_text']}" for ev in t_events)
+                    )
             return "\n\n".join(parts)
 
-        # 2. News-focused question
+        # 3. News-focused question
         if any(k in q_low for k in ("tin tức", "tin ", "news", "cafef", "cbtt", "sự kiện")):
             items = self.get_news_feed(ticker="ALL", limit=5)["items"]
             lines = [f"**5 tin tức / CBTT mới nhất bot thu thập từ CafeF (tính đến `{state['as_of']}`):**"]

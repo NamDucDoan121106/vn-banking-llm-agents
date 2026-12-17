@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import webbrowser
 
 from src.utils.logger import setup_logger
+from src.utils.paths import OUTPUTS_DIR
 from src.web.advisor_engine import InvestmentAdvisorService
 
 logger = setup_logger("web_server")
@@ -50,11 +51,11 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self._send_bytes(status, "application/json; charset=utf-8", body)
 
-    def _serve_file(self, file_path: Path) -> None:
+    def _serve_file(self, file_path: Path, allowed_root: Optional[Path] = None) -> None:
         try:
             resolved = file_path.resolve()
-            static_root = STATIC_DIR.resolve()
-            if not resolved.is_relative_to(static_root) or not resolved.is_file():
+            root_dir = (allowed_root or STATIC_DIR).resolve()
+            if not resolved.is_relative_to(root_dir) or not resolved.is_file():
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 return
         except OSError:
@@ -94,6 +95,27 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             self._serve_file(STATIC_DIR / "index.html")
             return
 
+        if path == "/favicon.ico":
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            return
+
+        if path == "/reports/replay":
+            self._serve_file(
+                OUTPUTS_DIR / "paper_trading" / "ai_trading_live_replay.html",
+                allowed_root=OUTPUTS_DIR / "paper_trading",
+            )
+            return
+
+        if path == "/reports/live-dashboard":
+            self._serve_file(
+                OUTPUTS_DIR / "live_bot" / "live_dashboard.html",
+                allowed_root=OUTPUTS_DIR / "live_bot",
+            )
+            return
+
         if path.startswith("/static/"):
             rel = path[len("/static/"):]
             if not rel or ".." in rel or "\\" in rel:
@@ -106,16 +128,22 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {
                 "status": "ok",
                 "as_of": svc.as_of,
+                "synced_at": svc.manifest.get("synced_at", ""),
                 "data_source_mode": svc.data_source_mode,
                 "syncing": svc.is_syncing,
+                "auto_sync": svc.get_auto_sync_status(),
             })
             return
 
         if path == "/api/state":
-            cap = qs.get("capital", ["500000000"])[0]
-            risk = qs.get("risk", ["balanced"])[0]
-            p0_flag = str(qs.get("p0", ["1"])[0]).lower() not in {"0", "false", "no"}
-            self._send_json(HTTPStatus.OK, svc.get_dashboard_state(capital_vnd=cap, risk_profile=risk, p0_guard=p0_flag))
+            try:
+                cap = qs.get("capital", ["500000000"])[0]
+                risk = qs.get("risk", ["balanced"])[0]
+                p0_flag = str(qs.get("p0", ["1"])[0]).lower() not in {"0", "false", "no"}
+                self._send_json(HTTPStatus.OK, svc.get_dashboard_state(capital_vnd=cap, risk_profile=risk, p0_guard=p0_flag))
+            except Exception as exc:
+                logger.error(f"/api/state error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải trạng thái danh mục: {exc}"})
             return
 
         if path.startswith("/api/ticker/"):
@@ -125,23 +153,53 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                 days = int(days_str)
             except ValueError:
                 days = 90
-            detail = svc.get_ticker_detail(ticker=ticker, days=days)
-            if detail is None:
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown ticker: {ticker}"})
-                return
-            self._send_json(HTTPStatus.OK, detail)
+            try:
+                detail = svc.get_ticker_detail(ticker=ticker, days=days)
+                if detail is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown ticker: {ticker}"})
+                    return
+                self._send_json(HTTPStatus.OK, detail)
+            except Exception as exc:
+                logger.error(f"/api/ticker error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải dữ liệu mã {ticker}: {exc}"})
             return
 
         if path == "/api/news":
             ticker = qs.get("ticker", ["ALL"])[0]
             query = qs.get("q", [""])[0]
             mat = qs.get("materiality", ["ALL"])[0]
+            src = qs.get("source", ["ALL"])[0]
             lim_str = qs.get("limit", ["30"])[0]
             try:
                 limit = int(lim_str)
             except ValueError:
                 limit = 30
-            self._send_json(HTTPStatus.OK, svc.get_news_feed(ticker=ticker, query=query, materiality=mat, limit=limit))
+            try:
+                self._send_json(
+                    HTTPStatus.OK,
+                    svc.get_news_feed(ticker=ticker, query=query, materiality=mat, source=src, limit=limit),
+                )
+            except Exception as exc:
+                logger.error(f"/api/news error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải tin tức: {exc}"})
+            return
+
+        if path == "/api/events":
+            ticker = qs.get("ticker", ["ALL"])[0]
+            ev_type = qs.get("type", ["ALL"])[0]
+            lim_str = qs.get("limit", ["40"])[0]
+            try:
+                limit = int(lim_str)
+            except ValueError:
+                limit = 40
+            try:
+                self._send_json(
+                    HTTPStatus.OK,
+                    svc.get_corporate_events(ticker=ticker, event_type=ev_type, limit=limit),
+                )
+            except Exception as exc:
+                logger.error(f"/api/events error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải sự kiện doanh nghiệp: {exc}"})
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Route not found: {path}"})
@@ -188,22 +246,31 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/sync":
             mode = str(body.get("mode", "online_hedge"))
-            max_news = int(body.get("max_new_news", 15) or 15)
+            raw_max = body.get("max_new_news", 15)
+            try:
+                max_news = 15 if raw_max is None or raw_max == "" else int(raw_max)
+            except (TypeError, ValueError):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Trường 'max_new_news' phải là số nguyên hợp lệ."})
+                return
             cap = body.get("capital", 500_000_000.0)
             risk = str(body.get("risk", "balanced"))
             p0_guard = bool(body.get("p0_guard", True))
             provider = str(body.get("provider", "gemini"))
             model = str(body.get("model", "gemini-3.1-flash-lite"))
-            status, payload = svc.sync_from_internet(
-                mode=mode,
-                max_new_news=max_news,
-                capital_vnd=cap,
-                risk_profile=risk,
-                p0_guard=p0_guard,
-                provider=provider,
-                model=model,
-            )
-            self._send_json(status, payload)
+            try:
+                status, payload = svc.sync_from_internet(
+                    mode=mode,
+                    max_new_news=max_news,
+                    capital_vnd=cap,
+                    risk_profile=risk,
+                    p0_guard=p0_guard,
+                    provider=provider,
+                    model=model,
+                )
+                self._send_json(status, payload)
+            except Exception as exc:
+                logger.error(f"/api/sync error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi đồng bộ dữ liệu: {exc}"})
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Route not found: {path}"})
@@ -224,9 +291,13 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8501)
     parser.add_argument("--open-browser", action="store_true")
+    parser.add_argument("--auto-sync-minutes", type=int, default=30, help="Autonomous background sync interval (minutes)")
+    parser.add_argument("--no-auto-sync", action="store_true", help="Disable autonomous background sync thread")
     args = parser.parse_args()
 
     httpd = create_web_server(host=args.host, port=args.port)
+    if not args.no_auto_sync and args.auto_sync_minutes > 0:
+        httpd.service.start_auto_sync(interval_minutes=args.auto_sync_minutes)
     url = f"http://{args.host}:{httpd.server_address[1]}"
     logger.info(f"HOSE AI Investment Advisor Web đang chạy tại: {url}")
     print(f"HOSE AI Investment Advisor Web listening on {url}", flush=True)
@@ -237,6 +308,7 @@ def main() -> None:
     except KeyboardInterrupt:
         logger.info("Đang dừng Web Server...")
     finally:
+        httpd.service.stop_auto_sync()
         httpd.server_close()
 
 
