@@ -62,6 +62,13 @@ Hệ thống kết hợp **Cross-Sectional ML Prior** với **Hội đồng 5 T�
 | **M5_SelfLearning_OnlineHedge_0Tok** | **0** | **0** | **+100.00%** | **0** | **0** | -0.0369 | **+18.90%** | **+0.641** | **-24.05%** |
 | **M6_SelfLearning_LLM_Compact** | **66** | **57,714** | **+91.81%** | **287** | **0** | **-0.0146** | +4.35% | +0.141 | -28.69% |
 
+### 2.3b. Đối chiếu Kiến trúc: Hội đồng 1 Vòng (`M5`/`M6`) vs Tranh biện Đa vòng + Tác tử Phủ quyết Rủi ro (`M7 Debate & Risk Veto`)
+Nguồn: [`outputs/tables/debate_veto_full_oos_ablation.csv`](outputs/tables/debate_veto_full_oos_ablation.csv), [`outputs/tables/debate_veto_architecture_benchmark.csv`](outputs/tables/debate_veto_architecture_benchmark.csv), [`outputs/figures/debate_veto_comparison.png`](outputs/figures/debate_veto_comparison.png)
+- **Toàn kỳ OOS 1.172 phiên (0 token, đồng chuẩn BCTC PIT 31Q):** `M5_SinglePass_rule` đạt `+43.49%` (Sharpe `+0.377`, MaxDD `-31.34%`); chuyển sang `M7_Debate_R1_Veto_rule` nâng `mean_rank_ic` lên **`+0.0148`** và giảm MaxDD xuống mức thấp nhất **`-29.19%`** nhờ tỷ lệ phủ quyết **`6.50%`**, nhưng tổng lợi suất giảm còn `+10.15%` do bộ lọc rủi ro bảo thủ loại bớt các lệnh bắt nhịp hồi.
+- **Cửa sổ Live LLM 60 kỳ (`gemini-3.1-flash-lite`, `0` rò rỉ mã cổ phiếu thật):**
+  - `M7_Debate_R1_Veto_LLM` (3 calls/kỳ = `180` calls, `182,729` tokens, `3,045.5` tok/kỳ, `970 VND`, veto `13.81%`): hạ MaxDD từ `-36.75%` (No-Veto) xuống `-32.46%` (lợi suất `-12.24%`).
+  - `M7_Debate_R2_Veto_LLM` (2 vòng phản biện + LLM Risk Officer = `360` calls, `366,189` tokens, `6,103.1` tok/kỳ, `1,947 VND`, veto `57.14%`): đạt mức kiểm soát sụt giảm sâu tốt nhất nhóm LLM (**MaxDD `-27.20%`** vs `-27.85%` của `M5_llm_v2_pit31`, `mean_rank_ic` cải thiện từ `-0.0856` lên `-0.0567`), nhưng tiêu tốn gấp **6.3x token** so với Single-Pass Compact `M6` (`961.9` tok/kỳ) và bị pha loãng lợi suất (`-10.15%`) khi phủ quyết quá dày.
+
 ### 2.4. Tài khoản Giả lập 500 Triệu VND & Sổ lệnh Thực tế HOSE
 Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper_trading/account_comparison_500m_vnd.csv) & [`outputs/tables/hose_lob_execution_stress_test.csv`](outputs/tables/hose_lob_execution_stress_test.csv)
 - **Tài khoản 500M VND qua Sổ lệnh HOSE (Lô 100, T+2.5, 60 kỳ):**
@@ -76,7 +83,7 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 
 ### Điểm mạnh đã đạt được
 1. **Đúng 100% tinh thần tên đề tài BM02:** Đã triển khai đầy đủ kiến trúc 5 tác tử + ML Prior + PIT BCTC + PIT Tin tức + Sổ lệnh HOSE + Bot tự học nhân quả + Bot thời gian thực, không gian lận p-hacking.
-2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 117/117 unit tests vượt qua.
+2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 123/123 unit tests vượt qua.
 3. **Chi phí cực thấp & khả năng chịu tải thật:** `M6` chỉ tốn ~`287 VND` cho 60 chu kỳ lịch sử (`~4.6 VND/ngày` ở chế độ live); `OnlineHedge` chạy hoàn toàn 0 token nhưng cho Sharpe `+0.641` trên cửa sổ 60 kỳ và `+34.55%` trên toàn kỳ OOS.
 
 ### Hạn chế thực nghiệm cần nêu thẳng khi bảo vệ NCKH
@@ -97,13 +104,13 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 4. **Hạn mức API an toàn:** Các lệnh `--mode llm` đã có sẵn **SHA-256 Disk Cache** và cơ chế dừng an toàn khi chạm giới hạn quota (`LLMQuotaExhaustedError`), tự động fallback về `OnlineHedge (0 token)` ở bot thời gian thực.
 5. **Luôn dùng Python trong `.venv`:** Thực thi bằng `.\.venv\Scripts\python.exe` để tránh xung đột thư viện hệ thống.
 
-### 4.2. Bước 1 — Kiểm tra Môi trường & 117 Unit Tests (Bắt buộc trước mọi bước)
+### 4.2. Bước 1 — Kiểm tra Môi trường & 123 Unit Tests (Bắt buộc trước mọi bước)
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m src.utils.check_env
 .\.venv\Scripts\python.exe -m pytest -q
 ```
-> Kết quả mong đợi: `117 passed`.
+> Kết quả mong đợi: `123 passed`.
 
 ### 4.3. Bước 2 — Tái lập Toàn bộ Nghiên cứu Offline (0 Token / 0 VND)
 Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp:
@@ -128,8 +135,9 @@ Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp
 .\.venv\Scripts\python.exe -m src.exchange.lob_bot_experiment
 .\.venv\Scripts\python.exe -m src.experiments.paper_trading_eval --capital 500000000 --max-dates 60
 
-# 6. Bot Tu hoc Nhan qua 0-token (OnlineHedge) & Tong hop Bao cao BM02
+# 6. Bot Tu hoc Nhan qua 0-token (OnlineHedge), Debate+Veto Rule & Tong hop Bao cao BM02
 .\.venv\Scripts\python.exe -m src.experiments.self_learning --offline-only
+.\.venv\Scripts\python.exe -m src.experiments.debate_veto_benchmark --offline-only
 .\.venv\Scripts\python.exe -m src.reporting.build_final_report
 ```
 
@@ -141,6 +149,9 @@ Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp
 
 # Chay du 60 ky OOS cho M6 Self-Learning (~287 VND neu khong co cache)
 .\.venv\Scripts\python.exe -m src.experiments.self_learning --provider gemini --model gemini-3.1-flash-lite --max-dates 60
+
+# Doi chieu Single-Pass vs Multi-Round Debate + Risk Veto (R1 + R2)
+.\.venv\Scripts\python.exe -m src.experiments.debate_veto_benchmark --provider gemini --model gemini-3.1-flash-lite --max-dates 60 --run-r2
 
 # Kiem toan Hallucination, Ro ri ma & Chan doan xep hang LLM vs Rule
 .\.venv\Scripts\python.exe -m src.reporting.llm_audit

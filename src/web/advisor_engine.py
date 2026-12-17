@@ -18,8 +18,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from src.agents.debate_veto import DebateVetoOrchestrator
 from src.agents.orchestrator import allocate_weights_with_hysteresis
-from src.agents.schemas import MultiAgentSnapshot
+from src.agents.schemas import DebateVetoTrace, MultiAgentSnapshot
 from src.agents.self_learning_bot import SelfLearningHOSEBot
 from src.exchange.order_book import round_to_hose_lot
 from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
@@ -306,6 +307,7 @@ class InvestmentAdvisorService:
         self.data_source_mode: str = "live"
         self.latest_panel: pd.DataFrame = pd.DataFrame()
         self.base_snapshots: List[MultiAgentSnapshot] = []
+        self.debate_traces: Dict[str, DebateVetoTrace] = {}
         self.playbook_rules: List[str] = []
         self.live_rationales: Dict[str, str] = {}
         self.as_of: str = ""
@@ -479,6 +481,20 @@ class InvestmentAdvisorService:
                 fundamental_df=self.fund_df,
                 news_df=self.news_df,
             )
+            debate_orch = DebateVetoOrchestrator(
+                mode="rule",
+                n_rounds=2,
+                enable_veto=True,
+                anonymize_tickers=True,
+                event_study_priors=ev_priors or None,
+            )
+            _, d_traces = debate_orch.evaluate_day(
+                day_panel=self.latest_panel,
+                fundamental_df=self.fund_df,
+                news_df=self.news_df,
+                ml_prior_col="pred_ML_Logistic",
+            )
+            self.debate_traces = {tr.ticker: tr for tr in d_traces}
             self.playbook_rules = list(bot.memory.playbook_rules)
             self.as_of = self.base_snapshots[0].as_of if self.base_snapshots else ""
             self.live_rationales = _extract_brief_rationales(
@@ -533,6 +549,7 @@ class InvestmentAdvisorService:
 
         with self._lock:
             snaps = list(self.base_snapshots)
+            debate_map = dict(self.debate_traces)
             latest_panel = self.latest_panel.copy()
             fund_map = self._latest_fundamental_by_ticker()
             manifest = dict(self.manifest)
@@ -599,6 +616,28 @@ class InvestmentAdvisorService:
 
             f_info = fund_map.get(t, {})
             rat = _build_vietnamese_rationale(s, row, f_info)
+            tr = debate_map.get(t)
+            dv_payload: Optional[Dict[str, Any]] = None
+            if tr is not None and tr.bull_arguments and tr.bear_arguments:
+                b_last = tr.bull_arguments[-1]
+                s_last = tr.bear_arguments[-1]
+                dv_payload = {
+                    "n_rounds": tr.n_rounds,
+                    "bull_conviction": round(float(b_last.conviction), 3),
+                    "bull_thesis": b_last.thesis,
+                    "bull_points": list(b_last.key_points),
+                    "bear_conviction": round(float(s_last.conviction), 3),
+                    "bear_thesis": s_last.thesis,
+                    "bear_points": list(s_last.key_points),
+                    "debate_spread": round(float(tr.debate_spread), 3),
+                    "veto_triggered": bool(tr.risk_veto.veto_triggered),
+                    "veto_severity": tr.risk_veto.severity,
+                    "veto_rules": list(tr.risk_veto.triggered_rules),
+                    "veto_rationale": tr.risk_veto.rationale,
+                    "original_action": tr.risk_veto.original_action,
+                    "final_action": tr.risk_veto.final_action,
+                    "exposure_multiplier": round(float(tr.risk_veto.exposure_multiplier), 2),
+                }
 
             banks.append({
                 "ticker": t,
@@ -625,6 +664,7 @@ class InvestmentAdvisorService:
                 "est_order_vnd": round(est_val, 0),
                 "recent_news_14d": news_cnt_by_t.get(t, 0),
                 "fundamental": f_info,
+                "debate_veto": dv_payload,
                 "rationale": rat,
             })
 

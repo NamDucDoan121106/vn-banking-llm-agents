@@ -1,6 +1,6 @@
 # BÁO CÁO TỔNG HỢP KẾT QUẢ NGHIÊN CỨU KHOA HỌC (ĐỀ CƯƠNG BM02)
 
-- **Thời điểm tổng hợp:** `2026-12-16 19:31:54`
+- **Thời điểm tổng hợp:** `2026-12-17 21:11:47`
 - **Đề tài:** *Ứng dụng mô hình ngôn ngữ lớn (LLM) và hệ thống đa tác tử (Multi-agents) hỗ trợ ra quyết định tham khảo trong phân tích tài chính và giao dịch chứng khoán.*
 - **Phạm vi cổ phiếu:** 7 ngân hàng niêm yết trên HOSE (`VCB, BID, CTG, MBB, ACB, TCB, VPB`) giai đoạn `2020-01-02` → `2026-09-30`.
 
@@ -261,6 +261,33 @@
 | M5_SelfLearning_OnlineHedge_0Tok | 0 | 0 | 0.0 | +100.00 | 0 | 0 | -0.0369 | +0.0700% | +18.90% | +0.641 | -24.05% | 160 |
 | M6_SelfLearning_LLM_Compact | 66 | 57714 | 961.9 | +91.81 | 287 | 0 | -0.0146 | +0.0200% | +4.35% | +0.141 | -28.69% | 205 |
 
+### 6.5. So sánh Kiến trúc Đa tác tử: Hội đồng 1 Vòng (Single-Pass) vs Tranh biện Đa vòng Phản biện + Tác tử Phủ quyết Rủi ro (`M7 Debate & Risk Veto`)
+#### 6.5a. Ablation Kiến trúc Toàn kỳ OOS (1.172 phiên, 0 Token — Tách riêng tác động của Debate vs Risk Veto)
+| variant | architecture | n_rounds | veto_enabled | veto_rate_pct | hard_veto_rate_pct | mean_rank_ic | total_return | sharpe_ratio | sortino_ratio | max_drawdown | n_executed_trades | total_costs_pct |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| M5_SinglePass_rule | Single-Pass Council | 0 | False | 0.00 | 0.00 | +0.0116 | +43.49% | +0.377 | +0.543 | -31.34% | 549 | 29.61% |
+| M7_Debate_R1_NoVeto_rule | Multi-Agent Debate (No Veto) | 1 | False | 0.00 | 0.00 | +0.0107 | +18.53% | +0.121 | +0.172 | -33.00% | 552 | 27.15% |
+| M7_Debate_R1_Veto_rule | Debate + Risk Veto | 1 | True | 6.50 | 2.49 | +0.0148 | +10.15% | +0.012 | +0.017 | -29.19% | 544 | 25.83% |
+| M7_Debate_R2_Veto_rule | Debate R2 + Risk Veto | 2 | True | 6.38 | 2.37 | +0.0139 | +10.11% | +0.012 | +0.016 | -29.22% | 542 | 25.81% |
+
+#### 6.5b. Đối chiếu Single-Pass (`M5`/`M6`) vs Tranh biện Đa vòng + Veto (`M7`) trên Cửa sổ 60 kỳ OOS (Hiệu quả vs Chi phí Token)
+| variant | n_rounds | veto_enabled | veto_rate_pct | api_calls | total_tokens | tokens_per_date | est_cost_vnd | n_real_ticker_leaks | mean_rank_ic | total_return | sharpe_ratio | max_drawdown | n_executed_trades |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| M5_SinglePass_rule | 0 | False | 0.00 | 0 | 0 | 0.0 | 0 | 0 | -0.0702 | +3.97% | +0.128 | -31.34% | 164 |
+| M5_SinglePass_LLM_v2_pit31 | 0 | False | 0.00 | 211 | 705089 | 11,751.5 | 3,318 | 0 | -0.0344 | +9.84% | +0.333 | -27.85% | 166 |
+| M6_SelfLearning_LLM_Compact | 0 | False | 0.00 | 66 | 57714 | 961.9 | 287 | 0 | -0.0146 | +4.35% | +0.141 | -28.69% | 205 |
+| M5_SelfLearning_OnlineHedge_0Tok | 0 | False | 0.00 | 0 | 0 | 0.0 | 0 | 0 | -0.0369 | +18.90% | +0.641 | -24.05% | 160 |
+| M7_Debate_R1_NoVeto_rule | 1 | False | 0.00 | 0 | 0 | 0.0 | 0 | 0 | -0.0720 | +1.51% | +0.041 | -33.00% | 169 |
+| M7_Debate_R1_Veto_rule | 1 | True | 7.38 | 0 | 0 | 0.0 | 0 | 0 | -0.0751 | -1.21% | -0.099 | -29.19% | 165 |
+| M7_Debate_R2_Veto_rule | 2 | True | 7.14 | 0 | 0 | 0.0 | 0 | 0 | -0.0775 | -1.25% | -0.101 | -29.22% | 166 |
+| M7_Debate_R1_NoVeto_LLM | 1 | False | 0.00 | 180 | 182729 | 3,045.5 | 970 | 0 | -0.0856 | -13.87% | -0.621 | -36.75% | 196 |
+| M7_Debate_R1_Veto_LLM | 1 | True | 13.81 | 180 | 182729 | 3,045.5 | 970 | 0 | -0.0634 | -12.24% | -0.656 | -32.46% | 188 |
+| M7_Debate_R2_NoVeto_LLM | 2 | False | 0.00 | 300 | 305158 | 5,086.0 | 1,622 | 0 | -0.0734 | -9.48% | -0.436 | -34.47% | 180 |
+| M7_Debate_R2_Veto_LLM | 2 | True | 57.14 | 360 | 366189 | 6,103.1 | 1,947 | 0 | -0.0567 | -10.15% | -0.752 | -27.20% | 155 |
+
+- **Đánh đổi Kiến trúc (Architecture vs Token Cost):** Mỗi vòng tranh biện phản biện (`BullAgent` vs `BearAgent`) làm tăng số lần gọi LLM từ `1–3.5 calls/phiên` (Single-Pass `M6`/`M5`) lên `3 calls/phiên` (Debate 1 vòng + Deterministic Veto) và `6 calls/phiên` (Debate 2 vòng + LLM Risk Officer), giúp định lượng rõ ràng hiệu quả biên của việc thêm phản biện đa vòng so với chi phí token.
+- **Vai trò Tác tử Phủ quyết Rủi ro (`RiskComplianceVetoAgent`):** Lớp kiểm duyệt độc lập sau Judge chặn các quyết định mua đuổi quá mua (`RSI >= 72, z5 >= 1.1`) hoặc mua trong chế độ `BEAR_STRESS`, qua đó kiểm soát rủi ro sụt giảm danh mục mà vẫn giữ nguyên `0` ca rò rỉ mã cổ phiếu thật (`BANK_1..BANK_7`).
+
 ---
 
 ## 7. Kiểm định Hạn chế LLM, Rò rỉ Dữ liệu, Chi phí & Hướng phát triển (Mục 6 Đề cương BM02)
@@ -361,5 +388,5 @@
 ---
 
 ## 9. Phụ lục — Danh mục Bảng biểu & Biểu đồ Đã kiểm chứng
-- **Bảng kết quả (`outputs/tables/`):** `agent_component_ablation.csv`, `bm02_3class_classification_metrics.csv`, `bm02_event_study_integration_ablation.csv`, `bm02_val2025_vs_test2026_split.csv`, `cost_sensitivity_summary.csv`, `event_study_bctc_disclosures.csv`, `event_study_structured_news_events.csv`, `event_study_structured_news_summary.csv`, `event_study_summary.csv`, `hose_lob_execution_stress_test.csv`, `live_llm_topk_apples_to_apples.csv`, `live_llm_vs_rule_rank_diagnostics.csv`, `llm_limitations_audit.csv`, `lob_microstructure_bot_benchmark.csv`, `multi_agent_ablation_metrics.csv`, `multi_agent_decisions_m5.csv`, `multi_agent_decisions_m5_llm.csv`, `multi_agent_decisions_m5_llm_v2.csv`, `multi_agent_decisions_m5_llm_v2_pit31.csv`, `multi_agent_decisions_m6_self_learning.csv`, `multi_agent_live_llm_benchmark.csv`, `multi_agent_live_llm_v2_benchmark.csv`, `multi_agent_live_llm_v2_pit31_benchmark.csv`, `p0_calibration_pre2026.csv`, `p0_oos_validation_comparison.csv`, `p0_paper_trading_500m_before_after.csv`, `p0_regime_attribution_before_after.csv`, `regime_attribution_summary.csv`, `self_learning_token_efficiency_benchmark.csv`, `self_learning_weight_evolution.csv`, `statistical_significance_summary.csv`, `topk_sensitivity_summary.csv`, `track_a_baseline_metrics.csv`, `track_a_fold_summary.csv`, `track_b_fundamental_ablation.csv`
-- **Biểu đồ nghiên cứu (`outputs/figures/`):** `agent_component_ablation.png`, `event_study_car.png`, `hose_lob_execution_demo.png`, `lob_microstructure_bot_demo.png`, `multi_agent_ablation_curves.png`, `multi_agent_live_llm_curves.png`, `multi_agent_live_llm_v2_curves.png`, `multi_agent_live_llm_v2_pit31_curves.png`, `news_coverage_heatmap.png`, `news_research_coverage_heatmap.png`, `p0_optimization_before_after.png`, `paper_trading_500m_dashboard.png`, `self_learning_bot_analysis.png`, `track_a_drawdowns.png`, `track_a_equity_curves.png`
+- **Bảng kết quả (`outputs/tables/`):** `agent_component_ablation.csv`, `bm02_3class_classification_metrics.csv`, `bm02_event_study_integration_ablation.csv`, `bm02_val2025_vs_test2026_split.csv`, `cost_sensitivity_summary.csv`, `debate_veto_architecture_benchmark.csv`, `debate_veto_full_oos_ablation.csv`, `event_study_bctc_disclosures.csv`, `event_study_structured_news_events.csv`, `event_study_structured_news_summary.csv`, `event_study_summary.csv`, `hose_lob_execution_stress_test.csv`, `live_llm_topk_apples_to_apples.csv`, `live_llm_vs_rule_rank_diagnostics.csv`, `llm_limitations_audit.csv`, `lob_microstructure_bot_benchmark.csv`, `multi_agent_ablation_metrics.csv`, `multi_agent_decisions_m5.csv`, `multi_agent_decisions_m5_llm.csv`, `multi_agent_decisions_m5_llm_v2.csv`, `multi_agent_decisions_m5_llm_v2_pit31.csv`, `multi_agent_decisions_m6_self_learning.csv`, `multi_agent_decisions_m7_debate_r1_llm.csv`, `multi_agent_decisions_m7_debate_r2_llm.csv`, `multi_agent_live_llm_benchmark.csv`, `multi_agent_live_llm_v2_benchmark.csv`, `multi_agent_live_llm_v2_pit31_benchmark.csv`, `p0_calibration_pre2026.csv`, `p0_oos_validation_comparison.csv`, `p0_paper_trading_500m_before_after.csv`, `p0_regime_attribution_before_after.csv`, `regime_attribution_summary.csv`, `self_learning_token_efficiency_benchmark.csv`, `self_learning_weight_evolution.csv`, `statistical_significance_summary.csv`, `topk_sensitivity_summary.csv`, `track_a_baseline_metrics.csv`, `track_a_fold_summary.csv`, `track_b_fundamental_ablation.csv`
+- **Biểu đồ nghiên cứu (`outputs/figures/`):** `agent_component_ablation.png`, `debate_veto_comparison.png`, `event_study_car.png`, `hose_lob_execution_demo.png`, `lob_microstructure_bot_demo.png`, `multi_agent_ablation_curves.png`, `multi_agent_live_llm_curves.png`, `multi_agent_live_llm_v2_curves.png`, `multi_agent_live_llm_v2_pit31_curves.png`, `news_coverage_heatmap.png`, `news_research_coverage_heatmap.png`, `p0_optimization_before_after.png`, `paper_trading_500m_dashboard.png`, `self_learning_bot_analysis.png`, `track_a_drawdowns.png`, `track_a_equity_curves.png`

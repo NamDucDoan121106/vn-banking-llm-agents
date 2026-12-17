@@ -53,6 +53,7 @@ const els = {
   detailActionBadge: document.getElementById("detailActionBadge"),
   agentBars: document.getElementById("agentBars"),
   detailRationale: document.getElementById("detailRationale"),
+  detailDebateVeto: document.getElementById("detailDebateVeto"),
   detailTickerNews: document.getElementById("detailTickerNews"),
   newsTickerFilter: document.getElementById("newsTickerFilter"),
   newsSourceFilter: document.getElementById("newsSourceFilter"),
@@ -509,6 +510,38 @@ function renderAgentDetails(bank, detail) {
       </div>
     `;
   }).join("");
+
+  const dv = bank.debate_veto;
+  if (els.detailDebateVeto) {
+    if (dv) {
+      const bullPct = Math.round(Number(dv.bull_conviction || 0) * 100);
+      const bearPct = Math.round(Number(dv.bear_conviction || 0) * 100);
+      const vetoCls = dv.veto_severity === "HARD_VETO"
+        ? "veto-hard"
+        : (dv.veto_severity === "SOFT_HAIRCUT" ? "veto-haircut" : "veto-ok");
+      const vetoTitle = dv.veto_severity === "HARD_VETO"
+        ? "PHỦ QUYẾT RỦI RO (HARD VETO)"
+        : (dv.veto_severity === "SOFT_HAIRCUT" ? "CẢNH BÁO GIẢM TỶ TRỌNG" : "KIỂM DUYỆT AN TOÀN (OK)");
+      els.detailDebateVeto.innerHTML = `
+        <h3>Tranh biện Bull vs Bear (${dv.n_rounds || 2} vòng) &amp; Kiểm duyệt Veto</h3>
+        <div class="debate-cols">
+          <div class="debate-card debate-bull">
+            <div class="debate-card-head"><span class="pos">Phe Mua (Bull)</span><span>${bullPct}%</span></div>
+            <p>${esc(dv.bull_thesis || "")}</p>
+          </div>
+          <div class="debate-card debate-bear">
+            <div class="debate-card-head"><span class="neg">Phe Bán / Rủi ro (Bear)</span><span>${bearPct}%</span></div>
+            <p>${esc(dv.bear_thesis || "")}</p>
+          </div>
+        </div>
+        <div class="veto-banner ${vetoCls}">
+          <strong>${vetoTitle}:</strong> ${esc(dv.veto_rationale || "")}
+        </div>
+      `;
+    } else {
+      els.detailDebateVeto.innerHTML = "";
+    }
+  }
 
   const tNews = detail.news || [];
   els.detailTickerNews.innerHTML = tNews.length

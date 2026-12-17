@@ -485,6 +485,62 @@ def build_final_bm02_report(
             "",
         ])
 
+    dv_full_p = t_dir / "debate_veto_full_oos_ablation.csv"
+    dv_bench_p = t_dir / "debate_veto_architecture_benchmark.csv"
+    if dv_full_p.is_file() or dv_bench_p.is_file():
+        sections.extend([
+            "### 6.5. So sánh Kiến trúc Đa tác tử: Hội đồng 1 Vòng (Single-Pass) vs Tranh biện Đa vòng Phản biện + Tác tử Phủ quyết Rủi ro (`M7 Debate & Risk Veto`)",
+        ])
+    if dv_full_p.is_file():
+        dvf = pd.read_csv(dv_full_p)
+        sections.extend([
+            "#### 6.5a. Ablation Kiến trúc Toàn kỳ OOS (1.172 phiên, 0 Token — Tách riêng tác động của Debate vs Risk Veto)",
+            _df_to_md(
+                _select_cols(dvf, [
+                    "variant", "architecture", "n_rounds", "veto_enabled", "veto_rate_pct",
+                    "hard_veto_rate_pct", "mean_rank_ic", "total_return", "sharpe_ratio",
+                    "sortino_ratio", "max_drawdown", "n_executed_trades", "total_costs_pct",
+                ]),
+                {
+                    "veto_rate_pct": ".2f",
+                    "hard_veto_rate_pct": ".2f",
+                    "mean_rank_ic": "+.4f",
+                    "total_return": "+.2%",
+                    "sharpe_ratio": "+.3f",
+                    "sortino_ratio": "+.3f",
+                    "max_drawdown": "+.2%",
+                    "total_costs_pct": ".2%",
+                },
+            ),
+            "",
+        ])
+    if dv_bench_p.is_file():
+        dvb = pd.read_csv(dv_bench_p)
+        sections.extend([
+            "#### 6.5b. Đối chiếu Single-Pass (`M5`/`M6`) vs Tranh biện Đa vòng + Veto (`M7`) trên Cửa sổ 60 kỳ OOS (Hiệu quả vs Chi phí Token)",
+            _df_to_md(
+                _select_cols(dvb, [
+                    "variant", "n_rounds", "veto_enabled", "veto_rate_pct",
+                    "api_calls", "total_tokens", "tokens_per_date", "est_cost_vnd",
+                    "n_real_ticker_leaks", "mean_rank_ic", "total_return",
+                    "sharpe_ratio", "max_drawdown", "n_executed_trades",
+                ]),
+                {
+                    "veto_rate_pct": ".2f",
+                    "tokens_per_date": ",.1f",
+                    "est_cost_vnd": ",.0f",
+                    "mean_rank_ic": "+.4f",
+                    "total_return": "+.2%",
+                    "sharpe_ratio": "+.3f",
+                    "max_drawdown": "+.2%",
+                },
+            ),
+            "",
+            "- **Đánh đổi Kiến trúc (Architecture vs Token Cost):** Mỗi vòng tranh biện phản biện (`BullAgent` vs `BearAgent`) làm tăng số lần gọi LLM từ `1–3.5 calls/phiên` (Single-Pass `M6`/`M5`) lên `3 calls/phiên` (Debate 1 vòng + Deterministic Veto) và `6 calls/phiên` (Debate 2 vòng + LLM Risk Officer), giúp định lượng rõ ràng hiệu quả biên của việc thêm phản biện đa vòng so với chi phí token.",
+            "- **Vai trò Tác tử Phủ quyết Rủi ro (`RiskComplianceVetoAgent`):** Lớp kiểm duyệt độc lập sau Judge chặn các quyết định mua đuổi quá mua (`RSI >= 72, z5 >= 1.1`) hoặc mua trong chế độ `BEAR_STRESS`, qua đó kiểm soát rủi ro sụt giảm danh mục mà vẫn giữ nguyên `0` ca rò rỉ mã cổ phiếu thật (`BANK_1..BANK_7`).",
+            "",
+        ])
+
     audit_p = t_dir / "llm_limitations_audit.csv"
     sections.extend([
         "---",
