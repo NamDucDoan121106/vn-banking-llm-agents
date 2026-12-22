@@ -17,5 +17,5 @@ seaborn>=0.12.0
 tqdm>=4.65.0
 pypdf>=4.0.0
 vnstock>=5.0.0,<6.0.0
-anthropic>=0.20.0
-google-generativeai>=0.5.0
+# Lưu ý: Gemini/OpenAI/Anthropic/Ollama trong src/llm/client.py gọi trực tiếp qua REST `requests`,
+# không cần cài SDK nặng (google-generativeai / anthropic) giúp tiết kiệm ~200 MB môi trường.
