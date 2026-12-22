@@ -5,22 +5,30 @@
 **Đề tài chuẩn BM02:** *Ứng dụng mô hình ngôn ngữ lớn (LLM) và hệ thống đa tác tử (Multi-agents) hỗ trợ ra quyết định tham khảo trong phân tích tài chính và giao dịch chứng khoán.*  
 **Danh mục nghiên cứu:** 7 ngân hàng niêm yết sàn HOSE (`VCB, BID, CTG, MBB, ACB, TCB, VPB`) + chỉ số tham chiếu `VN-Index`  
 **Tập dữ liệu nghiên cứu đóng băng (BM02):** `2020-01-02` → `2026-09-30` (1.681 phiên, 11.762 quan sát OHLCV, 5.643 tin tức PIT sau lọc CW, 56 quý BCTC chuẩn hóa V12 / 31 quý xác minh ngày công bố IR).  
-**Phân vùng Real-Time tách biệt (`data/live/`, `outputs/live_bot/`):** Bot tự động cập nhật dữ liệu OHLCV, Tin tức CafeF & BCTC theo thời gian thực mà không làm thay đổi dữ liệu nghiên cứu gốc.
+**Phân vùng Real-Time tách biệt (`data/live/`, `outputs/live_bot/`):** Bot tự động thu thập đa nguồn mỗi 30 phút (CafeF OHLCV/CBTT/RSS, Vietstock RSS, VnExpress RSS, BCTC 27 quý `2020-Q1 → 2026-Q3` với `189/189` kỳ PIT & `160` sự kiện cổ tức/tăng vốn) mà **không làm thay đổi** dữ liệu nghiên cứu gốc.
 
 ---
 
-## 1. Kiến trúc Hệ thống & Kỷ luật Chống Rò rỉ (Zero Look-Ahead)
+## 1. Tổng Quan Những Gì Đã Xây Dựng & Kiến Trúc Hệ Thống
 
-Hệ thống kết hợp **Cross-Sectional ML Prior** với **Hội đồng 5 Tác tử chuyên biệt** (`TechnicalAgent`, `FundamentalAgent`, `NewsSentimentAgent`, `RegimeAgent`, `PortfolioJudgeAgent`), chạy trên bộ khớp lệnh vi cấu trúc sàn **HOSE**:
+Hệ thống kết hợp **Cross-Sectional ML Prior** với **Hội đồng Đa Tác Tử chuyên biệt** (`TechnicalAgent`, `FundamentalAgent`, `NewsSentimentAgent`, `RegimeAgent`, `PortfolioJudgeAgent`), mở rộng thêm **Bot Tự học Nhân quả (`M6`)**, **Kiến trúc Tranh biện Đa vòng Bull/Bear + Phủ quyết Rủi ro (`M7`)**, bộ khớp lệnh vi cấu trúc sàn **HOSE**, và **Web App Tư vấn Đầu tư AI thời gian thực**:
 
 1. **Đồng bộ thời gian nghiêm ngặt (`AFTER_MARKET_CLOSE_T`)**: Mọi tín hiệu cuối phiên $t$ (tin tức lọc `published_at <= 16:00:00+07:00`, BCTC khả dụng chặt từ `session > publication_date`) chỉ được khớp lệnh tại giá mở cửa phiên kế tiếp `Open[t+1]`.
 2. **Purged Walk-Forward Validation**: 10 folds mở rộng (`2022-01-13` → `2026-09-30`, 1.172 phiên Out-of-Sample), tự động purge `horizon = 5` phiên giữa Train và Test (`assert_labels_no_overlap`). Phân tách chuẩn BM02: `Train (2020–2024)` / `Val (2025)` / `Test (01–09/2026)`.
 3. **Mô phỏng Sổ lệnh & Vi cấu trúc sàn HOSE (`src/exchange/`)**:
    - Long-only, thanh toán **T+2.5** (`min_holding_sessions = 3`), lô chẵn 100 cổ phiếu, bước giá HOSE (`10 / 50 / 100 VND`), biên độ `±7%` khóa trần/sàn.
    - Cơ sở `50 bps` khứ hồi (mua `15 bps` + bán `25 bps` gồm thuế `0.10%` + trượt giá `5 bps`/chiều) và kiểm định tải trọng trên **Limit Order Book (LOB)** từ `1 tỷ → 50 tỷ VND`.
-4. **Bot Tự học Nhân quả & Tối ưu Token (`M6`)**:
+4. **Bot Tự học Nhân quả & Tối ưu Token (`M6` — `src/agents/self_learning_bot.py`)**:
    - `OnlineRegimeHedgeLearner` (`0 token`): Cập nhật trọng số tác tử theo từng chế độ thị trường chỉ khi lệnh trước đã tất toán (`settle_date <= as_of`).
    - `SelfLearningHOSEBot`: Ẩn danh hóa `BANK_1..BANK_7` (`0` ca rò rỉ tên mã thật), nén prompt dạng bảng chuẩn hóa giúp giảm **91.81% token** (`961.9` tokens/phiên tái cân bằng).
+5. **Kiến trúc Tranh biện Đa vòng & Tác tử Phủ quyết Rủi ro (`M7` — `src/agents/debate_veto.py`)**:
+   - `BullAgent` (Phe Mua) vs `BearAgent` (Phe Bán/Phản biện Rủi ro) tranh biện 1–2 vòng phản biện chéo trước khi `DebateJudgeAgent` ra phán quyết sơ bộ.
+   - `RiskComplianceVetoAgent` kiểm duyệt độc lập sau Judge theo 6 quy tắc an toàn HOSE/BM02 (chặn mua trong `BEAR_STRESS` yếu, mua đuổi quá mua `RSI >= 72 & z5 >= 1.1`, tin tiêu cực mạnh, biến động cực cao, tranh biện giằng co cao, thiếu BCTC PIT khi thị trường biến động) kết hợp tùy chọn `LLM Risk Officer` (không thể vô hiệu hóa `HARD_VETO`).
+6. **Thu thập Đa nguồn Tự động & Web App Tư vấn Đầu tư AI (`src/live/`, `src/web/`)**:
+   - Bộ thu thập tự chạy nền định kỳ (mặc định 30 phút/lần) tổng hợp giá OHLCV, tin tức đa nguồn (`CafeF CBTT/RSS`, `Vietstock RSS`, `VnExpress RSS`, gắn nhãn cảm xúc tiếng Việt 0-token), lịch sử BCTC 27 quý (`2020-Q1 → 2026-Q3`) và lịch sử cổ tức/tăng vốn (`160` sự kiện).
+   - Giao diện Web App 100% tiếng Việt: thanh tỷ trọng phân bổ theo vốn & khẩu vị rủi ro (`P0 Vol-Target Guard`), biểu đồ tương tác `30P/60P/90P/180P`, phân rã 5 tác tử, **khung Tranh biện Bull vs Bear & Kiểm duyệt Veto trực tiếp**, tab BCTC 2020–2026 & Sự kiện quyền, cùng **Chatbot AI thu gọn góc màn hình** (Gemini LLM + tự động fallback 0-token).
+7. **Tối ưu gọn nhẹ & Kiểm thử tự động (`123/123` unit tests)**:
+   - Giao tiếp Gemini/OpenAI/Anthropic/Ollama trực tiếp qua REST `requests` (không cần cài các SDK nặng trong `requirements.txt`), kèm SHA-256 Disk Cache và cơ chế dừng sớm khi hết quota (`LLMQuotaExhaustedError`).
 
 ---
 
@@ -104,15 +112,26 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 4. **Hạn mức API an toàn:** Các lệnh `--mode llm` đã có sẵn **SHA-256 Disk Cache** và cơ chế dừng an toàn khi chạm giới hạn quota (`LLMQuotaExhaustedError`), tự động fallback về `OnlineHedge (0 token)` ở bot thời gian thực.
 5. **Luôn dùng Python trong `.venv`:** Thực thi bằng `.\.venv\Scripts\python.exe` để tránh xung đột thư viện hệ thống.
 
-### 4.2. Bước 1 — Kiểm tra Môi trường & 123 Unit Tests (Bắt buộc trước mọi bước)
+### 4.2. Bước 0 — Cài đặt Môi trường (Chỉ chạy 1 lần khi clone mới)
+```powershell
+git clone https://github.com/NamDucDoan121106/vn-banking-llm-agents.git
+cd vn-banking-llm-agents
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+# Mở .env và điền GEMINI_API_KEY (tùy chọn; có thể chạy 100% chế độ 0-token không cần API key)
+```
+
+### 4.3. Bước 1 — Kiểm tra Môi trường & 123 Unit Tests (Bắt buộc trước mọi bước)
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m src.utils.check_env
 .\.venv\Scripts\python.exe -m pytest -q
 ```
-> Kết quả mong đợi: `123 passed`.
+> Kết quả mong đợi: `No broken requirements found.` và `123 passed`.
 
-### 4.3. Bước 2 — Tái lập Toàn bộ Nghiên cứu Offline (0 Token / 0 VND)
+### 4.4. Bước 2 — Tái lập Toàn bộ Nghiên cứu Offline (0 Token / 0 VND)
 Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp:
 ```powershell
 # 1. Track A: Walk-Forward ML Baselines (Ridge, Logistic, HistGB, XGBoost, MLP)
@@ -141,7 +160,7 @@ Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp
 .\.venv\Scripts\python.exe -m src.reporting.build_final_report
 ```
 
-### 4.4. Bước 3 — Chạy Live LLM & Bot Tự học Nén Token (`--mode llm`)
+### 4.5. Bước 3 — Chạy Live LLM, Bot Tự học (`M6`) & Tranh biện Đa vòng (`M7`) (`--mode llm`)
 *(Yêu cầu đã điền `GEMINI_API_KEY` trong `.env` hoặc chạy `ollama serve` cục bộ)*
 ```powershell
 # Chay thu nghiem an toan 5 ky truoc (doc cache SHA-256 neu da chay)
@@ -158,7 +177,7 @@ Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp
 .\.venv\Scripts\python.exe -m src.reporting.llm_rank_diagnostics
 ```
 
-### 4.5. Bước 4 — Xem Tận mắt AI Giao dịch (Interactive HTML5 Trading Room & Terminal Replay)
+### 4.6. Bước 4 — Xem Tận mắt AI Giao dịch (Interactive HTML5 Trading Room & Terminal Replay)
 ```powershell
 # Tai tao HTML5 Trading Room & xem 5 chu ky gan nhat tren Terminal
 .\.venv\Scripts\python.exe -m src.experiments.watch_ai_trading --strategy v2_pit31 --cycles 5 --delay 0.5
@@ -167,7 +186,7 @@ Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp
 start .\outputs\paper_trading\ai_trading_live_replay.html
 ```
 
-### 4.6. Bước 5 — Chạy Bot Thời Gian Thực Tự Động Cập Nhật (OHLCV + Tin tức + BCTC)
+### 4.7. Bước 5 — Chạy Bot Thời Gian Thực Tự Động Cập Nhật (OHLCV + Tin tức + BCTC + Sự kiện)
 ```powershell
 # Lua chon A: Chay 1 lan o che do 0-token an toan (van dong bo OHLCV & Tin tuc moi nhat)
 .\.venv\Scripts\python.exe -m src.live.realtime_bot --once --offline-hedge
@@ -188,15 +207,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_live_bot_daily.ps1
 start .\outputs\live_bot\live_dashboard.html
 ```
 
-### 4.7. Bước 6 — Khởi chạy Web App Đề xuất Đầu tư & Chatbot AI
-Giao diện web tương tác kết hợp bảng xếp hạng 7 ngân hàng, **P0 Vol-Target Guard**, phân bổ lô 100 theo vốn/khẩu vị rủi ro, **bot tự động thu thập đa nguồn** (CafeF OHLCV/CBTT/RSS, Vietstock RSS, VnExpress RSS & BCTC PIT định kỳ mỗi 30 phút không cần bấm tay), biểu đồ tương tác 30P–180P và **Chatbot Tư vấn Đầu tư AI thu gọn ở góc màn hình** (hỗ trợ Gemini LLM + fallback 0-token tự động):
+### 4.8. Bước 6 — Khởi chạy Web App Đề xuất Đầu tư, Tranh biện Bull/Bear & Chatbot AI
+Giao diện web tương tác 100% tiếng Việt kết hợp bảng xếp hạng 7 ngân hàng, **P0 Vol-Target Guard**, phân bổ lô 100 theo vốn/khẩu vị rủi ro, **bot tự động thu thập đa nguồn** (CafeF OHLCV/CBTT/RSS/BCTC/Sự kiện, Vietstock RSS, VnExpress RSS định kỳ mỗi 30 phút không cần bấm tay), biểu đồ tương tác `30P–180P`, **khung Tranh biện Bull vs Bear (2 vòng) & Kiểm duyệt Rủi ro Veto trực tiếp**, và **Chatbot Tư vấn Đầu tư AI thu gọn ở góc màn hình** (hỗ trợ Gemini LLM + fallback 0-token tự động):
 ```powershell
-.\.venv\Scripts\python.exe -m src.web.server --host 127.0.0.1 --port 8501 --open-browser
+.\.venv\Scripts\python.exe -m src.web.server --host 127.0.0.1 --port 8501 --auto-sync-minutes 30 --open-browser
 # Hoac chay nhanh bang script:
 powershell -ExecutionPolicy Bypass -File .\scripts\run_advisor_web.ps1
 ```
+> Mở trình duyệt tại `http://127.0.0.1:8501/`.
 
-### 4.8. Bước 7 — Tối ưu P0 (Chống p-hacking) & Cài lịch Forward-Test Hàng ngày
+### 4.9. Bước 7 — Tối ưu P0 (Chống p-hacking) & Cài lịch Forward-Test Hàng ngày
 ```powershell
 # Chay nghien cuu P0 Volatility Targeting & Turnover Control (hieu chinh chat <= 2025-12-31)
 .\.venv\Scripts\python.exe -m src.experiments.p0_optimization
