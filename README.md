@@ -27,7 +27,7 @@ Hệ thống kết hợp **Cross-Sectional ML Prior** với **Hội đồng Đa 
 6. **Thu thập Đa nguồn Tự động & Web App Tư vấn Đầu tư AI (`src/live/`, `src/web/`)**:
    - Bộ thu thập tự chạy nền định kỳ (mặc định 30 phút/lần) tổng hợp giá OHLCV, tin tức đa nguồn (`CafeF CBTT/RSS`, `Vietstock RSS`, `VnExpress RSS`, gắn nhãn cảm xúc tiếng Việt 0-token), lịch sử BCTC 27 quý (`2020-Q1 → 2026-Q3`) và lịch sử cổ tức/tăng vốn (`160` sự kiện).
    - Giao diện Web App 100% tiếng Việt: thanh tỷ trọng phân bổ theo vốn & khẩu vị rủi ro (`P0 Vol-Target Guard`), biểu đồ tương tác `30P/60P/90P/180P`, phân rã 5 tác tử, **khung Tranh biện Bull vs Bear & Kiểm duyệt Veto trực tiếp**, tab BCTC 2020–2026 & Sự kiện quyền, cùng **Chatbot AI thu gọn góc màn hình** (Gemini LLM + tự động fallback 0-token).
-7. **Tối ưu gọn nhẹ & Kiểm thử tự động (`123/123` unit tests)**:
+7. **Tối ưu gọn nhẹ & Kiểm thử tự động (`127/127` unit tests)**:
    - Giao tiếp Gemini/OpenAI/Anthropic/Ollama trực tiếp qua REST `requests` (không cần cài các SDK nặng trong `requirements.txt`), kèm SHA-256 Disk Cache và cơ chế dừng sớm khi hết quota (`LLMQuotaExhaustedError`).
 
 ---
@@ -91,7 +91,7 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 
 ### Điểm mạnh đã đạt được
 1. **Đúng 100% tinh thần tên đề tài BM02:** Đã triển khai đầy đủ kiến trúc 5 tác tử + ML Prior + PIT BCTC + PIT Tin tức + Sổ lệnh HOSE + Bot tự học nhân quả + Bot thời gian thực, không gian lận p-hacking.
-2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 123/123 unit tests vượt qua.
+2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 127/127 unit tests vượt qua.
 3. **Chi phí cực thấp & khả năng chịu tải thật:** `M6` chỉ tốn ~`287 VND` cho 60 chu kỳ lịch sử (`~4.6 VND/ngày` ở chế độ live); `OnlineHedge` chạy hoàn toàn 0 token nhưng cho Sharpe `+0.641` trên cửa sổ 60 kỳ và `+34.55%` trên toàn kỳ OOS.
 
 ### Hạn chế thực nghiệm cần nêu thẳng khi bảo vệ NCKH
@@ -123,13 +123,13 @@ Copy-Item .env.example .env
 # Mở .env và điền GEMINI_API_KEY (tùy chọn; có thể chạy 100% chế độ 0-token không cần API key)
 ```
 
-### 4.3. Bước 1 — Kiểm tra Môi trường & 123 Unit Tests (Bắt buộc trước mọi bước)
+### 4.3. Bước 1 — Kiểm tra Môi trường & 127 Unit Tests (Bắt buộc trước mọi bước)
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m src.utils.check_env
 .\.venv\Scripts\python.exe -m pytest -q
 ```
-> Kết quả mong đợi: `No broken requirements found.` và `123 passed`.
+> Kết quả mong đợi: `No broken requirements found.` và `127 passed`.
 
 ### 4.4. Bước 2 — Tái lập Toàn bộ Nghiên cứu Offline (0 Token / 0 VND)
 Chạy tuần tự từng module từ nền tảng đến báo cáo tổng hợp:
@@ -216,7 +216,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_advisor_web.ps1
 ```
 > Mở trình duyệt tại `http://127.0.0.1:8501/`.
 
-### 4.9. Bước 7 — Tối ưu P0 (Chống p-hacking) & Cài lịch Forward-Test Hàng ngày
+### 4.9. Bước 7 — Tiện ích Chrome/Edge `CafeF AI Digest` & Đẩy Thông báo về Điện thoại
+Tiện ích mở rộng **Manifest V3** nằm tại [`extension/cafef-apple-digest/`](extension/cafef-apple-digest/) gom gọn thông báo CafeF kiểu Apple Intelligence kèm đề xuất đầu tư Multi-Agent và hỗ trợ gửi thông báo về iPhone/Android qua **ntfy** hoặc **Telegram**:
+1. Chạy backend server như mục 4.8 (`http://127.0.0.1:8501`).
+2. Mở `chrome://extensions` (hoặc `edge://extensions`) → bật **Developer mode** → **Load unpacked** → chọn thư mục `extension/cafef-apple-digest`.
+3. Mở biểu tượng 📱 trong Extension (hoặc tab Tin tức trên Web App) để điền `ntfy Topic` (30 giây trên iOS/Android) hoặc `Telegram Bot Token + Chat ID` → nhấn **📱 Gửi về ĐT**.
+> Hướng dẫn chi tiết: [`docs/CAFEF_EXTENSION_GUIDE_VI.md`](docs/CAFEF_EXTENSION_GUIDE_VI.md)
+
+### 4.10. Bước 8 — Tối ưu P0 (Chống p-hacking) & Cài lịch Forward-Test Hàng ngày
 ```powershell
 # Chay nghien cuu P0 Volatility Targeting & Turnover Control (hieu chinh chat <= 2025-12-31)
 .\.venv\Scripts\python.exe -m src.experiments.p0_optimization

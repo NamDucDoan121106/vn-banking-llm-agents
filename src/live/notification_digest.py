@@ -1,0 +1,904 @@
+"""Apple-Intelligence-style notification grouping, summarization & mobile push dispatcher.
+
+Aggregates noisy CafeF / multi-source banking notifications per ticker into compact,
+actionable summary stacks aligned with the BM02 Multi-Agent + Risk Veto signals, and
+dispatches push digests to desktop extensions and mobile phones (ntfy & Telegram).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
+
+import pandas as pd
+from pydantic import BaseModel, Field
+import requests
+
+from src.llm.client import LLMClient, LLMQuotaExhaustedError
+from src.reporting.llm_audit import REF_INPUT_USD_PER_1M, REF_OUTPUT_USD_PER_1M, VND_PER_USD
+from src.utils.logger import setup_logger
+from src.utils.paths import DATA_DIR
+
+logger = setup_logger("notification_digest")
+
+VN_TZ = timezone(timedelta(hours=7))
+
+BANK_TICKERS: Tuple[str, ...] = ("VCB", "BID", "CTG", "MBB", "ACB", "TCB", "VPB")
+
+BANK_NAME_PATTERNS: Tuple[Tuple[str, str], ...] = (
+    ("VCB", r"\b(?:vcb|vietcombank|ngoại thương việt nam)\b"),
+    ("BID", r"\b(?:bid|bidv|đầu tư và phát triển việt nam)\b"),
+    ("CTG", r"\b(?:ctg|vietinbank|công thương việt nam)\b"),
+    ("MBB", r"\b(?:mbb|mbbank|mb bank|ngân hàng quân đội)\b"),
+    ("ACB", r"\b(?:acb|ngân hàng á châu)\b"),
+    ("TCB", r"\b(?:tcb|techcombank|kỹ thương việt nam)\b"),
+    ("VPB", r"\b(?:vpb|vpbank|việt nam thịnh vượng)\b"),
+)
+
+ACTION_VI: Dict[str, str] = {
+    "BUY": "MUA THĂM DÒ",
+    "HOLD": "GIỮ / QUAN SÁT",
+    "REDUCE": "GIẢM TỶ TRỌNG",
+}
+
+EVENT_TYPE_VI: Dict[str, str] = {
+    "earnings": "KQKD / Lợi nhuận",
+    "dividend_capital": "Cổ tức / Tăng vốn",
+    "governance_management": "Quản trị / HĐQT",
+    "credit_macro_policy": "Tín dụng / Vĩ mô",
+    "risk_legal": "Rủi ro / Pháp lý",
+    "market_commentary": "Nhận định thị trường",
+    "routine_admin": "Hành chính",
+    "cash_dividend": "Cổ tức tiền mặt",
+    "stock_dividend": "Cổ tức / Thưởng CP",
+    "issuance": "Phát hành / Tăng vốn",
+}
+
+PRIORITY_ORDER: Dict[str, int] = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+SENTIMENT_RANK: Dict[str, int] = {"positive": 1, "neutral": 0, "negative": -1}
+
+POSITIVE_VI_WORDS: Tuple[str, ...] = (
+    "lãi", "tăng trưởng", "kỷ lục", "vượt kế hoạch", "cổ tức", "chia thưởng",
+    "mua vào", "khuyến nghị mua", "nâng hạng", "tích cực", "mở rộng", "bứt phá",
+)
+NEGATIVE_VI_WORDS: Tuple[str, ...] = (
+    "lỗ", "giảm mạnh", "sụt giảm", "nợ xấu", "phạt", "khởi tố", "bán ròng",
+    "cảnh báo", "khuyến nghị bán", "rủi ro", "giải chấp", "thụt lùi", "bị kiện",
+)
+
+
+class CompactDigestItem(BaseModel):
+    """Compact LLM summary item aligned with Apple Intelligence notification stacks."""
+
+    t: str = Field(..., description="Bank ticker code (e.g. MBB)")
+    h: str = Field(..., description="Ultra-concise Vietnamese headline <= 12 words")
+    s: str = Field(..., description="Vietnamese summary <= 28 words explaining what happened & impact")
+    p: str = Field(..., description="Investment action note <= 22 words aligned strictly with given action/veto")
+
+
+class CompactDigestBatch(BaseModel):
+    """Batched compact LLM summary across active notification stacks."""
+
+    headline: str = Field(..., description="One-line executive summary <= 16 words")
+    items: List[CompactDigestItem] = Field(default_factory=list)
+
+
+def _truncate_words(text: str, max_words: int) -> str:
+    words = str(text or "").strip().split()
+    if len(words) <= max_words:
+        return " ".join(words)
+    return " ".join(words[:max_words]).rstrip(".,;:") + "..."
+
+
+def _mask_secret(val: str) -> str:
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    if len(s) <= 6:
+        return "***"
+    return f"{s[:3]}***{s[-3:]}"
+
+
+def _detect_tickers_from_text(text: str) -> List[str]:
+    low = str(text or "").lower()
+    hits: List[str] = []
+    for ticker, pat in BANK_NAME_PATTERNS:
+        if re.search(pat, low, flags=re.IGNORECASE):
+            hits.append(ticker)
+    return hits
+
+
+def _quick_sentiment_hint(text: str) -> str:
+    low = str(text or "").lower()
+    pos = sum(1 for kw in POSITIVE_VI_WORDS if kw in low)
+    neg = sum(1 for kw in NEGATIVE_VI_WORDS if kw in low)
+    if pos > neg:
+        return "positive"
+    if neg > pos:
+        return "negative"
+    return "neutral"
+
+
+def _parse_date_only(raw: Any) -> Optional[pd.Timestamp]:
+    ts = pd.to_datetime(raw, errors="coerce")
+    if pd.isna(ts):
+        return None
+    if getattr(ts, "tzinfo", None) is not None:
+        ts = ts.tz_convert("Asia/Ho_Chi_Minh").tz_localize(None)
+    return ts.normalize()
+
+
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    try:
+        f = float(val)
+        return f if pd.notna(f) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _format_proposal_line(bank: Dict[str, Any]) -> str:
+    action = str(bank.get("action", "HOLD"))
+    act_vi = ACTION_VI.get(action, action)
+    judge = _safe_float(bank.get("judge_score"))
+    w_pct = _safe_float(bank.get("actual_weight_pct"))
+    shares = int(_safe_float(bank.get("target_shares")))
+    dv = bank.get("debate_veto") or {}
+    veto_sev = str(dv.get("veto_severity", "NONE"))
+
+    parts = [f"{act_vi} (Judge {judge:+.3f})"]
+    if shares > 0:
+        parts.append(f"tỷ trọng {w_pct:.1f}% (~{shares:,} cp)")
+    else:
+        parts.append("giữ tiền mặt / chưa giải ngân mới")
+
+    if veto_sev == "HARD_VETO":
+        parts.append("CẢNH BÁO: Risk Veto CHẶN mua")
+    elif veto_sev == "SOFT_HAIRCUT":
+        parts.append("Risk Veto hạ tỷ trọng")
+    return " · ".join(parts)
+
+
+class SmartNotificationDigestBuilder:
+    """Groups CafeF/multi-source notifications per bank and summarizes them Apple-style."""
+
+    SYSTEM_PROMPT = (
+        "Bạn là trợ lý gom thông báo chứng khoán kiểu Apple Intelligence cho nhà đầu tư HOSE. "
+        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt rõ ràng, súc tích, không phóng đại, "
+        "không tự bịa số liệu và TUYỆT ĐỐI giữ nguyên tín hiệu hành động (MUA/GIỮ/GIẢM) và cảnh báo Veto được cung cấp."
+    )
+
+    def _filter_recent_news(
+        self,
+        news_items: Sequence[Dict[str, Any]],
+        window_days: int,
+        ticker: str,
+    ) -> Tuple[List[Dict[str, Any]], bool]:
+        valid = [
+            it for it in (news_items or [])
+            if str(it.get("extraction_status", "")) != "RULE_ROUTINE_ADMIN"
+            and (ticker == "ALL" or str(it.get("ticker", "")).upper() == ticker)
+        ]
+        if not valid:
+            return [], False
+
+        dated: List[Tuple[pd.Timestamp, Dict[str, Any]]] = []
+        for it in valid:
+            dt = _parse_date_only(it.get("pub_date") or it.get("effective_date"))
+            if dt is not None:
+                dated.append((dt, it))
+        if not dated:
+            return valid[:40], False
+
+        anchor = max(dt for dt, _ in dated)
+        eff_days = max(1, int(window_days))
+        cutoff = anchor - pd.Timedelta(days=eff_days)
+        chosen = [it for dt, it in dated if dt >= cutoff]
+        fallback_used = False
+
+        if not chosen and eff_days < 7:
+            cutoff_fb = anchor - pd.Timedelta(days=7)
+            chosen = [it for dt, it in dated if dt >= cutoff_fb]
+            fallback_used = bool(chosen)
+        if not chosen:
+            chosen = [it for _, it in sorted(dated, key=lambda x: x[0], reverse=True)[:15]]
+            fallback_used = True
+        return chosen, fallback_used
+
+    def _filter_recent_events(
+        self,
+        events_items: Sequence[Dict[str, Any]],
+        window_days: int,
+        ticker: str,
+        anchor_date: Optional[pd.Timestamp],
+    ) -> List[Dict[str, Any]]:
+        if not events_items:
+            return []
+        ref = anchor_date or pd.Timestamp.now().normalize()
+        # Keep upcoming or very recent events within max(window_days, 14) days for awareness
+        look_back = ref - pd.Timedelta(days=max(window_days, 14))
+        look_ahead = ref + pd.Timedelta(days=30)
+        out: List[Dict[str, Any]] = []
+        for ev in events_items:
+            t = str(ev.get("ticker", "")).upper()
+            if ticker != "ALL" and t != ticker:
+                continue
+            dt = _parse_date_only(ev.get("ex_date"))
+            if dt is not None and look_back <= dt <= look_ahead:
+                out.append(ev)
+        return out
+
+    def _build_rule_stack_summary(
+        self,
+        ticker: str,
+        items: List[Dict[str, Any]],
+        events: List[Dict[str, Any]],
+        bank: Dict[str, Any],
+    ) -> Tuple[str, str, str]:
+        top_ev_counts: Dict[str, int] = {}
+        pos_cnt = 0
+        neg_cnt = 0
+        for it in items:
+            et = str(it.get("event_type", "market_commentary"))
+            top_ev_counts[et] = top_ev_counts.get(et, 0) + 1
+            sent = str(it.get("sentiment", "neutral")).lower()
+            if sent == "positive":
+                pos_cnt += 1
+            elif sent == "negative":
+                neg_cnt += 1
+
+        if items:
+            dom_et = max(top_ev_counts.items(), key=lambda kv: kv[1])[0]
+            dom_label = EVENT_TYPE_VI.get(dom_et, dom_et)
+            lead_title = _truncate_words(str(items[0].get("title", "")).strip(), 13)
+            if len(items) == 1:
+                summary_title = f"{dom_label}: {lead_title}"
+            else:
+                summary_title = f"Gom {len(items)} tin ({dom_label})"
+
+            tone = (
+                "nghiêng tích cực" if pos_cnt > neg_cnt
+                else ("nghiêng thận trọng/tiêu cực" if neg_cnt > pos_cnt else "trung tính")
+            )
+            body_parts = [f"Trọng tâm {ticker} {tone} ({pos_cnt} tích cực, {neg_cnt} tiêu cực)."]
+            if lead_title:
+                body_parts.append(f"Nổi bật: \"{lead_title}\".")
+        elif events:
+            ev0 = events[0]
+            ev_vi = str(ev0.get("event_type_vi") or EVENT_TYPE_VI.get(str(ev0.get("event_type", "")), "Sự kiện quyền"))
+            summary_title = f"{ev_vi} ({ev0.get('ex_date', '')})"
+            body_parts = [f"Lịch quyền gần nhất: {ev_vi} — {ev0.get('value_text') or ev0.get('raw_text', '')}."[:160]]
+        else:
+            summary_title = "Không có thông báo trọng yếu mới"
+            body_parts = [f"{ticker} chưa ghi nhận tin mới ngoài thông báo hành chính trong khung lọc."]
+
+        if events and items:
+            ev0 = events[0]
+            ev_vi = str(ev0.get("event_type_vi") or "Sự kiện")
+            val_txt = str(ev0.get("value_text") or "").strip()
+            body_parts.append(f"Lịch quyền: {ev_vi}" + (f" ({val_txt})" if val_txt else "") + f" ngày {ev0.get('ex_date', '')}.")
+
+        proposal_line = _format_proposal_line(bank)
+        return summary_title, " ".join(body_parts), proposal_line
+
+    def _compute_digest_id(
+        self,
+        as_of: str,
+        window_days: int,
+        filtered_news: Sequence[Dict[str, Any]],
+        filtered_events: Sequence[Dict[str, Any]],
+    ) -> str:
+        sig_parts = [f"as_of={as_of}", f"w={window_days}"]
+        for it in sorted(
+            filtered_news,
+            key=lambda x: (str(x.get("ticker", "")), str(x.get("pub_date", "")), str(x.get("title", ""))),
+        ):
+            sig_parts.append(f"N:{it.get('ticker','')}|{it.get('pub_date','')}|{it.get('title','')[:60]}")
+        for ev in sorted(
+            filtered_events,
+            key=lambda x: (str(x.get("ticker", "")), str(x.get("ex_date", "")), str(x.get("event_type", ""))),
+        ):
+            sig_parts.append(f"E:{ev.get('ticker','')}|{ev.get('ex_date','')}|{ev.get('event_type','')}")
+        return hashlib.sha256("\n".join(sig_parts).encode("utf-8")).hexdigest()[:16]
+
+    def build_digest(
+        self,
+        dashboard_state: Dict[str, Any],
+        news_items: Sequence[Dict[str, Any]],
+        events_items: Optional[Sequence[Dict[str, Any]]] = None,
+        window_days: int = 7,
+        ticker: str = "ALL",
+        mode: str = "auto",
+        llm_client: Optional[LLMClient] = None,
+        provider: str = "gemini",
+        model: str = "gemini-3.1-flash-lite",
+    ) -> Dict[str, Any]:
+        """Build grouped Apple-style notification digest + grounded investment proposals."""
+        eff_ticker = str(ticker or "ALL").strip().upper()
+        if eff_ticker not in BANK_TICKERS:
+            eff_ticker = "ALL"
+        eff_mode = str(mode or "auto").strip().lower()
+        if eff_mode not in {"auto", "rule", "llm"}:
+            eff_mode = "auto"
+        eff_window = max(1, min(30, int(window_days or 7)))
+
+        banks = dashboard_state.get("banks") or []
+        bank_by_t = {str(b.get("ticker", "")).upper(): b for b in banks}
+        as_of = str(dashboard_state.get("as_of", ""))
+        regime = dashboard_state.get("regime") or {}
+
+        recent_news, window_fallback_used = self._filter_recent_news(news_items, eff_window, eff_ticker)
+        anchor_dt = max(
+            (d for d in (_parse_date_only(it.get("pub_date") or it.get("effective_date")) for it in recent_news) if d is not None),
+            default=_parse_date_only(as_of),
+        )
+        recent_events = self._filter_recent_events(events_items or [], eff_window, eff_ticker, anchor_dt)
+
+        news_by_t: Dict[str, List[Dict[str, Any]]] = {}
+        for it in recent_news:
+            t = str(it.get("ticker", "")).upper()
+            if t in BANK_TICKERS:
+                news_by_t.setdefault(t, []).append(it)
+        for t in news_by_t:
+            news_by_t[t].sort(
+                key=lambda x: (
+                    {"high": 3, "medium": 2, "low": 1}.get(str(x.get("materiality", "low")).lower(), 0),
+                    str(x.get("pub_date", "")),
+                ),
+                reverse=True,
+            )
+
+        events_by_t: Dict[str, List[Dict[str, Any]]] = {}
+        for ev in recent_events:
+            t = str(ev.get("ticker", "")).upper()
+            if t in BANK_TICKERS:
+                events_by_t.setdefault(t, []).append(ev)
+
+        candidate_tickers = [eff_ticker] if eff_ticker != "ALL" else list(BANK_TICKERS)
+        stacks: List[Dict[str, Any]] = []
+        for t in candidate_tickers:
+            t_news = news_by_t.get(t, [])
+            t_events = events_by_t.get(t, [])
+            bank = bank_by_t.get(t, {"ticker": t, "action": "HOLD", "judge_score": 0.0, "actual_weight_pct": 0.0, "target_shares": 0})
+            if not t_news and not t_events and eff_ticker == "ALL":
+                continue
+
+            n_high = sum(1 for x in t_news if str(x.get("materiality", "")).lower() == "high")
+            n_total = len(t_news) + len(t_events)
+            judge_score = _safe_float(bank.get("judge_score"))
+            dv = bank.get("debate_veto") or {}
+            veto_sev = str(dv.get("veto_severity", "NONE"))
+            veto_triggered = bool(dv.get("veto_triggered", False))
+            action = str(bank.get("action", "HOLD"))
+
+            if n_high > 0 or n_total >= 3 or abs(judge_score) >= 0.15 or veto_triggered:
+                priority = "HIGH"
+            elif n_total >= 1 or action != "HOLD":
+                priority = "MEDIUM"
+            else:
+                priority = "LOW"
+
+            sent_scores = [
+                SENTIMENT_RANK.get(str(x.get("sentiment", "neutral")).lower(), 0)
+                for x in t_news
+            ]
+            avg_sent = sum(sent_scores) / len(sent_scores) if sent_scores else 0.0
+            agg_sent = "positive" if avg_sent > 0.2 else ("negative" if avg_sent < -0.2 else "neutral")
+
+            s_title, s_body, prop_line = self._build_rule_stack_summary(t, t_news, t_events, bank)
+            raw_items = [
+                {
+                    "title": str(x.get("title", "")),
+                    "pub_date": str(x.get("pub_date", "")),
+                    "source_label": str(x.get("source_label") or x.get("source") or "CafeF"),
+                    "materiality": str(x.get("materiality", "low")),
+                    "materiality_vi": str(x.get("materiality_vi", "")),
+                    "sentiment": str(x.get("sentiment", "neutral")),
+                    "sentiment_vi": str(x.get("sentiment_vi", "")),
+                    "event_type_vi": str(x.get("event_type_vi", "")),
+                    "url": str(x.get("url", "")),
+                }
+                for x in t_news[:8]
+            ]
+            ev_compact = [
+                {
+                    "event_type_vi": str(e.get("event_type_vi", "")),
+                    "ex_date": str(e.get("ex_date", "")),
+                    "value_text": str(e.get("value_text", "")),
+                    "raw_text": str(e.get("raw_text", "")),
+                }
+                for e in t_events[:3]
+            ]
+
+            stacks.append({
+                "ticker": t,
+                "priority": priority,
+                "n_notifications": n_total,
+                "n_news": len(t_news),
+                "n_events": len(t_events),
+                "n_high_materiality": n_high,
+                "sentiment": agg_sent,
+                "apple_summary_title": s_title,
+                "apple_summary_body": s_body,
+                "proposal_line": prop_line,
+                "action": action,
+                "action_vi": ACTION_VI.get(action, action),
+                "judge_score": round(judge_score, 4),
+                "target_weight_pct": round(_safe_float(bank.get("actual_weight_pct")), 2),
+                "target_shares": int(_safe_float(bank.get("target_shares"))),
+                "close_vnd": round(_safe_float(bank.get("close_vnd")), 0),
+                "ret_1d": bank.get("ret_1d"),
+                "bull_conviction": dv.get("bull_conviction"),
+                "bear_conviction": dv.get("bear_conviction"),
+                "veto_severity": veto_sev,
+                "veto_triggered": veto_triggered,
+                "events": ev_compact,
+                "raw_items": raw_items,
+            })
+
+        # Fallback to top-3 ranked banks when zero news matched across the universe
+        if not stacks and banks:
+            for b in banks[:3]:
+                t = str(b.get("ticker", ""))
+                dv = b.get("debate_veto") or {}
+                s_title, s_body, prop_line = self._build_rule_stack_summary(t, [], [], b)
+                stacks.append({
+                    "ticker": t,
+                    "priority": "LOW",
+                    "n_notifications": 0,
+                    "n_news": 0,
+                    "n_events": 0,
+                    "n_high_materiality": 0,
+                    "sentiment": "neutral",
+                    "apple_summary_title": s_title,
+                    "apple_summary_body": s_body,
+                    "proposal_line": prop_line,
+                    "action": str(b.get("action", "HOLD")),
+                    "action_vi": ACTION_VI.get(str(b.get("action", "HOLD")), "GIỮ"),
+                    "judge_score": round(_safe_float(b.get("judge_score")), 4),
+                    "target_weight_pct": round(_safe_float(b.get("actual_weight_pct")), 2),
+                    "target_shares": int(_safe_float(b.get("target_shares"))),
+                    "close_vnd": round(_safe_float(b.get("close_vnd")), 0),
+                    "ret_1d": b.get("ret_1d"),
+                    "bull_conviction": dv.get("bull_conviction"),
+                    "bear_conviction": dv.get("bear_conviction"),
+                    "veto_severity": str(dv.get("veto_severity", "NONE")),
+                    "veto_triggered": bool(dv.get("veto_triggered", False)),
+                    "events": [],
+                    "raw_items": [],
+                })
+
+        stacks.sort(
+            key=lambda s: (
+                PRIORITY_ORDER.get(s["priority"], 2),
+                -s["n_high_materiality"],
+                -s["n_notifications"],
+                -s["judge_score"],
+            )
+        )
+
+        total_notifs = sum(s["n_notifications"] for s in stacks)
+        high_cnt = sum(1 for s in stacks if s["priority"] == "HIGH")
+        reg_name = str(regime.get("name", "SIDEWAYS"))
+        cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
+        top_pick = banks[0]["ticker"] if banks else "—"
+        exec_headline = (
+            f"Gom {total_notifs} thông báo ({len(stacks)} mã, {high_cnt} ưu tiên cao) · "
+            f"Regime {reg_name} (Cap {cap_pct:.0f}%) · Top 1: {top_pick}"
+        )
+
+        mode_used = "rule"
+        tokens_used = 0
+        est_cost_vnd = 0.0
+        has_high_stack = any(s["priority"] == "HIGH" for s in stacks)
+        should_call_llm = eff_mode == "llm" or (eff_mode == "auto" and has_high_stack)
+
+        if should_call_llm and stacks:
+            client = llm_client
+            if client is None:
+                try:
+                    client = LLMClient(provider=provider, model_name=model, temperature=0.0, seed=42)
+                except Exception as exc:
+                    logger.warning(f"Cannot initialize LLM client for digest ({exc}); falling back to 0-token rule.")
+                    client = None
+
+            if client is not None and (llm_client is not None or bool(getattr(client, "api_key", None)) or getattr(client, "provider", "") == "ollama"):
+                try:
+                    client.reset_usage_stats()
+                    target_stacks = stacks[:5]
+                    lines: List[str] = []
+                    for st in target_stacks:
+                        titles = " | ".join(_truncate_words(r["title"], 14) for r in st["raw_items"][:3]) or "Không có tin mới"
+                        ev_s = " | ".join(
+                            f"{e['event_type_vi']} {e['value_text']} ({e['ex_date']})" for e in st["events"][:2]
+                        ) or "-"
+                        lines.append(
+                            f"{st['ticker']}|n={st['n_notifications']}|sent={st['sentiment']}|"
+                            f"act={st['action_vi']}|judge={st['judge_score']:+.3f}|w={st['target_weight_pct']:.1f}%|"
+                            f"veto={st['veto_severity']}|titles={titles}|events={ev_s}"
+                        )
+                    prompt = (
+                        f"Ngữ cảnh thị trường: {reg_name}, trần CP {cap_pct:.0f}%, ngày {as_of}.\n"
+                        "Hãy gom gọn các thông báo dưới đây kiểu Apple Intelligence (1 dòng headline toàn cục + "
+                        "tóm tắt ngắn gọn ý chính và lý do hành động CHO TỪNG MÃ):\n"
+                        + "\n".join(lines)
+                    )
+                    batch = client.generate_structured(
+                        prompt=prompt,
+                        response_model=CompactDigestBatch,
+                        system_prompt=self.SYSTEM_PROMPT,
+                        max_retries=1,
+                    )
+                    by_t = {str(it.t).upper(): it for it in batch.items}
+                    for st in target_stacks:
+                        item = by_t.get(st["ticker"])
+                        if item is not None:
+                            st["apple_summary_title"] = _truncate_words(item.h, 16)
+                            st["apple_summary_body"] = _truncate_words(item.s, 36)
+                            if item.p:
+                                st["proposal_line"] = f"{st['action_vi']} (Judge {st['judge_score']:+.3f}, {st['target_weight_pct']:.1f}%) — {_truncate_words(item.p, 26)}"
+                    if batch.headline:
+                        exec_headline = _truncate_words(batch.headline, 22)
+                    usage = client.get_usage_summary()
+                    in_tok = int(usage.get("est_input_tokens", 0))
+                    out_tok = int(usage.get("est_output_tokens", 0))
+                    tokens_used = int(usage.get("est_total_tokens", in_tok + out_tok))
+                    est_cost_vnd = round(
+                        (in_tok / 1e6 * REF_INPUT_USD_PER_1M + out_tok / 1e6 * REF_OUTPUT_USD_PER_1M) * VND_PER_USD,
+                        2,
+                    )
+                    mode_used = "llm"
+                except (LLMQuotaExhaustedError, Exception) as exc:
+                    logger.warning(f"Smart digest LLM fallback to 0-token rules: {exc}")
+                    mode_used = "rule_fallback"
+            elif eff_mode == "llm":
+                mode_used = "rule_fallback"
+
+        digest_id = self._compute_digest_id(as_of, eff_window, recent_news, recent_events)
+        return {
+            "digest_id": digest_id,
+            "generated_at": datetime.now(VN_TZ).isoformat(),
+            "as_of": as_of,
+            "window_days": eff_window,
+            "window_fallback_used": window_fallback_used,
+            "ticker_filter": eff_ticker,
+            "mode_requested": eff_mode,
+            "mode_used": mode_used,
+            "tokens_used": tokens_used,
+            "est_cost_vnd": est_cost_vnd,
+            "total_notifications": total_notifs,
+            "high_priority_count": high_cnt,
+            "regime": {
+                "name": reg_name,
+                "adjusted_max_exposure_pct": cap_pct,
+                "vni_close": regime.get("vni_close"),
+            },
+            "executive_headline": exec_headline,
+            "stacks": stacks,
+            "disclaimer": "Tóm tắt tự động & đề xuất tham khảo học thuật BM02, không phải khuyến nghị giao dịch chính thức.",
+        }
+
+    def analyze_page_article(
+        self,
+        title: str,
+        snippet: str,
+        url: str,
+        dashboard_state: Dict[str, Any],
+        news_items: Sequence[Dict[str, Any]],
+        mode: str = "auto",
+        llm_client: Optional[LLMClient] = None,
+        provider: str = "gemini",
+        model: str = "gemini-3.1-flash-lite",
+    ) -> Dict[str, Any]:
+        """Summarize the currently open CafeF article and attach the detected bank's recommendation."""
+        clean_title = str(title or "").strip()
+        clean_snippet = str(snippet or "").strip()[:1500]
+        clean_url = str(url or "").strip()
+
+        combined = f"{clean_url} {clean_title} {clean_snippet}"
+        detected = _detect_tickers_from_text(combined)
+        primary_ticker = detected[0] if detected else None
+        sentiment_hint = _quick_sentiment_hint(f"{clean_title} {clean_snippet}")
+
+        banks = dashboard_state.get("banks") or []
+        bank_by_t = {str(b.get("ticker", "")).upper(): b for b in banks}
+        matched_bank = bank_by_t.get(primary_ticker) if primary_ticker else None
+
+        if clean_snippet:
+            summary_body = _truncate_words(clean_snippet, 34)
+        elif clean_title:
+            summary_body = f"Bài viết trên CafeF: {_truncate_words(clean_title, 26)}"
+        else:
+            summary_body = "Đang ở trang danh mục CafeF — chọn tab 'Tóm tắt Gom nhóm' để xem toàn bộ tin ngân hàng."
+
+        if primary_ticker:
+            summary_title = f"[{primary_ticker}] {_truncate_words(clean_title or 'Cập nhật CafeF', 12)}"
+        else:
+            summary_title = _truncate_words(clean_title or "Tóm tắt nhanh CafeF", 12)
+
+        proposal: Optional[Dict[str, Any]] = None
+        if matched_bank:
+            dv = matched_bank.get("debate_veto") or {}
+            proposal = {
+                "ticker": primary_ticker,
+                "action": matched_bank.get("action"),
+                "action_vi": ACTION_VI.get(str(matched_bank.get("action", "HOLD")), "GIỮ"),
+                "judge_score": matched_bank.get("judge_score"),
+                "target_weight_pct": matched_bank.get("actual_weight_pct"),
+                "target_shares": matched_bank.get("target_shares"),
+                "bull_conviction": dv.get("bull_conviction"),
+                "bear_conviction": dv.get("bear_conviction"),
+                "veto_severity": dv.get("veto_severity", "NONE"),
+                "line": _format_proposal_line(matched_bank),
+            }
+
+        related = [
+            {
+                "title": str(it.get("title", "")),
+                "pub_date": str(it.get("pub_date", "")),
+                "url": str(it.get("url", "")),
+                "sentiment_vi": str(it.get("sentiment_vi", "")),
+            }
+            for it in (news_items or [])
+            if primary_ticker and str(it.get("ticker", "")).upper() == primary_ticker
+            and str(it.get("extraction_status", "")) != "RULE_ROUTINE_ADMIN"
+        ][:3]
+
+        mode_used = "rule"
+        tokens_used = 0
+        if mode == "llm" and clean_title and primary_ticker:
+            client = llm_client
+            if client is None:
+                try:
+                    client = LLMClient(provider=provider, model_name=model, temperature=0.0, seed=42)
+                except Exception:
+                    client = None
+            if client is not None and (llm_client is not None or bool(getattr(client, "api_key", None)) or getattr(client, "provider", "") == "ollama"):
+                try:
+                    client.reset_usage_stats()
+                    prop_txt = proposal["line"] if proposal else "Chưa rõ mã"
+                    prompt = (
+                        f"Tiêu đề CafeF: {clean_title}\n"
+                        f"Nội dung rút gọn: {_truncate_words(clean_snippet, 90)}\n"
+                        f"Mã chính: {primary_ticker} | Tín hiệu hiện tại: {prop_txt}\n"
+                        "Trả JSON {headline, items:[{t,h,s,p}]} tóm tắt 1 ý chính kiểu Apple Intelligence."
+                    )
+                    batch = client.generate_structured(
+                        prompt=prompt,
+                        response_model=CompactDigestBatch,
+                        system_prompt=self.SYSTEM_PROMPT,
+                        max_retries=1,
+                    )
+                    if batch.items:
+                        it0 = batch.items[0]
+                        summary_title = _truncate_words(it0.h, 16)
+                        summary_body = _truncate_words(it0.s, 36)
+                        if proposal and it0.p:
+                            proposal["line"] = f"{proposal['action_vi']} (Judge {proposal['judge_score']:+.3f}) — {_truncate_words(it0.p, 24)}"
+                    tokens_used = int(client.get_usage_summary().get("est_total_tokens", 0))
+                    mode_used = "llm"
+                except Exception as exc:
+                    logger.warning(f"Analyze page LLM fallback: {exc}")
+                    mode_used = "rule_fallback"
+
+        return {
+            "url": clean_url,
+            "detected_tickers": detected,
+            "primary_ticker": primary_ticker,
+            "sentiment_hint": sentiment_hint,
+            "summary_title": summary_title,
+            "summary_body": summary_body,
+            "investment_proposal": proposal,
+            "related_notifications": related,
+            "mode_used": mode_used,
+            "tokens_used": tokens_used,
+        }
+
+
+class MobilePushDispatcher:
+    """Dispatches compact Apple-style notification digests to Telegram and/or ntfy mobile apps."""
+
+    def __init__(self, config_dir: Optional[Path] = None) -> None:
+        base = Path(config_dir) if config_dir else (DATA_DIR / "live")
+        self.config_dir = base
+        self.config_path = base / "mobile_push_config.json"
+        self.state_path = base / "mobile_push_state.json"
+
+    def _load_raw_config(self) -> Dict[str, Any]:
+        cfg: Dict[str, Any] = {
+            "telegram_bot_token": str(os.getenv("TELEGRAM_BOT_TOKEN", "") or "").strip(),
+            "telegram_chat_id": str(os.getenv("TELEGRAM_CHAT_ID", "") or "").strip(),
+            "ntfy_topic": str(os.getenv("NTFY_TOPIC", "") or "").strip(),
+            "ntfy_server": str(os.getenv("NTFY_SERVER", "https://ntfy.sh") or "https://ntfy.sh").strip(),
+            "auto_push_on_sync": False,
+        }
+        if self.config_path.is_file():
+            try:
+                saved = json.loads(self.config_path.read_text(encoding="utf-8"))
+                if isinstance(saved, dict):
+                    for key in cfg:
+                        if key in saved and saved[key] is not None:
+                            if key == "auto_push_on_sync":
+                                cfg[key] = bool(saved[key])
+                            elif str(saved[key]).strip():
+                                cfg[key] = str(saved[key]).strip()
+            except Exception as exc:
+                logger.warning(f"Failed to read mobile_push_config.json: {exc}")
+        if not cfg["ntfy_server"].startswith(("https://", "http://")):
+            cfg["ntfy_server"] = "https://ntfy.sh"
+        return cfg
+
+    def _load_state(self) -> Dict[str, Any]:
+        if not self.state_path.is_file():
+            return {}
+        try:
+            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _save_state(self, state: Dict[str, Any]) -> None:
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+        self.state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def should_auto_push(self) -> bool:
+        cfg = self._load_raw_config()
+        has_channel = bool(
+            (cfg["telegram_bot_token"] and cfg["telegram_chat_id"]) or cfg["ntfy_topic"]
+        )
+        return bool(cfg.get("auto_push_on_sync")) and has_channel
+
+    def get_public_config(self) -> Dict[str, Any]:
+        cfg = self._load_raw_config()
+        st = self._load_state()
+        return {
+            "telegram_configured": bool(cfg["telegram_bot_token"] and cfg["telegram_chat_id"]),
+            "telegram_chat_id_masked": _mask_secret(cfg["telegram_chat_id"]),
+            "ntfy_configured": bool(cfg["ntfy_topic"]),
+            "ntfy_topic": cfg["ntfy_topic"],
+            "ntfy_server": cfg["ntfy_server"],
+            "auto_push_on_sync": bool(cfg["auto_push_on_sync"]),
+            "last_pushed_digest_id": st.get("last_pushed_digest_id", ""),
+            "last_pushed_at": st.get("last_pushed_at", ""),
+            "last_push_status": st.get("last_push_status", ""),
+        }
+
+    def update_config(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        cur = self._load_raw_config()
+        if "telegram_bot_token" in payload and payload["telegram_bot_token"] is not None:
+            val = str(payload["telegram_bot_token"]).strip()
+            if val != "__KEEP__":
+                cur["telegram_bot_token"] = val
+        if "telegram_chat_id" in payload and payload["telegram_chat_id"] is not None:
+            val = str(payload["telegram_chat_id"]).strip()
+            if val != "__KEEP__":
+                cur["telegram_chat_id"] = val
+        if "ntfy_topic" in payload and payload["ntfy_topic"] is not None:
+            cur["ntfy_topic"] = re.sub(r"[^A-Za-z0-9_-]", "", str(payload["ntfy_topic"]).strip())
+        if "ntfy_server" in payload and payload["ntfy_server"] is not None:
+            srv = str(payload["ntfy_server"]).strip().rstrip("/")
+            if srv.startswith(("https://", "http://")):
+                cur["ntfy_server"] = srv
+        if "auto_push_on_sync" in payload:
+            cur["auto_push_on_sync"] = bool(payload["auto_push_on_sync"])
+
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+        self.config_path.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+        return self.get_public_config()
+
+    @staticmethod
+    def format_mobile_message(digest: Dict[str, Any]) -> Tuple[str, str]:
+        as_of = str(digest.get("as_of", ""))
+        total = int(digest.get("total_notifications", 0))
+        title = f"CafeF AI Digest ({as_of}) · {total} tin"
+        lines: List[str] = [str(digest.get("executive_headline", "")).strip(), ""]
+        prio_icon = {"HIGH": "🔴", "MEDIUM": "🟡", "LOW": "🟢"}
+        for st in (digest.get("stacks") or [])[:4]:
+            ic = prio_icon.get(str(st.get("priority", "LOW")), "•")
+            lines.append(f"{ic} {st['ticker']} ({st['n_notifications']} tin): {st['apple_summary_title']}")
+            lines.append(f"   • {st['apple_summary_body']}")
+            lines.append(f"   → {st['proposal_line']}")
+        lines.append("")
+        lines.append("Lưu ý: Tóm tắt tự động tham khảo BM02.")
+        return title, "\n".join(lines).strip()
+
+    def send_digest(
+        self,
+        digest: Dict[str, Any],
+        force: bool = False,
+        timeout: int = 12,
+    ) -> Dict[str, Any]:
+        cfg = self._load_raw_config()
+        st = self._load_state()
+        digest_id = str(digest.get("digest_id", ""))
+
+        if not force and digest_id and st.get("last_pushed_digest_id") == digest_id:
+            return {
+                "ok": True,
+                "skipped": True,
+                "reason": "duplicate_digest",
+                "digest_id": digest_id,
+                "channels": {},
+                "message": "Bản tóm tắt này đã được gửi về điện thoại trước đó.",
+            }
+
+        has_tg = bool(cfg["telegram_bot_token"] and cfg["telegram_chat_id"])
+        has_ntfy = bool(cfg["ntfy_topic"])
+        if not has_tg and not has_ntfy:
+            return {
+                "ok": False,
+                "skipped": False,
+                "reason": "no_channel_configured",
+                "digest_id": digest_id,
+                "channels": {},
+                "message": "Chưa cấu hình ntfy topic hoặc Telegram Bot Token + Chat ID.",
+            }
+
+        title, body = self.format_mobile_message(digest)
+        channels: Dict[str, Dict[str, Any]] = {}
+        any_ok = False
+
+        if has_ntfy:
+            ntfy_url = f"{cfg['ntfy_server'].rstrip('/')}/{cfg['ntfy_topic']}"
+            high_prio = int(digest.get("high_priority_count", 0)) > 0
+            try:
+                res = requests.post(
+                    ntfy_url,
+                    data=body.encode("utf-8"),
+                    headers={
+                        "Title": title.encode("ascii", errors="ignore").decode("ascii") or "CafeF AI Digest",
+                        "Priority": "high" if high_prio else "default",
+                        "Tags": "chart_with_upwards_trend,bank",
+                        "Content-Type": "text/plain; charset=utf-8",
+                    },
+                    timeout=timeout,
+                )
+                ok = 200 <= res.status_code < 300
+                any_ok = any_ok or ok
+                channels["ntfy"] = {"ok": ok, "status_code": res.status_code}
+            except Exception as exc:
+                channels["ntfy"] = {"ok": False, "error": str(exc)}
+
+        if has_tg:
+            tg_url = f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage"
+            try:
+                res = requests.post(
+                    tg_url,
+                    json={
+                        "chat_id": cfg["telegram_chat_id"],
+                        "text": f"✨ {title}\n\n{body}",
+                        "disable_web_page_preview": True,
+                    },
+                    timeout=timeout,
+                )
+                ok = 200 <= res.status_code < 300
+                any_ok = any_ok or ok
+                channels["telegram"] = {"ok": ok, "status_code": res.status_code}
+            except Exception as exc:
+                channels["telegram"] = {"ok": False, "error": str(exc)}
+
+        now_iso = datetime.now(VN_TZ).isoformat()
+        if any_ok:
+            st["last_pushed_digest_id"] = digest_id
+            st["last_pushed_at"] = now_iso
+            st["last_push_status"] = "ok"
+            self._save_state(st)
+        else:
+            st["last_push_status"] = "failed"
+            self._save_state(st)
+
+        return {
+            "ok": any_ok,
+            "skipped": False,
+            "digest_id": digest_id,
+            "channels": channels,
+            "message": (
+                "Đã gửi bản tóm tắt CafeF AI Digest về điện thoại."
+                if any_ok
+                else "Gửi thông báo về điện thoại thất bại — kiểm tra cấu hình kênh ntfy/Telegram."
+            ),
+        }

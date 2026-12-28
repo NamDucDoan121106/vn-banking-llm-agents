@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "CafeF AI Digest — Tóm tắt Thông báo & Đề xuất Đầu tư",
+  "short_name": "CafeF Digest",
+  "version": "1.0.0",
+  "description": "Gom và rút gọn thông báo CafeF kiểu Apple Intelligence kèm đề xuất đầu tư Multi-Agent (BM02) và gửi tóm tắt về điện thoại (ntfy / Telegram).",
+  "permissions": [
+    "alarms",
+    "notifications",
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://cafef.vn/*",
+    "https://s.cafef.vn/*",
+    "http://127.0.0.1:8501/*",
+    "http://localhost:8501/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "CafeF AI Digest",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://cafef.vn/*",
+        "https://s.cafef.vn/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

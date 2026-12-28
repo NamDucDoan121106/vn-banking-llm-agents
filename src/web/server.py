@@ -39,8 +39,35 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         logger.debug("HTTP %s - %s", self.address_string(), format % args)
 
+    def _is_allowed_origin(self, origin: str) -> bool:
+        o = str(origin or "").strip().lower()
+        if not o:
+            return False
+        if o.startswith(("chrome-extension://", "moz-extension://")):
+            return True
+        if o in {"https://cafef.vn", "https://s.cafef.vn"}:
+            return True
+        if o.startswith(("http://127.0.0.1:", "http://localhost:", "http://127.0.0.1", "http://localhost")):
+            return True
+        return False
+
+    def _apply_cors_headers(self) -> None:
+        origin = self.headers.get("Origin", "")
+        if self._is_allowed_origin(origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self._apply_cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send_bytes(self, status: int, content_type: str, payload: bytes) -> None:
         self.send_response(status)
+        self._apply_cors_headers()
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
@@ -202,6 +229,46 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải sự kiện doanh nghiệp: {exc}"})
             return
 
+        if path == "/api/digest":
+            ticker = qs.get("ticker", ["ALL"])[0]
+            mode = qs.get("mode", ["auto"])[0]
+            days_str = qs.get("days", ["7"])[0]
+            cap = qs.get("capital", ["500000000"])[0]
+            risk = qs.get("risk", ["balanced"])[0]
+            p0_flag = str(qs.get("p0", ["1"])[0]).lower() not in {"0", "false", "no"}
+            provider = qs.get("provider", ["gemini"])[0]
+            model = qs.get("model", ["gemini-3.1-flash-lite"])[0]
+            try:
+                days = int(days_str)
+            except ValueError:
+                days = 7
+            try:
+                self._send_json(
+                    HTTPStatus.OK,
+                    svc.get_notification_digest(
+                        window_days=days,
+                        ticker=ticker,
+                        mode=mode,
+                        capital_vnd=cap,
+                        risk_profile=risk,
+                        p0_guard=p0_flag,
+                        provider=provider,
+                        model=model,
+                    ),
+                )
+            except Exception as exc:
+                logger.error(f"/api/digest error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tạo bản tóm tắt gom nhóm: {exc}"})
+            return
+
+        if path == "/api/push/config":
+            try:
+                self._send_json(HTTPStatus.OK, svc.get_push_config())
+            except Exception as exc:
+                logger.error(f"/api/push/config GET error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi đọc cấu hình đẩy thông báo: {exc}"})
+            return
+
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Route not found: {path}"})
 
     def do_POST(self) -> None:
@@ -271,6 +338,72 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             except Exception as exc:
                 logger.error(f"/api/sync error: {exc}")
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi đồng bộ dữ liệu: {exc}"})
+            return
+
+        if path == "/api/extension/analyze-page":
+            title = str(body.get("title", "")).strip()
+            snippet = str(body.get("snippet", "")).strip()
+            url = str(body.get("url", "")).strip()
+            mode = str(body.get("mode", "auto"))
+            cap = body.get("capital", 500_000_000.0)
+            risk = str(body.get("risk", "balanced"))
+            p0_guard = bool(body.get("p0_guard", True))
+            provider = str(body.get("provider", "gemini"))
+            model = str(body.get("model", "gemini-3.1-flash-lite"))
+            try:
+                res = svc.analyze_cafef_page(
+                    title=title,
+                    snippet=snippet,
+                    url=url,
+                    mode=mode,
+                    capital_vnd=cap,
+                    risk_profile=risk,
+                    p0_guard=p0_guard,
+                    provider=provider,
+                    model=model,
+                )
+                self._send_json(HTTPStatus.OK, res)
+            except Exception as exc:
+                logger.error(f"/api/extension/analyze-page error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi phân tích trang CafeF: {exc}"})
+            return
+
+        if path == "/api/push/config":
+            try:
+                updated = svc.update_push_config(body)
+                self._send_json(HTTPStatus.OK, {"ok": True, "config": updated})
+            except Exception as exc:
+                logger.error(f"/api/push/config POST error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi lưu cấu hình đẩy thông báo: {exc}"})
+            return
+
+        if path == "/api/push/send":
+            mode = str(body.get("mode", "auto"))
+            force = bool(body.get("force", True))
+            try:
+                days = int(body.get("days", 7))
+            except (TypeError, ValueError):
+                days = 7
+            cap = body.get("capital", 500_000_000.0)
+            risk = str(body.get("risk", "balanced"))
+            p0_guard = bool(body.get("p0_guard", True))
+            provider = str(body.get("provider", "gemini"))
+            model = str(body.get("model", "gemini-3.1-flash-lite"))
+            try:
+                res = svc.push_digest_to_mobile(
+                    window_days=days,
+                    mode=mode,
+                    force=force,
+                    capital_vnd=cap,
+                    risk_profile=risk,
+                    p0_guard=p0_guard,
+                    provider=provider,
+                    model=model,
+                )
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
+            except Exception as exc:
+                logger.error(f"/api/push/send error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi gửi thông báo về điện thoại: {exc}"})
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Route not found: {path}"})

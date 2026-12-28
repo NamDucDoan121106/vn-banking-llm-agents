@@ -25,6 +25,7 @@ from src.agents.self_learning_bot import SelfLearningHOSEBot
 from src.exchange.order_book import round_to_hose_lot
 from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
 from src.live.data_updater import DEFAULT_BANK_TICKERS
+from src.live.notification_digest import MobilePushDispatcher, SmartNotificationDigestBuilder
 from src.live.realtime_bot import (
     PRICE_SCALE_TO_VND,
     _load_frozen_event_priors,
@@ -311,6 +312,8 @@ class InvestmentAdvisorService:
         self.playbook_rules: List[str] = []
         self.live_rationales: Dict[str, str] = {}
         self.as_of: str = ""
+        self.digest_builder = SmartNotificationDigestBuilder()
+        self.push_dispatcher = MobilePushDispatcher(config_dir=self.live_data_dir)
 
         self.reload_data()
 
@@ -398,6 +401,13 @@ class InvestmentAdvisorService:
             if code == 200:
                 self._last_auto_sync_status = "ok"
                 self._last_auto_sync_message = str(payload.get("message", "Đã tự động đồng bộ dữ liệu."))
+                if self.push_dispatcher.should_auto_push():
+                    try:
+                        push_res = self.push_digest_to_mobile(window_days=3, mode="auto", force=False)
+                        if not push_res.get("skipped") and push_res.get("ok"):
+                            logger.info("Auto-pushed CafeF AI Digest to mobile.")
+                    except Exception as p_exc:
+                        logger.warning(f"Auto-push mobile warning: {p_exc}")
             elif code == 409:
                 self._last_auto_sync_status = "ok"
             else:
@@ -1242,4 +1252,101 @@ class InvestmentAdvisorService:
             "fallback_used": False,
             "as_of": state["as_of"],
             "citations": citations[:5],
+        })
+
+    def get_notification_digest(
+        self,
+        window_days: int = 7,
+        ticker: str = "ALL",
+        mode: str = "auto",
+        capital_vnd: float = 500_000_000.0,
+        risk_profile: str = "balanced",
+        p0_guard: bool = True,
+        provider: str = "gemini",
+        model: str = "gemini-3.1-flash-lite",
+        llm_client: Optional[LLMClient] = None,
+    ) -> Dict[str, Any]:
+        """Build Apple-style grouped notification digest + grounded investment proposals."""
+        state = self.get_dashboard_state(capital_vnd=capital_vnd, risk_profile=risk_profile, p0_guard=p0_guard)
+        news_items = self.get_news_feed(ticker=ticker, limit=100).get("items", [])
+        events_items = self.get_corporate_events(ticker=ticker, limit=80).get("items", [])
+        return json_safe(
+            self.digest_builder.build_digest(
+                dashboard_state=state,
+                news_items=news_items,
+                events_items=events_items,
+                window_days=window_days,
+                ticker=ticker,
+                mode=mode,
+                llm_client=llm_client,
+                provider=provider,
+                model=model,
+            )
+        )
+
+    def analyze_cafef_page(
+        self,
+        title: str = "",
+        snippet: str = "",
+        url: str = "",
+        mode: str = "auto",
+        capital_vnd: float = 500_000_000.0,
+        risk_profile: str = "balanced",
+        p0_guard: bool = True,
+        provider: str = "gemini",
+        model: str = "gemini-3.1-flash-lite",
+        llm_client: Optional[LLMClient] = None,
+    ) -> Dict[str, Any]:
+        """Analyze an active CafeF page/article from the browser extension."""
+        state = self.get_dashboard_state(capital_vnd=capital_vnd, risk_profile=risk_profile, p0_guard=p0_guard)
+        news_items = self.get_news_feed(ticker="ALL", limit=60).get("items", [])
+        return json_safe(
+            self.digest_builder.analyze_page_article(
+                title=title,
+                snippet=snippet,
+                url=url,
+                dashboard_state=state,
+                news_items=news_items,
+                mode=mode,
+                llm_client=llm_client,
+                provider=provider,
+                model=model,
+            )
+        )
+
+    def get_push_config(self) -> Dict[str, Any]:
+        """Return masked mobile push configuration (Telegram & ntfy)."""
+        return json_safe(self.push_dispatcher.get_public_config())
+
+    def update_push_config(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Persist mobile push settings safely under data/live/."""
+        return json_safe(self.push_dispatcher.update_config(payload))
+
+    def push_digest_to_mobile(
+        self,
+        window_days: int = 7,
+        mode: str = "auto",
+        force: bool = False,
+        capital_vnd: float = 500_000_000.0,
+        risk_profile: str = "balanced",
+        p0_guard: bool = True,
+        provider: str = "gemini",
+        model: str = "gemini-3.1-flash-lite",
+    ) -> Dict[str, Any]:
+        """Generate compact digest and push to configured mobile channels (ntfy / Telegram)."""
+        digest = self.get_notification_digest(
+            window_days=window_days,
+            mode=mode,
+            capital_vnd=capital_vnd,
+            risk_profile=risk_profile,
+            p0_guard=p0_guard,
+            provider=provider,
+            model=model,
+        )
+        res = self.push_dispatcher.send_digest(digest, force=force)
+        return json_safe({
+            **res,
+            "mode_used": digest.get("mode_used"),
+            "tokens_used": digest.get("tokens_used", 0),
+            "push_config": self.get_push_config(),
         })

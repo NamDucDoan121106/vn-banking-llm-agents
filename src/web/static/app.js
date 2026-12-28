@@ -61,6 +61,20 @@ const els = {
   newsSearchInput: document.getElementById("newsSearchInput"),
   newsTotalHint: document.getElementById("newsTotalHint"),
   newsFeedList: document.getElementById("newsFeedList"),
+  digestHeadlineHint: document.getElementById("digestHeadlineHint"),
+  digestDaysSelect: document.getElementById("digestDaysSelect"),
+  digestModeSelect: document.getElementById("digestModeSelect"),
+  digestRefreshBtn: document.getElementById("digestRefreshBtn"),
+  digestPushConfigBtn: document.getElementById("digestPushConfigBtn"),
+  digestSendMobileBtn: document.getElementById("digestSendMobileBtn"),
+  digestPushDrawer: document.getElementById("digestPushDrawer"),
+  webNtfyTopic: document.getElementById("webNtfyTopic"),
+  webTgToken: document.getElementById("webTgToken"),
+  webTgChatId: document.getElementById("webTgChatId"),
+  webAutoPushCheck: document.getElementById("webAutoPushCheck"),
+  webPushStatus: document.getElementById("webPushStatus"),
+  webSavePushBtn: document.getElementById("webSavePushBtn"),
+  digestStacksGrid: document.getElementById("digestStacksGrid"),
   bctcBody: document.getElementById("bctcBody"),
   bctcHistoryTicker: document.getElementById("bctcHistoryTicker"),
   bctcHistoryHint: document.getElementById("bctcHistoryHint"),
@@ -856,6 +870,108 @@ document.querySelectorAll(".chip-btn").forEach((chip) => {
 setupTabs();
 loadDashboard();
 loadNewsFeed();
+loadDigestPanel();
+loadWebPushConfig();
 loadBctcHistory();
 loadCorporateEvents();
 window.setInterval(pollBackgroundSync, 20000);
+
+async function loadDigestPanel() {
+  if (!els.digestStacksGrid) return;
+  const days = Number(els.digestDaysSelect?.value || 3);
+  const mode = els.digestModeSelect?.value || "auto";
+  const cap = Number(els.capitalInput?.value || 500000000);
+  const risk = els.riskSelect?.value || "balanced";
+  const p0 = els.p0GuardToggle?.checked ? 1 : 0;
+  try {
+    const d = await fetchJson(`/api/digest?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
+    const modeTag = d.mode_used === "llm" ? `Gemini AI (${d.tokens_used || 0} tok)` : "0-Token";
+    if (els.digestHeadlineHint) {
+      els.digestHeadlineHint.textContent = `${d.executive_headline || ""} · [${modeTag}]`;
+    }
+    const stacks = d.stacks || [];
+    els.digestStacksGrid.innerHTML = stacks.length
+      ? stacks.map((st) => `
+          <article class="digest-stack-card">
+            <div class="digest-stack-head">
+              <span><strong>${esc(st.ticker)}</strong> · Gom ${Number(st.n_notifications || 0)} tin</span>
+              <span class="badge badge-${esc(st.action)}">${esc(st.priority)}</span>
+            </div>
+            <h3 class="digest-stack-title">${esc(st.apple_summary_title)}</h3>
+            <p class="digest-stack-body">${esc(st.apple_summary_body)}</p>
+            <div class="digest-stack-prop prop-${esc(st.action)}">💡 ${esc(st.proposal_line)}</div>
+          </article>
+        `).join("")
+      : `<div class="empty-cell">Chưa có thông báo gom nhóm mới.</div>`;
+  } catch (err) {
+    els.digestStacksGrid.innerHTML = `<div class="empty-cell">Lỗi tải bản tóm tắt gom nhóm: ${esc(err.message)}</div>`;
+  }
+}
+
+async function loadWebPushConfig() {
+  if (!els.webPushStatus) return;
+  try {
+    const c = await fetchJson("/api/push/config");
+    if (els.webNtfyTopic) els.webNtfyTopic.value = c.ntfy_topic || "";
+    if (els.webAutoPushCheck) els.webAutoPushCheck.checked = Boolean(c.auto_push_on_sync);
+    const parts = [];
+    if (c.ntfy_configured) parts.push(`ntfy: ${c.ntfy_topic}`);
+    if (c.telegram_configured) parts.push(`Telegram: ${c.telegram_chat_id_masked}`);
+    els.webPushStatus.textContent = parts.length ? `Đã kết nối (${parts.join(" · ")})` : "Chưa cấu hình kênh đẩy ĐT";
+  } catch {
+    els.webPushStatus.textContent = "Không đọc được cấu hình đẩy ĐT";
+  }
+}
+
+els.digestDaysSelect?.addEventListener("change", loadDigestPanel);
+els.digestModeSelect?.addEventListener("change", loadDigestPanel);
+els.digestRefreshBtn?.addEventListener("click", loadDigestPanel);
+els.digestPushConfigBtn?.addEventListener("click", () => {
+  const opening = els.digestPushDrawer?.classList.toggle("hidden") === false;
+  if (opening) loadWebPushConfig();
+});
+els.webSavePushBtn?.addEventListener("click", async () => {
+  try {
+    const payload = {
+      ntfy_topic: els.webNtfyTopic?.value.trim() || "",
+      auto_push_on_sync: Boolean(els.webAutoPushCheck?.checked),
+    };
+    const tok = els.webTgToken?.value.trim();
+    const cid = els.webTgChatId?.value.trim();
+    if (tok) payload.telegram_bot_token = tok;
+    if (cid) payload.telegram_chat_id = cid;
+    await fetchJson("/api/push/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (els.webTgToken) els.webTgToken.value = "";
+    await loadWebPushConfig();
+    showToast("Đã lưu cấu hình gửi thông báo về điện thoại.");
+  } catch (err) {
+    showToast(`Lưu cấu hình thất bại: ${err.message}`, true);
+  }
+});
+els.digestSendMobileBtn?.addEventListener("click", async () => {
+  els.digestSendMobileBtn.disabled = true;
+  try {
+    const res = await fetchJson("/api/push/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        days: Number(els.digestDaysSelect?.value || 3),
+        mode: els.digestModeSelect?.value || "auto",
+        force: true,
+        capital: Number(els.capitalInput?.value || 500000000),
+        risk: els.riskSelect?.value || "balanced",
+        p0_guard: Boolean(els.p0GuardToggle?.checked),
+      }),
+    });
+    showToast(res.message || "Đã gửi tóm tắt về điện thoại!");
+  } catch (err) {
+    showToast(err.message || "Chưa cấu hình kênh đẩy ĐT.", true);
+    els.digestPushDrawer?.classList.remove("hidden");
+  } finally {
+    els.digestSendMobileBtn.disabled = false;
+  }
+});

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CafeF AI Digest</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="orb" aria-hidden="true">✨</span>
+        <div>
+          <h1>CafeF AI Digest</h1>
+          <p id="statusMeta" class="meta">Đang kết nối backend cục bộ...</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="openWebBtn" class="icon-btn" title="Mở Dashboard đầy đủ">↗</button>
+        <button id="pushDrawerBtn" class="icon-btn" title="Cấu hình gửi về điện thoại">📱</button>
+        <button id="syncBtn" class="icon-btn" title="Đồng bộ tin CafeF mới nhất">↻</button>
+      </div>
+    </header>
+
+    <section class="controls">
+      <div class="pill-group" role="group" aria-label="Khung thời gian">
+        <button type="button" class="pill" data-days="1">24h</button>
+        <button type="button" class="pill active" data-days="3">3N</button>
+        <button type="button" class="pill" data-days="7">7N</button>
+      </div>
+      <select id="modeSelect" aria-label="Chế độ tóm tắt">
+        <option value="auto" selected>Hybrid AI</option>
+        <option value="rule">0-Token</option>
+        <option value="llm">AI Sâu</option>
+      </select>
+      <button id="sendMobileBtn" type="button" class="send-btn">📱 Gửi về ĐT</button>
+    </section>
+
+    <section id="pushDrawer" class="drawer hidden">
+      <div class="drawer-head">
+        <strong>Cấu hình đẩy thông báo điện thoại</strong>
+        <span id="pushStatusTag" class="mini-tag">Chưa nối</span>
+      </div>
+      <p class="drawer-hint">Nhanh nhất: cài app <strong>ntfy</strong> trên iPhone/Android, tự chọn 1 tên topic bên dưới.</p>
+      <label>
+        ntfy Topic (iOS / Android — 30 giây)
+        <input id="ntfyTopicInput" type="text" placeholder="vd: cafef-digest-nam-2026" />
+      </label>
+      <div class="drawer-row">
+        <label>
+          Telegram Bot Token
+          <input id="tgTokenInput" type="password" placeholder="Giữ trống nếu không đổi" />
+        </label>
+        <label>
+          Telegram Chat ID
+          <input id="tgChatInput" type="text" placeholder="vd: 123456789" />
+        </label>
+      </div>
+      <label class="check-row">
+        <input id="autoPushCheck" type="checkbox" />
+        <span>Tự động gửi về ĐT khi có cụm tin mới sau auto-sync</span>
+      </label>
+      <div class="drawer-actions">
+        <button id="savePushBtn" type="button" class="btn-primary">Lưu cấu hình</button>
+        <button id="closePushBtn" type="button" class="btn-ghost">Đóng</button>
+      </div>
+    </section>
+
+    <section class="hero-card">
+      <div class="hero-head">
+        <span class="spark-label">TÓM TẮT GOM NHÓM · KIỂU APPLE</span>
+        <span id="modeBadge" class="mini-tag">—</span>
+      </div>
+      <p id="execHeadline" class="hero-text">Đang tổng hợp thông báo mới nhất...</p>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <main id="stacksContainer" class="stacks">
+      <div class="empty-state">Đang tải thông báo CafeF...</div>
+    </main>
+
+    <footer class="foot">
+      <span id="disclaimerText">Tham khảo học thuật BM02 · Không phải khuyến nghị chính thức</span>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
