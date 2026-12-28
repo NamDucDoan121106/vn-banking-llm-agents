@@ -50,26 +50,50 @@ ACTION_VI: Dict[str, str] = {
 }
 
 EVENT_TYPE_VI: Dict[str, str] = {
-    "earnings": "KQKD / Lợi nhuận",
-    "dividend_capital": "Cổ tức / Tăng vốn",
-    "governance_management": "Quản trị / HĐQT",
-    "credit_macro_policy": "Tín dụng / Vĩ mô",
-    "risk_legal": "Rủi ro / Pháp lý",
+    "earnings": "Kết quả kinh doanh và lợi nhuận",
+    "dividend_capital": "Cổ tức và tăng vốn",
+    "governance_management": "Quản trị và Hội đồng quản trị",
+    "credit_macro_policy": "Tín dụng và lãi suất",
+    "risk_legal": "Rủi ro và pháp lý",
     "market_commentary": "Nhận định thị trường",
     "routine_admin": "Hành chính",
     "cash_dividend": "Cổ tức tiền mặt",
-    "stock_dividend": "Cổ tức / Thưởng CP",
-    "issuance": "Phát hành / Tăng vốn",
+    "stock_dividend": "Cổ tức bằng cổ phiếu / cổ phiếu thưởng",
+    "issuance": "Phát hành tăng vốn",
 }
+
+TERM_GLOSSARY: Tuple[Tuple[str, str], ...] = (
+    ("NIM", "biên lãi thuần"),
+    ("ROE", "tỷ suất sinh lời trên vốn chủ"),
+    ("ROA", "tỷ suất sinh lời trên tổng tài sản"),
+    ("CIR", "tỷ lệ chi phí trên thu nhập"),
+    ("LDR", "tỷ lệ cho vay trên tiền gửi"),
+    ("NPL", "tỷ lệ nợ xấu"),
+    ("CAR", "hệ số an toàn vốn"),
+    ("CBTT", "công bố thông tin"),
+    ("KQKD", "kết quả kinh doanh"),
+    ("HĐQT", "Hội đồng quản trị"),
+    ("ĐHĐCĐ", "Đại hội đồng cổ đông"),
+)
+
+
+def _explain_financial_terms(text: str) -> str:
+    """Annotate the first occurrence of common financial acronyms with plain Vietnamese explanations."""
+    out = str(text or "")
+    for term, meaning in TERM_GLOSSARY:
+        pattern = re.compile(rf"(?<![\w/]){re.escape(term)}(?![\w/])(?!\s*\()")
+        out = pattern.sub(f"{term} ({meaning})", out, count=1)
+    return out
+
 
 PRIORITY_ORDER: Dict[str, int] = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 SENTIMENT_RANK: Dict[str, int] = {"positive": 1, "neutral": 0, "negative": -1}
 
 REGIME_FRIENDLY_VI: Dict[str, str] = {
-    "BULL_CALM": "Xu hướng tăng ổn định",
-    "BULL_VOLATILE": "Tăng điểm biến động cao",
-    "SIDEWAYS": "Đi ngang tích lũy",
-    "BEAR_STRESS": "Rủi ro giảm sâu / Phòng thủ",
+    "BULL_CALM": "Thị trường đang tăng ổn định",
+    "BULL_VOLATILE": "Thị trường đang tăng nhưng biến động mạnh",
+    "SIDEWAYS": "Thị trường đang đi ngang tích lũy",
+    "BEAR_STRESS": "Thị trường đang giảm và biến động mạnh",
 }
 
 
@@ -144,7 +168,11 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
     levels = st.get("price_levels") or _compute_price_levels(st)
 
     if action == "BUY":
-        size_part = f"phân bổ {w_pct:.1f}% NAV, {shares:,} cp lô 100" if shares > 0 else f"Judge {judge:+.2f}"
+        size_part = (
+            f"phân bổ {w_pct:.1f}% tổng vốn (NAV), tương đương {shares:,} cổ phiếu (lô chẵn 100)"
+            if shares > 0
+            else f"điểm đánh giá tổng hợp {judge:+.2f}"
+        )
         if levels:
             msg = (
                 f"Mua thêm ({size_part}). "
@@ -162,7 +190,7 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
                 f"cắt giảm dứt khoát nếu thủng {levels['reduce_cut_px']:,.0f} VND"
             )
         else:
-            msg = f"Bán / Giảm tỷ trọng (Judge {judge:+.2f})"
+            msg = f"Bán / Giảm tỷ trọng (điểm đánh giá tổng hợp {judge:+.2f})"
     else:
         if levels:
             msg = (
@@ -171,12 +199,12 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
                 f"hạ tỷ trọng nếu thủng {levels['stop_px']:,.0f} VND"
             )
         else:
-            msg = f"Giữ (chưa mua đuổi, Judge {judge:+.2f})"
+            msg = f"Giữ (chưa mua đuổi, điểm đánh giá tổng hợp {judge:+.2f})"
 
     if veto_sev == "HARD_VETO":
-        msg += " (Cảnh báo Risk Veto: tạm dừng giải ngân)"
+        msg += " (Bộ lọc kiểm soát rủi ro: nên tạm dừng mua mới)"
     elif veto_sev == "SOFT_HAIRCUT":
-        msg += " (Risk Veto: hạ tỷ trọng phòng thủ)"
+        msg += " (Bộ lọc kiểm soát rủi ro: nên hạ bớt tỷ trọng cổ phiếu)"
     return msg
 
 POSITIVE_VI_WORDS: Tuple[str, ...] = (
@@ -274,10 +302,10 @@ class SmartNotificationDigestBuilder:
     """Groups CafeF/multi-source notifications per bank and summarizes them professionally."""
 
     SYSTEM_PROMPT = (
-        "Bạn là chuyên viên phân tích chứng khoán ngành ngân hàng Việt Nam (HOSE). "
-        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt ngắn gọn, đúng thuật ngữ tài chính chuyên ngành "
-        "(KQKD, NIM, tăng trưởng tín dụng, nợ xấu, cổ tức, phát hành tăng vốn, CBTT, nghị quyết HĐQT). "
-        "Tuyệt đối không dùng emoji, lời chào, ký tự trang trí thừa và giữ nguyên khuyến nghị (Mua / Nắm giữ / Giảm tỷ trọng) cùng cảnh báo Risk Veto được cung cấp."
+        "Bạn là chuyên viên phân tích chứng khoán ngành ngân hàng Việt Nam (HOSE) viết cho nhà đầu tư cá nhân dễ hiểu. "
+        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt rõ ràng, súc tích. "
+        "Nếu dùng từ viết tắt chuyên ngành bắt buộc mở ngoặc giải thích ngắn gọn (ví dụ: NIM (biên lãi thuần), ROE (sinh lời trên vốn chủ), CBTT (công bố thông tin), HĐQT (Hội đồng quản trị)). "
+        "Không dùng từ 'tấn công' hay 'phòng thủ' ở tiêu đề, không dùng emoji, không chào hỏi rườm rà và giữ nguyên khuyến nghị (Mua / Giữ / Bán) được cung cấp."
     )
 
     def _filter_recent_news(
@@ -926,7 +954,7 @@ class MobilePushDispatcher:
 
         title = f"Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo"
         lines: List[str] = [
-            f"Thị trường: {reg_vi}{vni_txt} | Tỷ trọng CP tối đa: {cap_pct:.0f}%",
+            f"Bối cảnh thị trường: {reg_vi}{vni_txt} | Tỷ trọng cổ phiếu tối đa nên giữ: {cap_pct:.0f}%",
             "",
         ]
 
@@ -939,7 +967,7 @@ class MobilePushDispatcher:
                 if ret_1d is not None:
                     price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
             lines.append(f"[{st['ticker']}]{price_txt} | Gom {int(st['n_notifications'])} tin")
-            summary_line = f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()
+            summary_line = _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip())
             lines.append(f"- Ý chính tin tức: {summary_line}")
             lines.append(f"- Đề xuất đầu tư: {_friendly_proposal_text(st)}")
             links = _extract_stack_links(st, max_links=2)
@@ -947,7 +975,7 @@ class MobilePushDispatcher:
                 lines.append(f"- Link bài viết: {lnk['url']}")
             lines.append("")
 
-        lines.append("Lưu ý: Bản tin tổng hợp tham khảo học thuật BM02.")
+        lines.append("Lưu ý: Bản tin tổng hợp tự động mang tính tham khảo học thuật, bạn nên đọc bài gốc trước khi giao dịch.")
         return title, "\n".join(lines).strip()
 
     @classmethod
@@ -963,7 +991,7 @@ class MobilePushDispatcher:
 
         lines: List[str] = [
             f"<b>Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo</b>",
-            f"Thị trường: {reg_vi}{vni_txt} | Tỷ trọng CP tối đa: {cap_pct:.0f}%",
+            f"Bối cảnh thị trường: {reg_vi}{vni_txt} | Tỷ trọng cổ phiếu tối đa nên giữ: {cap_pct:.0f}%",
             "",
         ]
 
@@ -978,7 +1006,7 @@ class MobilePushDispatcher:
             lines.append(
                 f"<b>[{html.escape(str(st['ticker']))}]</b>{html.escape(price_txt)} | Gom {int(st['n_notifications'])} tin"
             )
-            summary_txt = f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()
+            summary_txt = _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip())
             lines.append(f"- Ý chính tin tức: {html.escape(summary_txt)}")
             lines.append(f"- Đề xuất đầu tư: {html.escape(_friendly_proposal_text(st))}")
             links = _extract_stack_links(st, max_links=2)
@@ -988,7 +1016,7 @@ class MobilePushDispatcher:
                 )
             lines.append("")
 
-        lines.append("Lưu ý: Bản tin tổng hợp tham khảo học thuật BM02.")
+        lines.append("Lưu ý: Bản tin tổng hợp tự động mang tính tham khảo học thuật, bạn nên đọc bài gốc trước khi giao dịch.")
 
         top_links = cls._collect_top_links(digest, max_total=3)
         payload: Dict[str, Any] = {

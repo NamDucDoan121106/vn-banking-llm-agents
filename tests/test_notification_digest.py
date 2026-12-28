@@ -15,6 +15,7 @@ from src.live.notification_digest import (
     CompactDigestItem,
     MobilePushDispatcher,
     SmartNotificationDigestBuilder,
+    _explain_financial_terms,
 )
 from src.llm.client import LLMQuotaExhaustedError
 from src.web.advisor_engine import InvestmentAdvisorService
@@ -221,7 +222,11 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert "Bản tin Ngân hàng HOSE" in ntfy_json["title"]
         assert ntfy_json["click"].startswith("https://cafef.vn/")
         assert ntfy_json["actions"][0]["label"] == "Đọc tin MBB"
-        assert "Đi ngang tích lũy" in ntfy_body
+        assert "Thị trường đang đi ngang tích lũy" in ntfy_body
+        assert "phòng thủ" not in ntfy_body.splitlines()[0].lower()
+        assert "tấn công" not in ntfy_body.splitlines()[0].lower()
+        assert "Tỷ trọng cổ phiếu tối đa nên giữ:" in ntfy_body
+        assert "tổng vốn (NAV)" in ntfy_body
         assert "Ý chính tin tức:" in ntfy_body
         assert "Đề xuất đầu tư:" in ntfy_body
         assert "Vùng giá mua:" in ntfy_body
@@ -253,6 +258,13 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
     assert "Bản tin Ngân hàng HOSE" in pv["title"]
     assert "https://cafef.vn/" in pv["body"]
     assert len(pv["top_links"]) >= 1
+
+    # Glossary expansion explains acronyms once without double-annotating
+    explained = _explain_financial_terms("NIM cải thiện, CBTT nghị quyết HĐQT, NIM giữ ổn định")
+    assert "NIM (biên lãi thuần)" in explained
+    assert "CBTT (công bố thông tin)" in explained
+    assert "HĐQT (Hội đồng quản trị)" in explained
+    assert explained.count("(biên lãi thuần)") == 1
 
 
 def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
