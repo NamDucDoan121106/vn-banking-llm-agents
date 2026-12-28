@@ -15,6 +15,7 @@ import math
 import os
 from pathlib import Path
 import re
+import time
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 import pandas as pd
@@ -78,9 +79,11 @@ TERM_GLOSSARY: Tuple[Tuple[str, str], ...] = (
 
 
 def _explain_financial_terms(text: str) -> str:
-    """Annotate the first occurrence of common financial acronyms with plain Vietnamese explanations."""
+    """Annotate the first occurrence of common financial acronyms (idempotently)."""
     out = str(text or "")
     for term, meaning in TERM_GLOSSARY:
+        if f"{term} ({meaning})" in out:
+            continue
         pattern = re.compile(rf"(?<![\w/]){re.escape(term)}(?![\w/])(?!\s*\()")
         out = pattern.sub(f"{term} ({meaning})", out, count=1)
     return out
@@ -102,6 +105,10 @@ def _safe_http_url(url: Any) -> str:
     return s if s.startswith(("https://", "http://")) else ""
 
 
+def _clean_phrase(text: Any) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip().rstrip(".,;:")
+
+
 def _extract_stack_links(stack: Dict[str, Any], max_links: int = 2) -> List[Dict[str, str]]:
     seen: set[str] = set()
     out: List[Dict[str, str]] = []
@@ -110,10 +117,10 @@ def _extract_stack_links(stack: Dict[str, Any], max_links: int = 2) -> List[Dict
         if not url or url in seen:
             continue
         seen.add(url)
-        raw_title = str(it.get("title", "")).strip() or "Xem bài viết"
+        raw_title = _clean_phrase(it.get("title", "")) or "Xem bài viết"
         out.append({
             "ticker": str(stack.get("ticker", "")),
-            "title": _truncate_words(raw_title, 12),
+            "title": _truncate_words(raw_title, 14),
             "source_label": str(it.get("source_label") or "CafeF"),
             "url": url,
         })
@@ -190,8 +197,7 @@ def _trim_utf8_bytes(text: str, max_bytes: int = 3500) -> str:
 
 
 def _build_action_reasons(st: Dict[str, Any]) -> str:
-    """Build compact, data-grounded plain-Vietnamese reasons explaining BUY/HOLD/REDUCE."""
-    reasons: List[str] = []
+    """Build persuasive, strictly data-grounded Vietnamese thesis explaining BUY/HOLD/REDUCE."""
     action = str(st.get("action", "HOLD"))
     fund = st.get("fundamental") or {}
     roe = _opt_float(fund.get("roe_ttm"))
@@ -199,59 +205,144 @@ def _build_action_reasons(st: Dict[str, Any]) -> str:
     pg = _opt_float(fund.get("profit_growth_yoy"))
     f_score = _opt_float(st.get("fund_score"))
 
-    # 1. Fundamental reason (strictly from verified PIT BCTC metrics)
-    fund_bits: List[str] = []
-    if roe is not None and roe >= 0.14:
-        fund_bits.append(f"ROE (lãi/vốn chủ) {roe * 100:.1f}%")
-    if pg is not None and pg >= 0.08:
-        fund_bits.append(f"LN {pg * 100:+.1f}%/năm")
-    elif not fund_bits and nim is not None and nim >= 0.035:
-        fund_bits.append(f"NIM (biên lãi thuần) {nim * 100:.2f}%")
-
-    if fund_bits:
-        reasons.append("tài chính tốt (" + ", ".join(fund_bits[:2]) + ")")
-    elif pg is not None and pg <= -0.05:
-        reasons.append(f"LN chậm lại ({pg * 100:+.1f}%/năm)")
-    elif roe is not None and roe < 0.12:
-        reasons.append(f"ROE (lãi/vốn chủ) thấp {roe * 100:.1f}%")
-    elif f_score is not None and f_score <= -0.15:
-        reasons.append("BCTC kém tích cực")
-
-    # 2. Technical reason (compact plain explanations)
     rsi = _opt_float(st.get("rsi_14"))
     mom5 = _opt_float(st.get("momentum_5d"))
+    mom20 = _opt_float(st.get("momentum_20d"))
     s20 = _opt_float(st.get("close_to_sma_20d"))
     s50 = _opt_float(st.get("close_to_sma_50d"))
     vol = _opt_float(st.get("volatility_20d_ann"))
 
-    tech_bits: List[str] = []
-    if rsi is not None and rsi <= 38.0:
-        tech_bits.append(f"RSI14 (sức mạnh giá) thấp {rsi:.1f} dễ hồi")
-    elif rsi is not None and rsi >= 68.0:
-        tech_bits.append(f"RSI14 (sức mạnh giá) cao {rsi:.1f} dễ chốt lời")
-    elif mom5 is not None and mom5 <= -0.03 and action == "BUY":
-        tech_bits.append(f"giảm {mom5 * 100:+.1f}%/5 phiên tạo giá tốt")
-
-    if s50 is not None and s50 <= -0.03:
-        tech_bits.append(f"dưới TB 50 phiên ({s50 * 100:+.1f}%)")
-    elif s20 is not None and s50 is not None and s20 >= 0.015 and s50 >= 0.015:
-        tech_bits.append(f"trên TB 20/50 phiên (+{s20 * 100:.1f}%/+{s50 * 100:.1f}%)")
-    elif not tech_bits and s20 is not None and s20 <= -0.025:
-        tech_bits.append(f"dưới TB 20 phiên ({s20 * 100:+.1f}%)")
-
-    if not tech_bits and vol is not None and vol >= 0.35:
-        tech_bits.append(f"biến động cao {vol * 100:.0f}%/năm")
-
-    if tech_bits:
-        reasons.append("; ".join(tech_bits[:2]))
-
-    # 3. Multi-Agent Bull vs Bear balance (only if < 2 reasons)
     bull_c = _opt_float(st.get("bull_conviction"))
     bear_c = _opt_float(st.get("bear_conviction"))
-    if bull_c is not None and bear_c is not None and len(reasons) < 2:
-        reasons.append(f"phe Mua {bull_c * 100:.0f}% vs phe Bán {bear_c * 100:.0f}%")
+    judge = _opt_float(st.get("judge_score"))
+    veto_sev = str(st.get("veto_severity", "NONE"))
 
-    return "; ".join(reasons[:2])
+    # 1. Fundamental narrative (strictly verified PIT BCTC metrics)
+    fund_details: List[str] = []
+    if roe is not None:
+        fund_details.append(f"ROE (lãi/vốn chủ) đạt {roe * 100:.1f}%")
+    if pg is not None:
+        fund_details.append(f"lợi nhuận tăng trưởng {pg * 100:+.1f}%/năm")
+    if nim is not None:
+        fund_details.append(f"NIM (biên lãi thuần) {nim * 100:.2f}%")
+
+    strong_fund = (roe is not None and roe >= 0.14) or (pg is not None and pg >= 0.08)
+    weak_fund = (pg is not None and pg <= -0.05) or (roe is not None and roe < 0.12) or (
+        f_score is not None and f_score <= -0.15
+    )
+
+    sentences: List[str] = []
+    if fund_details:
+        metrics_txt = ", ".join(fund_details[:3])
+        if strong_fund and not weak_fund:
+            sentences.append(f"Về nền tảng kinh doanh, ngân hàng giữ chất lượng tốt với {metrics_txt}.")
+        elif weak_fund:
+            sentences.append(f"Về nền tảng kinh doanh, sức bật đang chậm lại khi {metrics_txt}.")
+        else:
+            sentences.append(f"Về nền tảng kinh doanh, các chỉ số đang ở mức cân bằng với {metrics_txt}.")
+    elif f_score is not None and f_score <= -0.15:
+        sentences.append("Về nền tảng kinh doanh, điểm đánh giá báo cáo tài chính gần nhất đang kém tích cực.")
+    elif f_score is not None and f_score >= 0.15:
+        sentences.append("Về nền tảng kinh doanh, điểm đánh giá báo cáo tài chính gần nhất vẫn giữ được độ ổn định tích cực.")
+
+    # 2. Technical narrative (momentum, RSI14, moving averages, volatility)
+    tech_clauses: List[str] = []
+    if rsi is not None:
+        if rsi <= 30.0:
+            tech_clauses.append(
+                f"RSI14 (sức mạnh giá) đã xuống rất thấp ({rsi:.1f}, vùng quá bán sâu), "
+                "thường xuất hiện nhịp hồi kỹ thuật nhưng chưa đủ tín hiệu xác nhận tạo đáy bền vững"
+            )
+        elif rsi <= 38.0:
+            tech_clauses.append(
+                f"RSI14 (sức mạnh giá) ở mức thấp ({rsi:.1f}), áp lực bán có dấu hiệu hạ nhiệt"
+            )
+        elif rsi >= 68.0:
+            tech_clauses.append(
+                f"RSI14 (sức mạnh giá) lên vùng cao ({rsi:.1f}), rủi ro chốt lời ngắn hạn gia tăng"
+            )
+        else:
+            tech_clauses.append(f"RSI14 (sức mạnh giá) ở mức trung tính ({rsi:.1f})")
+
+    if s50 is not None and s50 <= -0.05:
+        ma_txt = f"giá vẫn nằm thấp hơn trung bình 50 phiên ({s50 * 100:+.1f}%)"
+        if s20 is not None and s20 <= -0.02:
+            ma_txt += f" và thấp hơn trung bình 20 phiên ({s20 * 100:+.1f}%)"
+        tech_clauses.append(ma_txt)
+    elif s50 is not None and s50 <= -0.025:
+        tech_clauses.append(f"giá đang vận động dưới trung bình 50 phiên ({s50 * 100:+.1f}%)")
+    elif s20 is not None and s50 is not None and s20 >= 0.015 and s50 >= 0.015:
+        tech_clauses.append(
+            f"giá giữ vững trên cả trung bình 20 phiên (+{s20 * 100:.1f}%) và 50 phiên (+{s50 * 100:.1f}%)"
+        )
+    elif s20 is not None and s20 <= -0.025:
+        tech_clauses.append(f"giá tạm lùi dưới trung bình 20 phiên ({s20 * 100:+.1f}%)")
+
+    if mom5 is not None and mom5 <= -0.03:
+        tech_clauses.append(f"đà giảm ngắn hạn 5 phiên là {mom5 * 100:+.1f}%")
+    elif mom5 is not None and mom5 >= 0.04:
+        tech_clauses.append(f"đà tăng 5 phiên đạt {mom5 * 100:+.1f}%")
+    elif mom20 is not None and abs(mom20) >= 0.05:
+        tech_clauses.append(f"biến động 20 phiên là {mom20 * 100:+.1f}%")
+
+    if vol is not None and vol >= 0.35:
+        tech_clauses.append(f"mức biến động giá năm hóa còn cao ({vol * 100:.0f}%/năm)")
+
+    if tech_clauses:
+        lead = tech_clauses[0]
+        if len(tech_clauses) > 1:
+            lead += "; đồng thời " + tech_clauses[1]
+        sentences.append(f"Về mặt kỹ thuật, {lead}.")
+
+    # 3. Persuasive decision logic tying fundamentals + technicals + Bull/Bear balance
+    debate_txt = ""
+    if bull_c is not None and bear_c is not None:
+        debate_txt = f" (tỷ trọng lập luận phe Mua {bull_c * 100:.0f}% so với phe Bán {bear_c * 100:.0f}%)"
+
+    if action == "BUY":
+        if strong_fund and (rsi is not None and rsi <= 42.0 or (mom5 is not None and mom5 <= -0.02)):
+            sentences.append(
+                f"Nhịp điều chỉnh hiện tại giúp biên an toàn và tỷ lệ lợi nhuận/rủi ro hấp dẫn hơn so với mua đuổi, "
+                f"trong khi nội lực lợi nhuận vẫn ủng hộ{debate_txt}; do đó có thể giải ngân từng phần theo tỷ trọng khuyến nghị và tuân thủ chặt mốc cắt lỗ."
+            )
+        else:
+            sentences.append(
+                f"Tín hiệu tổng hợp nghiêng tích cực{debate_txt}, nhưng nên giải ngân theo từng phần quanh vùng giá đề xuất và đặt sẵn ngưỡng cắt lỗ để kiểm soát rủi ro đảo chiều."
+            )
+    elif action == "REDUCE":
+        if strong_fund:
+            sentences.append(
+                f"Dù nền tảng kinh doanh chưa xấu, xu hướng giá ngắn hạn và áp lực thận trọng đang lấn át{debate_txt}, "
+                "nên ưu tiên hạ tỷ trọng ở các nhịp hồi để bảo toàn vốn và chờ cấu trúc giá ổn định trở lại."
+            )
+        else:
+            sentences.append(
+                f"Cả động lượng giá lẫn đánh giá tổng hợp đều kém tích cực{debate_txt}; "
+                "giảm tỷ trọng giúp hạn chế rủi ro thua lỗ sâu nếu áp lực bán tiếp tục kéo dài."
+            )
+    else:
+        if strong_fund and s50 is not None and s50 <= -0.03:
+            sentences.append(
+                f"Đây là trạng thái giằng co giữa nội lực tốt và xu hướng giá còn yếu{debate_txt}: "
+                "bán tháo ở vùng giá thấp dễ lỡ nhịp hồi, nhưng mua đuổi sớm lại rủi ro bắt dao rơi. "
+                "Giữ vị thế hiện tại và chờ tín hiệu cân bằng quanh vùng hỗ trợ là lựa chọn an toàn hơn."
+            )
+        elif bull_c is not None and bear_c is not None:
+            sentences.append(
+                f"Tín hiệu chưa nghiêng hẳn về một phía{debate_txt}, "
+                "vì vậy nắm giữ quan sát giúp bảo vệ thành quả và tránh giao dịch sớm khi rủi ro thị trường chung chưa hạ nhiệt."
+            )
+        elif judge is not None and abs(judge) < 0.12:
+            sentences.append(
+                "Điểm đánh giá tổng hợp đang ở vùng trung tính, chưa có đủ lợi thế rõ rệt để mở rộng vị thế mới ngay lúc này."
+            )
+
+    if veto_sev == "HARD_VETO":
+        sentences.append("Bộ lọc kiểm soát rủi ro đang bật cảnh báo mạnh, ưu tiên giữ tiền mặt thay vì mua mới.")
+    elif veto_sev == "SOFT_HAIRCUT":
+        sentences.append("Bộ lọc kiểm soát rủi ro khuyến nghị giữ tỷ trọng thấp hơn mức bình thường cho đến khi biến động dịu lại.")
+
+    return " ".join(sentences)
 
 
 def _friendly_proposal_text(st: Dict[str, Any]) -> str:
@@ -259,7 +350,6 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
     w_pct = _safe_float(st.get("target_weight_pct"))
     shares = int(_safe_float(st.get("target_shares")))
     judge = _safe_float(st.get("judge_score"))
-    veto_sev = str(st.get("veto_severity", "NONE"))
     levels = st.get("price_levels") or _compute_price_levels(st)
 
     if action == "BUY":
@@ -272,39 +362,34 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
             msg = (
                 f"Mua thêm ({size_part}). "
                 f"Vùng giá mua: {levels['buy_low']:,.0f} - {levels['buy_high']:,.0f} VND; "
-                f"mục tiêu: {levels['target_px']:,.0f} VND; "
-                f"cắt lỗ: {levels['stop_px']:,.0f} VND"
+                f"mục tiêu chốt lời: {levels['target_px']:,.0f} VND; "
+                f"mốc cắt lỗ: {levels['stop_px']:,.0f} VND."
             )
         else:
-            msg = f"Mua thêm ({size_part})"
+            msg = f"Mua thêm ({size_part})."
     elif action == "REDUCE":
         if levels:
             msg = (
                 f"Bán / Giảm tỷ trọng (không mở vị thế mới). "
                 f"Vùng canh bán: {levels['sell_low']:,.0f} - {levels['sell_high']:,.0f} VND; "
-                f"cắt giảm dứt khoát nếu thủng {levels['reduce_cut_px']:,.0f} VND"
+                f"hạ dứt khoát nếu thủng {levels['reduce_cut_px']:,.0f} VND."
             )
         else:
-            msg = f"Bán / Giảm tỷ trọng (điểm đánh giá tổng hợp {judge:+.2f})"
+            msg = f"Bán / Giảm tỷ trọng (điểm đánh giá tổng hợp {judge:+.2f})."
     else:
         if levels:
             msg = (
                 f"Giữ quanh {levels['close_vnd']:,.0f} VND (chưa mua đuổi). "
-                f"Cân nhắc mua thêm nếu điều chỉnh về vùng {levels['support_px']:,.0f} VND; "
-                f"hạ tỷ trọng nếu thủng {levels['stop_px']:,.0f} VND"
+                f"Cân nhắc gom từng phần nếu điều chỉnh về vùng hỗ trợ {levels['support_px']:,.0f} VND; "
+                f"hạ tỷ trọng nếu thủng {levels['stop_px']:,.0f} VND."
             )
         else:
-            msg = f"Giữ (chưa mua đuổi, điểm đánh giá tổng hợp {judge:+.2f})"
-
-    if veto_sev == "HARD_VETO":
-        msg += " (Bộ lọc kiểm soát rủi ro: nên tạm dừng mua mới)"
-    elif veto_sev == "SOFT_HAIRCUT":
-        msg += " (Bộ lọc kiểm soát rủi ro: nên hạ bớt tỷ trọng cổ phiếu)"
+            msg = f"Giữ (chưa mua đuổi, điểm đánh giá tổng hợp {judge:+.2f})."
 
     reasons = _build_action_reasons(st)
     if reasons:
-        msg += f". Lý do: {reasons}"
-    return msg
+        msg += f" Lý do: {reasons}"
+    return _explain_financial_terms(msg)
 
 POSITIVE_VI_WORDS: Tuple[str, ...] = (
     "lãi", "tăng trưởng", "kỷ lục", "vượt kế hoạch", "cổ tức", "chia thưởng",
@@ -317,12 +402,12 @@ NEGATIVE_VI_WORDS: Tuple[str, ...] = (
 
 
 class CompactDigestItem(BaseModel):
-    """Compact LLM summary item aligned with Apple Intelligence notification stacks."""
+    """Compact-yet-thorough LLM summary item for dedicated per-bank mobile cards."""
 
     t: str = Field(..., description="Bank ticker code (e.g. MBB)")
-    h: str = Field(..., description="Ultra-concise Vietnamese headline <= 12 words")
-    s: str = Field(..., description="Vietnamese summary <= 28 words explaining what happened & impact")
-    p: str = Field(..., description="Investment action note <= 22 words aligned strictly with given action/veto")
+    h: str = Field(..., description="Clear Vietnamese headline, 10-18 words")
+    s: str = Field(..., description="Vietnamese news synthesis, 40-70 words explaining what happened across grouped articles and why it matters")
+    p: str = Field(..., description="Persuasive, data-grounded Vietnamese investment thesis, 35-60 words tied strictly to the given action, price levels, and risk filter")
 
 
 class CompactDigestBatch(BaseModel):
@@ -411,9 +496,11 @@ class SmartNotificationDigestBuilder:
     """Groups CafeF/multi-source notifications per bank and summarizes them professionally."""
 
     SYSTEM_PROMPT = (
-        "Bạn là chuyên viên phân tích chứng khoán ngành ngân hàng Việt Nam (HOSE) viết cho nhà đầu tư cá nhân dễ hiểu. "
-        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt rõ ràng, súc tích. "
-        "Nếu dùng từ viết tắt chuyên ngành bắt buộc mở ngoặc giải thích ngắn gọn (ví dụ: NIM (biên lãi thuần), ROE (sinh lời trên vốn chủ), CBTT (công bố thông tin), HĐQT (Hội đồng quản trị)). "
+        "Bạn là chuyên viên phân tích chứng khoán ngành ngân hàng Việt Nam (HOSE) viết bản tin cho nhà đầu tư cá nhân. "
+        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt rõ ràng, mạch lạc, có chiều sâu và thuyết phục. "
+        "Mỗi mục s (40-70 từ) phải tổng hợp cụ thể tin tức đã gom nói về việc gì và tác động ra sao tới ngân hàng để người đọc hiểu rõ bối cảnh. "
+        "Mỗi mục p (35-60 từ) phải giải thích chặt chẽ vì sao nên Mua / Giữ / Bán ngay lúc này dựa chặt chẽ vào số liệu đã cung cấp (tài chính, kỹ thuật, kiểm soát rủi ro), không bịa thêm số liệu ngoài nguồn. "
+        "Nếu dùng từ viết tắt chuyên ngành bắt buộc mở ngoặc giải thích ngắn gọn lần đầu (ví dụ: NIM (biên lãi thuần), ROE (lãi/vốn chủ), RSI14 (sức mạnh giá), CBTT (công bố thông tin), HĐQT (Hội đồng quản trị)). "
         "Không dùng từ 'tấn công' hay 'phòng thủ' ở tiêu đề, không dùng emoji, không chào hỏi rườm rà và giữ nguyên khuyến nghị (Mua / Giữ / Bán) được cung cấp."
     )
 
@@ -487,6 +574,7 @@ class SmartNotificationDigestBuilder:
         top_ev_counts: Dict[str, int] = {}
         pos_cnt = 0
         neg_cnt = 0
+        neu_cnt = 0
         for it in items:
             et = str(it.get("event_type", "market_commentary"))
             top_ev_counts[et] = top_ev_counts.get(et, 0) + 1
@@ -495,40 +583,83 @@ class SmartNotificationDigestBuilder:
                 pos_cnt += 1
             elif sent == "negative":
                 neg_cnt += 1
+            else:
+                neu_cnt += 1
+
+        # Deduplicate headlines cleanly for cohesive multi-sentence synthesis
+        distinct_titles: List[str] = []
+        seen_norm: set[str] = set()
+        for it in items:
+            t_clean = _clean_phrase(it.get("title", ""))
+            key = t_clean.lower()
+            if t_clean and key not in seen_norm:
+                seen_norm.add(key)
+                distinct_titles.append(t_clean)
+            if len(distinct_titles) >= 3:
+                break
 
         if items:
             dom_et = max(top_ev_counts.items(), key=lambda kv: kv[1])[0]
             dom_label = EVENT_TYPE_VI.get(dom_et, dom_et)
-            lead_title = _truncate_words(str(items[0].get("title", "")).strip(), 14)
+            lead_short = _truncate_words(distinct_titles[0], 14) if distinct_titles else dom_label
             if len(items) == 1:
-                summary_title = f"{dom_label}: {lead_title}"
-                body_parts = [f"Ghi nhận 1 thông báo nhóm {dom_label}."]
+                summary_title = f"{dom_label}: {lead_short}"
+                body_parts = [
+                    f"Trong kỳ ghi nhận 1 thông báo trọng yếu thuộc nhóm {dom_label} với nội dung chính: \"{distinct_titles[0]}\"."
+                    if distinct_titles
+                    else f"Trong kỳ ghi nhận 1 thông báo thuộc nhóm {dom_label}."
+                ]
             else:
                 summary_title = f"Gom {len(items)} tin nhóm {dom_label}"
-                body_parts = [f"Nổi bật: {lead_title}."]
-            if pos_cnt > 0 or neg_cnt > 0:
-                tone = (
-                    "nghiêng tích cực" if pos_cnt > neg_cnt
-                    else ("nghiêng thận trọng" if neg_cnt > pos_cnt else "cân bằng")
+                joined_titles = "; ".join(f"\"{t}\"" for t in distinct_titles)
+                body_parts = [
+                    f"Trong kỳ đã gom {len(items)} tin tức đáng chú ý xoay quanh nhóm {dom_label}, trọng tâm là: {joined_titles}."
+                ]
+
+            if pos_cnt > neg_cnt:
+                body_parts.append(
+                    f"Tác động thông tin đang nghiêng về tích cực ({pos_cnt} tích cực, {neg_cnt} tiêu cực, {neu_cnt} trung tính), "
+                    "giúp củng cố kỳ vọng ngắn hạn nhưng vẫn cần xem xét đồng thời diễn biến giá."
                 )
-                body_parts.append(f"Sắc thái tin {tone} ({pos_cnt} tích cực, {neg_cnt} tiêu cực).")
+            elif neg_cnt > pos_cnt:
+                body_parts.append(
+                    f"Tác động thông tin đang nghiêng về thận trọng ({pos_cnt} tích cực, {neg_cnt} tiêu cực, {neu_cnt} trung tính), "
+                    "nhà đầu tư nên theo dõi kỹ rủi ro phát sinh trước khi gia tăng vị thế."
+                )
+            else:
+                body_parts.append(
+                    f"Sắc thái thông tin nhìn chung cân bằng ({pos_cnt} tích cực, {neg_cnt} tiêu cực, {neu_cnt} trung tính), "
+                    "chưa tạo ra cú hích đột biến riêng lẻ so với xu hướng chung toàn ngành."
+                )
         elif events:
             ev0 = events[0]
             ev_vi = str(ev0.get("event_type_vi") or EVENT_TYPE_VI.get(str(ev0.get("event_type", "")), "Sự kiện quyền"))
+            ev_detail = _clean_phrase(ev0.get("value_text") or ev0.get("raw_text") or "")
             summary_title = f"{ev_vi} ({ev0.get('ex_date', '')})"
-            body_parts = [f"Lịch thực hiện quyền: {ev_vi} - {ev0.get('value_text') or ev0.get('raw_text', '')}."[:160]]
+            body_parts = [
+                f"Ngân hàng có lịch thực hiện quyền {ev_vi} vào ngày {ev0.get('ex_date', '')}"
+                + (f" ({ev_detail})." if ev_detail else ".")
+                + " Cần lưu ý ngày giao dịch không hưởng quyền sẽ điều chỉnh kỹ thuật thị giá tương ứng."
+            ]
         else:
             summary_title = "Không có thông báo trọng yếu mới"
-            body_parts = [f"{ticker} chưa phát sinh CBTT hoặc tin trọng yếu mới trong kỳ."]
+            body_parts = [
+                f"{ticker} chưa phát sinh công bố thông tin hay tin tức trọng yếu mới trong kỳ. "
+                "Vì vậy đánh giá đầu tư hiện dựa hoàn toàn vào báo cáo tài chính gần nhất và tín hiệu xu hướng giá."
+            ]
 
         if events and items:
             ev0 = events[0]
             ev_vi = str(ev0.get("event_type_vi") or "Sự kiện quyền")
-            val_txt = str(ev0.get("value_text") or "").strip()
-            body_parts.append(f"Sự kiện quyền: {ev_vi}" + (f" ({val_txt})" if val_txt else "") + f" ngày {ev0.get('ex_date', '')}.")
+            val_txt = _clean_phrase(ev0.get("value_text") or "")
+            body_parts.append(
+                f"Ngoài ra có sự kiện quyền {ev_vi}"
+                + (f" ({val_txt})" if val_txt else "")
+                + f" ngày {ev0.get('ex_date', '')} cần theo dõi để chủ động quyền lợi cổ đông."
+            )
 
         proposal_line = _format_proposal_line(bank)
-        return summary_title, " ".join(body_parts), proposal_line
+        return summary_title, _explain_financial_terms(" ".join(body_parts)), proposal_line
 
     def _compute_digest_id(
         self,
@@ -719,6 +850,17 @@ class SmartNotificationDigestBuilder:
                     "target_weight_pct": round(_safe_float(b.get("actual_weight_pct")), 2),
                     "target_shares": int(_safe_float(b.get("target_shares"))),
                     "close_vnd": round(_safe_float(b.get("close_vnd")), 0),
+                    "volatility_20d_ann": b.get("volatility_20d_ann"),
+                    "momentum_5d": b.get("momentum_5d"),
+                    "momentum_20d": b.get("momentum_20d"),
+                    "rsi_14": b.get("rsi_14"),
+                    "close_to_sma_20d": b.get("close_to_sma_20d"),
+                    "close_to_sma_50d": b.get("close_to_sma_50d"),
+                    "tech_score": b.get("tech_score"),
+                    "fund_score": b.get("fund_score"),
+                    "news_score": b.get("news_score"),
+                    "fundamental": b.get("fundamental") or {},
+                    "price_levels": _compute_price_levels(b),
                     "ret_1d": b.get("ret_1d"),
                     "bull_conviction": dv.get("bull_conviction"),
                     "bear_conviction": dv.get("bear_conviction"),
@@ -793,10 +935,12 @@ class SmartNotificationDigestBuilder:
                     for st in target_stacks:
                         item = by_t.get(st["ticker"])
                         if item is not None:
-                            st["apple_summary_title"] = _truncate_words(item.h, 16)
-                            st["apple_summary_body"] = _truncate_words(item.s, 36)
+                            st["apple_summary_title"] = _explain_financial_terms(_truncate_words(item.h, 20))
+                            st["apple_summary_body"] = _explain_financial_terms(_truncate_words(item.s, 85))
                             if item.p:
-                                st["proposal_line"] = f"{st['action_vi']} (Judge {st['judge_score']:+.3f}, {st['target_weight_pct']:.1f}%) — {_truncate_words(item.p, 26)}"
+                                thesis = _explain_financial_terms(_truncate_words(item.p, 70))
+                                st["proposal_line"] = f"{st['action_vi']} (Judge {st['judge_score']:+.3f}, {st['target_weight_pct']:.1f}%) — {thesis}"
+                                st["llm_thesis"] = thesis
                     if batch.headline:
                         exec_headline = _truncate_words(batch.headline, 22)
                     usage = client.get_usage_summary()
@@ -1051,7 +1195,7 @@ class MobilePushDispatcher:
         top_links: List[Dict[str, str]] = []
         seen: set[str] = set()
         for st in (digest.get("stacks") or [])[:4]:
-            for lnk in _extract_stack_links(st, max_links=1):
+            for lnk in _extract_stack_links(st, max_links=2):
                 if lnk["url"] not in seen:
                     seen.add(lnk["url"])
                     top_links.append(lnk)
@@ -1060,110 +1204,227 @@ class MobilePushDispatcher:
         return top_links
 
     @staticmethod
-    def format_mobile_message(digest: Dict[str, Any]) -> Tuple[str, str]:
-        as_of = str(digest.get("as_of", ""))
-        total = int(digest.get("total_notifications", 0))
+    def _action_short_label(action: str) -> str:
+        act = str(action or "HOLD").upper()
+        if act == "BUY":
+            return "Mua thêm"
+        if act == "REDUCE":
+            return "Giảm tỷ trọng"
+        return "Giữ"
+
+    @classmethod
+    def _card_proposal_body(cls, st: Dict[str, Any]) -> str:
+        base_line = _friendly_proposal_text(st)
+        llm_thesis = str(st.get("llm_thesis") or "").strip()
+        if llm_thesis:
+            # Keep concrete HOSE tick-rounded price levels from base_line, replace reason prose with LLM thesis
+            head = base_line.split(" Lý do:", 1)[0].strip()
+            return _explain_financial_terms(f"{head} Lý do: {llm_thesis}")
+        return base_line
+
+    @classmethod
+    def format_mobile_cards(cls, digest: Dict[str, Any], max_cards: int = 3) -> List[Dict[str, Any]]:
+        """Build 1 rich, untruncated notification card per top bank (well under ntfy 4096-byte limit)."""
         regime = digest.get("regime") or {}
         reg_key = str(regime.get("name", "SIDEWAYS"))
         reg_vi = REGIME_FRIENDLY_VI.get(reg_key, reg_key)
         cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
         vni = regime.get("vni_close")
         vni_txt = f" | VN-Index {float(vni):,.1f}" if vni is not None else ""
+        context_line = f"Bối cảnh thị trường: {reg_vi}{vni_txt} | Tỷ trọng cổ phiếu tối đa nên giữ: {cap_pct:.0f}%"
 
-        title = f"Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo"
-        lines: List[str] = [
-            f"Bối cảnh thị trường: {reg_vi}{vni_txt} | Tỷ trọng cổ phiếu tối đa nên giữ: {cap_pct:.0f}%",
-            "",
-        ]
-
-        for st in (digest.get("stacks") or [])[:4]:
+        stacks = list(digest.get("stacks") or [])[:max(1, int(max_cards))]
+        cards: List[Dict[str, Any]] = []
+        for st in stacks:
+            ticker = str(st.get("ticker", "")).upper()
+            n_notif = int(st.get("n_notifications", 0))
             close_vnd = _safe_float(st.get("close_vnd"))
             ret_1d = st.get("ret_1d")
-            price_txt = ""
-            if close_vnd > 0:
-                price_txt = f" {close_vnd:,.0f} VND"
-                if ret_1d is not None:
-                    price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
-            lines.append(f"[{st['ticker']}]{price_txt} | Gom {int(st['n_notifications'])} tin")
-            summary_line = _truncate_words(
-                _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()),
-                28,
-            )
-            lines.append(f"- Ý chính tin tức: {summary_line}")
-            lines.append(f"- Đề xuất đầu tư: {_friendly_proposal_text(st)}")
-            links = _extract_stack_links(st, max_links=1)
-            for lnk in links:
-                lines.append(f"- Link bài viết: {lnk['url']}")
-            lines.append("")
+            act_short = cls._action_short_label(str(st.get("action", "HOLD")))
 
-        lines.append("Lưu ý: Bản tin tham khảo học thuật, nên đọc bài gốc trước khi giao dịch.")
-        return title, _trim_utf8_bytes("\n".join(lines).strip(), max_bytes=3500)
+            price_part = ""
+            if close_vnd > 0:
+                price_part = f" {close_vnd:,.0f} VND"
+                if ret_1d is not None:
+                    price_part += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
+            title = f"[{ticker}]{price_part} - {act_short} ({n_notif} tin)"
+
+            s_title = _clean_phrase(st.get("apple_summary_title", ""))
+            s_body = str(st.get("apple_summary_body", "")).strip()
+            if s_title and s_body and (s_body.startswith(s_title) or s_title.startswith("Gom ")):
+                full_news = _explain_financial_terms(s_body)
+            elif s_title or s_body:
+                raw_news = f"{s_title}. {s_body}".strip(". ")
+                full_news = _explain_financial_terms(raw_news + ".")
+            else:
+                full_news = ""
+
+            proposal_txt = cls._card_proposal_body(st)
+            links = _extract_stack_links(st, max_links=2)
+
+            lines: List[str] = [
+                context_line,
+                "",
+                f"- Ý chính tin tức: {full_news}",
+                "",
+                f"- Đề xuất đầu tư: {proposal_txt}",
+            ]
+            if links:
+                lines.append("")
+                if len(links) == 1:
+                    lines.append(f"- Link bài viết: {links[0]['url']}")
+                else:
+                    lines.append("- Link bài viết:")
+                    for idx, lnk in enumerate(links, start=1):
+                        lines.append(f"  {idx}. {lnk['title']} ({lnk['source_label']}): {lnk['url']}")
+            lines.append("")
+            lines.append("Lưu ý: Bản tin tham khảo học thuật, nên đọc bài gốc trước khi giao dịch.")
+
+            body = _trim_utf8_bytes("\n".join(lines).strip(), max_bytes=3500)
+            cards.append({
+                "ticker": ticker,
+                "priority": str(st.get("priority", "MEDIUM")),
+                "title": title,
+                "body": body,
+                "links": links,
+                "summary_text": full_news,
+                "proposal_text": proposal_txt,
+                "context_line": context_line,
+            })
+        return cards
 
     @classmethod
-    def format_telegram_payload(cls, digest: Dict[str, Any]) -> Dict[str, Any]:
-        as_of = html.escape(str(digest.get("as_of", "")))
+    def format_mobile_message(cls, digest: Dict[str, Any]) -> Tuple[str, str]:
+        as_of = str(digest.get("as_of", ""))
         total = int(digest.get("total_notifications", 0))
-        regime = digest.get("regime") or {}
-        reg_key = str(regime.get("name", "SIDEWAYS"))
-        reg_vi = html.escape(REGIME_FRIENDLY_VI.get(reg_key, reg_key))
-        cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
-        vni = regime.get("vni_close")
-        vni_txt = f" | VN-Index {float(vni):,.1f}" if vni is not None else ""
+        title = f"Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo"
+        cards = cls.format_mobile_cards(digest, max_cards=3)
+        if not cards:
+            return title, "Không có thông báo mới trong kỳ."
+        parts: List[str] = []
+        for idx, card in enumerate(cards):
+            if idx == 0:
+                parts.append(f"{card['title']}\n{card['body']}")
+            else:
+                # Avoid repeating context line and disclaimer across combined preview
+                body_lines = [
+                    ln for ln in card["body"].splitlines()
+                    if ln != card["context_line"] and not ln.startswith("Lưu ý: Bản tin tham khảo học thuật")
+                ]
+                parts.append(f"{card['title']}\n" + "\n".join(body_lines).strip())
+        return title, _trim_utf8_bytes("\n\n".join(parts).strip(), max_bytes=3500)
 
+    @classmethod
+    def format_telegram_card_payload(cls, card: Dict[str, Any]) -> Dict[str, Any]:
         lines: List[str] = [
-            f"<b>Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo</b>",
-            f"Bối cảnh thị trường: {reg_vi}{vni_txt} | Tỷ trọng cổ phiếu tối đa nên giữ: {cap_pct:.0f}%",
+            f"<b>{html.escape(card['title'])}</b>",
+            html.escape(card["context_line"]),
             "",
+            f"- <b>Ý chính tin tức:</b> {html.escape(card['summary_text'])}",
+            "",
+            f"- <b>Đề xuất đầu tư:</b> {html.escape(card['proposal_text'])}",
         ]
-
-        for st in (digest.get("stacks") or [])[:4]:
-            close_vnd = _safe_float(st.get("close_vnd"))
-            ret_1d = st.get("ret_1d")
-            price_txt = ""
-            if close_vnd > 0:
-                price_txt = f" {close_vnd:,.0f} VND"
-                if ret_1d is not None:
-                    price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
-            lines.append(
-                f"<b>[{html.escape(str(st['ticker']))}]</b>{html.escape(price_txt)} | Gom {int(st['n_notifications'])} tin"
-            )
-            summary_txt = _truncate_words(
-                _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()),
-                28,
-            )
-            lines.append(f"- Ý chính tin tức: {html.escape(summary_txt)}")
-            lines.append(f"- Đề xuất đầu tư: {html.escape(_friendly_proposal_text(st))}")
-            links = _extract_stack_links(st, max_links=1)
-            for lnk in links:
-                lines.append(
-                    f'- Link bài viết: <a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
-                )
+        links = card.get("links") or []
+        if links:
             lines.append("")
-
+            if len(links) == 1:
+                lnk = links[0]
+                lines.append(
+                    f'- <b>Link bài viết:</b> <a href="{html.escape(lnk["url"], quote=True)}">'
+                    f'{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
+                )
+            else:
+                lines.append("- <b>Link bài viết:</b>")
+                for idx, lnk in enumerate(links, start=1):
+                    lines.append(
+                        f'  {idx}. <a href="{html.escape(lnk["url"], quote=True)}">'
+                        f'{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
+                    )
+        lines.append("")
         lines.append("Lưu ý: Bản tin tham khảo học thuật, nên đọc bài gốc trước khi giao dịch.")
 
-        top_links = cls._collect_top_links(digest, max_total=3)
         payload: Dict[str, Any] = {
             "text": "\n".join(lines).strip(),
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         }
-        if top_links:
+        if links:
+            payload["reply_markup"] = {
+                "inline_keyboard": [
+                    [{"text": f"Đọc bài {idx}: {_truncate_words(lnk['title'], 6)}", "url": lnk["url"]}]
+                    for idx, lnk in enumerate(links, start=1)
+                ]
+            }
+        return payload
+
+    @classmethod
+    def format_telegram_payload(cls, digest: Dict[str, Any]) -> Dict[str, Any]:
+        cards = cls.format_mobile_cards(digest, max_cards=3)
+        if not cards:
+            return {
+                "text": "<b>Bản tin Ngân hàng HOSE</b>\nKhông có thông báo mới trong kỳ.",
+                "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            }
+        if len(cards) == 1:
+            return cls.format_telegram_card_payload(cards[0])
+
+        as_of = html.escape(str(digest.get("as_of", "")))
+        total = int(digest.get("total_notifications", 0))
+        lines: List[str] = [
+            f"<b>Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo</b>",
+            html.escape(cards[0]["context_line"]),
+            "",
+        ]
+        all_links: List[Dict[str, str]] = []
+        for card in cards:
+            lines.append(f"<b>{html.escape(card['title'])}</b>")
+            lines.append(f"- Ý chính tin tức: {html.escape(card['summary_text'])}")
+            lines.append(f"- Đề xuất đầu tư: {html.escape(card['proposal_text'])}")
+            links = card.get("links") or []
+            for lnk in links:
+                all_links.append(lnk)
+                lines.append(
+                    f'- Link bài viết: <a href="{html.escape(lnk["url"], quote=True)}">'
+                    f'{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
+                )
+            lines.append("")
+        lines.append("Lưu ý: Bản tin tham khảo học thuật, nên đọc bài gốc trước khi giao dịch.")
+
+        payload: Dict[str, Any] = {
+            "text": "\n".join(lines).strip(),
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if all_links:
             payload["reply_markup"] = {
                 "inline_keyboard": [
                     [{"text": f"Đọc tin {lnk['ticker']}: {_truncate_words(lnk['title'], 5)}", "url": lnk["url"]}]
-                    for lnk in top_links
+                    for lnk in all_links[:4]
                 ]
             }
         return payload
 
     def preview_digest(self, digest: Dict[str, Any]) -> Dict[str, Any]:
-        """Return the exact user-friendly message & clickable article links before pushing."""
+        """Return per-ticker rich cards, combined preview text & clickable article links before pushing."""
+        cards = self.format_mobile_cards(digest, max_cards=3)
         title, body = self.format_mobile_message(digest)
+        card_summaries = [
+            {
+                "ticker": c["ticker"],
+                "priority": c["priority"],
+                "title": c["title"],
+                "body": c["body"],
+                "bytes_utf8": len(c["body"].encode("utf-8")),
+                "links": c["links"],
+            }
+            for c in cards
+        ]
         return {
             "digest_id": digest.get("digest_id", ""),
             "title": title,
             "body": body,
+            "cards": card_summaries,
             "top_links": self._collect_top_links(digest, max_total=6),
             "mode_used": digest.get("mode_used", "rule"),
             "tokens_used": digest.get("tokens_used", 0),
@@ -1201,71 +1462,113 @@ class MobilePushDispatcher:
                 "message": "Chưa cấu hình ntfy topic hoặc Telegram Bot Token + Chat ID.",
             }
 
-        title, body = self.format_mobile_message(digest)
-        top_links = self._collect_top_links(digest, max_total=3)
+        cards = self.format_mobile_cards(digest, max_cards=3)
+        top_links: List[Dict[str, str]] = []
+        seen_urls: set[str] = set()
+        for c in cards:
+            for lnk in c.get("links") or []:
+                if lnk["url"] not in seen_urls:
+                    seen_urls.add(lnk["url"])
+                    top_links.append(lnk)
+
         channels: Dict[str, Dict[str, Any]] = {}
         any_ok = False
+        total_cards = len(cards)
 
         if has_ntfy:
             ntfy_url = cfg["ntfy_server"].rstrip("/")
-            high_prio = int(digest.get("high_priority_count", 0)) > 0
-            # Send via ntfy native JSON API so Vietnamese UTF-8 title/actions never get stripped
-            ntfy_payload: Dict[str, Any] = {
-                "topic": cfg["ntfy_topic"],
-                "title": title,
-                "message": _trim_utf8_bytes(body, max_bytes=3500),
-                "priority": 4 if high_prio else 3,
+            sent_ntfy = 0
+            last_status = 0
+            errors_ntfy: List[str] = []
+            for idx, card in enumerate(cards):
+                if idx > 0:
+                    time.sleep(0.3)
+                prio_val = 4 if card["priority"] == "HIGH" else (3 if card["priority"] == "MEDIUM" else 2)
+                ntfy_payload: Dict[str, Any] = {
+                    "topic": cfg["ntfy_topic"],
+                    "title": card["title"],
+                    "message": _trim_utf8_bytes(card["body"], max_bytes=3500),
+                    "priority": prio_val,
+                }
+                c_links = card.get("links") or []
+                if c_links:
+                    ntfy_payload["click"] = c_links[0]["url"]
+                    ntfy_payload["actions"] = [
+                        {
+                            "action": "view",
+                            "label": f"Đọc bài {li}" if len(c_links) > 1 else f"Đọc tin {card['ticker']}",
+                            "url": lnk["url"],
+                        }
+                        for li, lnk in enumerate(c_links, start=1)
+                    ]
+                try:
+                    res = requests.post(
+                        ntfy_url,
+                        json=ntfy_payload,
+                        headers={"Content-Type": "application/json; charset=utf-8"},
+                        timeout=timeout,
+                    )
+                    last_status = res.status_code
+                    if 200 <= res.status_code < 300:
+                        sent_ntfy += 1
+                    else:
+                        err_txt = str(res.text or "").strip()[:200]
+                        errors_ntfy.append(f"{card['ticker']} HTTP {res.status_code}: {err_txt}")
+                        logger.warning(f"ntfy push failed ({card['ticker']}) HTTP {res.status_code}: {err_txt}")
+                except Exception as exc:
+                    errors_ntfy.append(f"{card['ticker']}: {exc}")
+                    logger.warning(f"ntfy push exception ({card['ticker']}): {exc}")
+
+            ok_ntfy = sent_ntfy > 0 and sent_ntfy == total_cards
+            any_ok = any_ok or (sent_ntfy > 0)
+            info_ntfy: Dict[str, Any] = {
+                "ok": ok_ntfy,
+                "status_code": last_status,
+                "sent_cards": sent_ntfy,
+                "total_cards": total_cards,
             }
-            if top_links:
-                ntfy_payload["click"] = top_links[0]["url"]
-                ntfy_payload["actions"] = [
-                    {
-                        "action": "view",
-                        "label": f"Đọc tin {lnk['ticker']}",
-                        "url": lnk["url"],
-                    }
-                    for lnk in top_links
-                ]
-            try:
-                res = requests.post(
-                    ntfy_url,
-                    json=ntfy_payload,
-                    headers={"Content-Type": "application/json; charset=utf-8"},
-                    timeout=timeout,
-                )
-                ok = 200 <= res.status_code < 300
-                any_ok = any_ok or ok
-                info: Dict[str, Any] = {"ok": ok, "status_code": res.status_code}
-                if not ok:
-                    err_txt = str(res.text or "").strip()[:200]
-                    info["error"] = err_txt
-                    logger.warning(f"ntfy push failed HTTP {res.status_code}: {err_txt}")
-                channels["ntfy"] = info
-            except Exception as exc:
-                logger.warning(f"ntfy push exception: {exc}")
-                channels["ntfy"] = {"ok": False, "error": str(exc)}
+            if errors_ntfy:
+                info_ntfy["error"] = "; ".join(errors_ntfy)
+            channels["ntfy"] = info_ntfy
 
         if has_tg:
             tg_url = f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage"
-            tg_payload = self.format_telegram_payload(digest)
-            tg_payload["chat_id"] = cfg["telegram_chat_id"]
-            try:
-                res = requests.post(
-                    tg_url,
-                    json=tg_payload,
-                    timeout=timeout,
-                )
-                ok = 200 <= res.status_code < 300
-                any_ok = any_ok or ok
-                info_tg: Dict[str, Any] = {"ok": ok, "status_code": res.status_code}
-                if not ok:
-                    err_txt = str(res.text or "").strip()[:200]
-                    info_tg["error"] = err_txt
-                    logger.warning(f"Telegram push failed HTTP {res.status_code}: {err_txt}")
-                channels["telegram"] = info_tg
-            except Exception as exc:
-                logger.warning(f"Telegram push exception: {exc}")
-                channels["telegram"] = {"ok": False, "error": str(exc)}
+            sent_tg = 0
+            last_status_tg = 0
+            errors_tg: List[str] = []
+            for idx, card in enumerate(cards):
+                if idx > 0:
+                    time.sleep(0.3)
+                tg_payload = self.format_telegram_card_payload(card)
+                tg_payload["chat_id"] = cfg["telegram_chat_id"]
+                try:
+                    res = requests.post(
+                        tg_url,
+                        json=tg_payload,
+                        timeout=timeout,
+                    )
+                    last_status_tg = res.status_code
+                    if 200 <= res.status_code < 300:
+                        sent_tg += 1
+                    else:
+                        err_txt = str(res.text or "").strip()[:200]
+                        errors_tg.append(f"{card['ticker']} HTTP {res.status_code}: {err_txt}")
+                        logger.warning(f"Telegram push failed ({card['ticker']}) HTTP {res.status_code}: {err_txt}")
+                except Exception as exc:
+                    errors_tg.append(f"{card['ticker']}: {exc}")
+                    logger.warning(f"Telegram push exception ({card['ticker']}): {exc}")
+
+            ok_tg = sent_tg > 0 and sent_tg == total_cards
+            any_ok = any_ok or (sent_tg > 0)
+            info_tg: Dict[str, Any] = {
+                "ok": ok_tg,
+                "status_code": last_status_tg,
+                "sent_cards": sent_tg,
+                "total_cards": total_cards,
+            }
+            if errors_tg:
+                info_tg["error"] = "; ".join(errors_tg)
+            channels["telegram"] = info_tg
 
         now_iso = datetime.now(VN_TZ).isoformat()
         if any_ok:
@@ -1281,10 +1584,11 @@ class MobilePushDispatcher:
             "ok": any_ok,
             "skipped": False,
             "digest_id": digest_id,
+            "total_cards": total_cards,
             "top_links": top_links,
             "channels": channels,
             "message": (
-                "Đã gửi bản tóm tắt thân thiện kèm link bài viết về điện thoại."
+                f"Đã gửi {total_cards} thẻ phân tích chi tiết kèm link bài viết về điện thoại."
                 if any_ok
                 else "Gửi thông báo về điện thoại thất bại — kiểm tra cấu hình kênh ntfy/Telegram."
             ),

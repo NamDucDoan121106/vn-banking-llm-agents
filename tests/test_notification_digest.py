@@ -209,25 +209,47 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
     builder = SmartNotificationDigestBuilder()
     digest = builder.build_digest(_sample_state(), _sample_news(), window_days=3, mode="rule")
 
+    # Inspect per-ticker cards before pushing
+    cards = disp.format_mobile_cards(digest, max_cards=3)
+    assert len(cards) == 2
+    assert cards[0]["ticker"] == "MBB"
+    assert "[MBB]" in cards[0]["title"]
+    assert "Mua thêm" in cards[0]["title"]
+    assert len(cards[0]["links"]) == 2
+    for c in cards:
+        assert len(c["body"].encode("utf-8")) <= 3500
+        assert "Ý chính tin tức:" in c["body"]
+        assert "Đề xuất đầu tư:" in c["body"]
+        assert "Link bài viết:" in c["body"]
+        assert "**" not in c["body"]
+        assert "🔴" not in c["body"]
+
     mock_resp = MagicMock()
     mock_resp.status_code = 200
-    with patch("src.live.notification_digest.requests.post", return_value=mock_resp) as m_post:
+    with patch("src.live.notification_digest.requests.post", return_value=mock_resp) as m_post, \
+            patch("src.live.notification_digest.time.sleep"):
         res1 = disp.send_digest(digest, force=False)
         assert res1["ok"] is True
         assert res1["skipped"] is False
+        assert res1["total_cards"] == 2
         assert res1["channels"]["ntfy"]["ok"] is True
+        assert res1["channels"]["ntfy"]["sent_cards"] == 2
+        assert res1["channels"]["ntfy"]["total_cards"] == 2
         assert res1["channels"]["telegram"]["ok"] is True
-        assert len(res1["top_links"]) >= 1
-        assert m_post.call_count == 2
+        assert res1["channels"]["telegram"]["sent_cards"] == 2
+        assert res1["channels"]["telegram"]["total_cards"] == 2
+        assert len(res1["top_links"]) >= 2
+        # 2 cards * 2 channels (ntfy + telegram) = 4 POST requests
+        assert m_post.call_count == 4
 
-        # Inspect ntfy call (native JSON UTF-8 preserves full Vietnamese accents + click/actions)
-        ntfy_call = m_post.call_args_list[0]
-        ntfy_json = ntfy_call.kwargs["json"]
-        ntfy_body = ntfy_json["message"]
-        assert ntfy_json["topic"] == "cafef-test-topic"
-        assert "Bản tin Ngân hàng HOSE" in ntfy_json["title"]
-        assert ntfy_json["click"].startswith("https://cafef.vn/")
-        assert ntfy_json["actions"][0]["label"] == "Đọc tin MBB"
+        # Inspect first ntfy call (MBB dedicated rich card via native JSON UTF-8 API)
+        ntfy_mbb = m_post.call_args_list[0].kwargs["json"]
+        ntfy_body = ntfy_mbb["message"]
+        assert ntfy_mbb["topic"] == "cafef-test-topic"
+        assert ntfy_mbb["title"].startswith("[MBB]")
+        assert ntfy_mbb["click"].startswith("https://cafef.vn/")
+        assert ntfy_mbb["actions"][0]["label"] == "Đọc bài 1"
+        assert ntfy_mbb["actions"][1]["label"] == "Đọc bài 2"
         assert "Thị trường đang đi ngang tích lũy" in ntfy_body
         assert "phòng thủ" not in ntfy_body.splitlines()[0].lower()
         assert "tấn công" not in ntfy_body.splitlines()[0].lower()
@@ -239,42 +261,49 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert "Lý do:" in ntfy_body
         assert "ROE (lãi/vốn chủ)" in ntfy_body
         assert "RSI14 (sức mạnh giá)" in ntfy_body
-        assert len(ntfy_body.encode("utf-8")) <= 3600
+        assert len(ntfy_body.encode("utf-8")) <= 3500
         assert "Link bài viết:" in ntfy_body
         assert "**" not in ntfy_body
         assert "🔴" not in ntfy_body
         assert "https://cafef.vn/mbb-lai-vuot-ke-hoach.chn" in ntfy_body
+        assert "https://cafef.vn/mbb-co-tuc.chn" in ntfy_body
 
-        # Inspect Telegram call (clean HTML + exact 3-part format + clickable links + inline URL buttons)
-        tg_call = m_post.call_args_list[1]
-        tg_json = tg_call.kwargs["json"]
-        assert tg_json.get("parse_mode") == "HTML"
-        assert "🔴" not in tg_json.get("text", "")
-        assert "Ý chính tin tức:" in tg_json.get("text", "")
-        assert "Đề xuất đầu tư:" in tg_json.get("text", "")
-        assert "Link bài viết:" in tg_json.get("text", "")
-        assert '<a href="https://cafef.vn/mbb-lai-vuot-ke-hoach.chn">' in tg_json.get("text", "")
-        kb = tg_json.get("reply_markup", {}).get("inline_keyboard", [])
-        assert len(kb) >= 1 and kb[0][0]["url"].startswith("https://cafef.vn/")
+        # Inspect first Telegram call (MBB card HTML + clickable links + inline URL buttons)
+        tg_mbb = m_post.call_args_list[2].kwargs["json"]
+        assert tg_mbb.get("parse_mode") == "HTML"
+        assert "🔴" not in tg_mbb.get("text", "")
+        assert "Ý chính tin tức:" in tg_mbb.get("text", "")
+        assert "Đề xuất đầu tư:" in tg_mbb.get("text", "")
+        assert "Link bài viết:" in tg_mbb.get("text", "")
+        assert '<a href="https://cafef.vn/mbb-lai-vuot-ke-hoach.chn">' in tg_mbb.get("text", "")
+        assert '<a href="https://cafef.vn/mbb-co-tuc.chn">' in tg_mbb.get("text", "")
+        kb = tg_mbb.get("reply_markup", {}).get("inline_keyboard", [])
+        assert len(kb) == 2 and kb[0][0]["url"].startswith("https://cafef.vn/")
 
         # Duplicate digest_id skipped when force=False
         res2 = disp.send_digest(digest, force=False)
         assert res2["skipped"] is True
         assert res2["reason"] == "duplicate_digest"
-        assert m_post.call_count == 2
+        assert m_post.call_count == 4
 
-    # Preview returns clean title, body, and top_links
+    # Preview returns clean title, body, cards, and top_links
     pv = disp.preview_digest(digest)
     assert "Bản tin Ngân hàng HOSE" in pv["title"]
     assert "https://cafef.vn/" in pv["body"]
+    assert len(pv["cards"]) == 2
+    assert all(c["bytes_utf8"] <= 3500 for c in pv["cards"])
     assert len(pv["top_links"]) >= 1
 
-    # Glossary expansion explains acronyms once without double-annotating
-    explained = _explain_financial_terms("NIM cải thiện, CBTT nghị quyết HĐQT, NIM giữ ổn định")
+    # Glossary expansion explains acronyms once and is idempotent on repeat calls
+    explained = _explain_financial_terms("NIM cải thiện, CBTT nghị quyết HĐQT, HĐQT họp lại, NIM giữ ổn định")
     assert "NIM (biên lãi thuần)" in explained
     assert "CBTT (công bố thông tin)" in explained
     assert "HĐQT (Hội đồng quản trị)" in explained
     assert explained.count("(biên lãi thuần)") == 1
+    assert explained.count("(Hội đồng quản trị)") == 1
+    explained_twice = _explain_financial_terms(explained)
+    assert explained_twice.count("(Hội đồng quản trị)") == 1
+    assert explained_twice.count("(biên lãi thuần)") == 1
 
     # UTF-8 byte guard trims safely under ntfy 4096-byte JSON limit
     huge_vi = "\n".join(f"Dòng {i}: Bản tin cổ phiếu ngân hàng Việt Nam dài." for i in range(150))
@@ -330,7 +359,8 @@ def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
         r_pv = requests.get(f"{base}/api/push/preview?days=3&mode=rule")
         assert r_pv.status_code == 200
         pv_data = r_pv.json()
-        assert "title" in pv_data and "body" in pv_data and "top_links" in pv_data
+        assert "title" in pv_data and "body" in pv_data and "cards" in pv_data and "top_links" in pv_data
+        assert all(c["bytes_utf8"] <= 3500 for c in pv_data["cards"])
         assert "Link bài viết:" in pv_data["body"] or len(pv_data["top_links"]) == 0
 
         r_send = requests.post(f"{base}/api/push/send", json={"days": 3, "mode": "rule", "force": True})
