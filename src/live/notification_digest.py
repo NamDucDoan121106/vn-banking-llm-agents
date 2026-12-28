@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import html
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,7 @@ import pandas as pd
 from pydantic import BaseModel, Field
 import requests
 
+from src.exchange.order_book import round_to_hose_tick
 from src.llm.client import LLMClient, LLMQuotaExhaustedError
 from src.reporting.llm_audit import REF_INPUT_USD_PER_1M, REF_OUTPUT_USD_PER_1M, VND_PER_USD
 from src.utils.logger import setup_logger
@@ -96,25 +98,85 @@ def _extract_stack_links(stack: Dict[str, Any], max_links: int = 2) -> List[Dict
     return out
 
 
+def _compute_price_levels(bank: Dict[str, Any]) -> Dict[str, float]:
+    """Compute volatility-aware HOSE tick-rounded action price levels in VND."""
+    close = _safe_float(bank.get("close_vnd"))
+    if close <= 0:
+        return {}
+    vol_ann = _safe_float(bank.get("volatility_20d_ann"), 0.28)
+    if vol_ann <= 0:
+        vol_ann = 0.28
+    # 5-session expected swing proxy bounded cleanly within [3.5%, 7.5%]
+    swing = max(0.035, min(0.075, vol_ann / math.sqrt(50.0)))
+
+    buy_low = round_to_hose_tick(close * (1.0 - 0.015), side="down")
+    buy_high = round_to_hose_tick(close * (1.0 + 0.005), side="up")
+    if buy_low > buy_high:
+        buy_low = round_to_hose_tick(close, side="down")
+        buy_high = round_to_hose_tick(close, side="up")
+    target_px = round_to_hose_tick(close * (1.0 + max(0.05, swing * 1.2)), side="up")
+    stop_px = round_to_hose_tick(close * (1.0 - max(0.045, swing)), side="down")
+    if stop_px >= buy_low:
+        stop_px = round_to_hose_tick(buy_low * 0.96, side="down")
+    support_px = round_to_hose_tick(close * (1.0 - max(0.035, swing * 0.8)), side="down")
+    sell_low = round_to_hose_tick(close, side="nearest")
+    sell_high = round_to_hose_tick(close * (1.0 + 0.02), side="up")
+    reduce_cut_px = round_to_hose_tick(close * (1.0 - 0.04), side="down")
+    return {
+        "close_vnd": round_to_hose_tick(close, side="nearest"),
+        "buy_low": buy_low,
+        "buy_high": buy_high,
+        "target_px": target_px,
+        "stop_px": stop_px,
+        "support_px": support_px,
+        "sell_low": sell_low,
+        "sell_high": sell_high,
+        "reduce_cut_px": reduce_cut_px,
+    }
+
+
 def _friendly_proposal_text(st: Dict[str, Any]) -> str:
     action = str(st.get("action", "HOLD"))
-    act_vi = str(st.get("action_vi") or ACTION_VI.get(action, action))
     w_pct = _safe_float(st.get("target_weight_pct"))
     shares = int(_safe_float(st.get("target_shares")))
     judge = _safe_float(st.get("judge_score"))
     veto_sev = str(st.get("veto_severity", "NONE"))
+    levels = st.get("price_levels") or _compute_price_levels(st)
 
-    if shares > 0:
-        msg = f"{act_vi} - phân bổ {w_pct:.1f}% NAV ({shares:,} cp lô 100), Judge {judge:+.2f}"
+    if action == "BUY":
+        size_part = f"phân bổ {w_pct:.1f}% NAV, {shares:,} cp lô 100" if shares > 0 else f"Judge {judge:+.2f}"
+        if levels:
+            msg = (
+                f"Mua thêm ({size_part}). "
+                f"Vùng giá mua: {levels['buy_low']:,.0f} - {levels['buy_high']:,.0f} VND; "
+                f"mục tiêu: {levels['target_px']:,.0f} VND; "
+                f"cắt lỗ: {levels['stop_px']:,.0f} VND"
+            )
+        else:
+            msg = f"Mua thêm ({size_part})"
     elif action == "REDUCE":
-        msg = f"{act_vi} - hạn chế giải ngân mới, Judge {judge:+.2f}"
+        if levels:
+            msg = (
+                f"Bán / Giảm tỷ trọng (không mở vị thế mới). "
+                f"Vùng canh bán: {levels['sell_low']:,.0f} - {levels['sell_high']:,.0f} VND; "
+                f"cắt giảm dứt khoát nếu thủng {levels['reduce_cut_px']:,.0f} VND"
+            )
+        else:
+            msg = f"Bán / Giảm tỷ trọng (Judge {judge:+.2f})"
     else:
-        msg = f"{act_vi} - duy trì tỷ trọng tiền mặt phòng thủ, Judge {judge:+.2f}"
+        if levels:
+            msg = (
+                f"Giữ quanh {levels['close_vnd']:,.0f} VND (chưa mua đuổi). "
+                f"Cân nhắc mua thêm nếu điều chỉnh về vùng {levels['support_px']:,.0f} VND; "
+                f"hạ tỷ trọng nếu thủng {levels['stop_px']:,.0f} VND"
+            )
+        else:
+            msg = f"Giữ (chưa mua đuổi, Judge {judge:+.2f})"
 
     if veto_sev == "HARD_VETO":
-        msg += " | Cảnh báo Risk Veto: tạm dừng giải ngân"
+        msg += " (Cảnh báo Risk Veto: tạm dừng giải ngân)"
     elif veto_sev == "SOFT_HAIRCUT":
-        msg += " | Risk Veto: hạ tỷ trọng phòng thủ"
+        msg += " (Risk Veto: hạ tỷ trọng phòng thủ)"
     return msg
 
 POSITIVE_VI_WORDS: Tuple[str, ...] = (
@@ -197,26 +259,15 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
 
 
 def _format_proposal_line(bank: Dict[str, Any]) -> str:
-    action = str(bank.get("action", "HOLD"))
-    act_vi = ACTION_VI.get(action, action)
-    judge = _safe_float(bank.get("judge_score"))
-    w_pct = _safe_float(bank.get("actual_weight_pct"))
-    shares = int(_safe_float(bank.get("target_shares")))
-    dv = bank.get("debate_veto") or {}
-    veto_sev = str(dv.get("veto_severity", "NONE"))
-
-    if shares > 0:
-        line = f"{act_vi} - phân bổ {w_pct:.1f}% NAV ({shares:,} cp lô 100), Judge {judge:+.2f}"
-    elif action == "REDUCE":
-        line = f"{act_vi} - hạn chế giải ngân mới, Judge {judge:+.2f}"
-    else:
-        line = f"{act_vi} - duy trì tỷ trọng tiền mặt phòng thủ, Judge {judge:+.2f}"
-
-    if veto_sev == "HARD_VETO":
-        line += " | Cảnh báo Risk Veto: tạm dừng giải ngân"
-    elif veto_sev == "SOFT_HAIRCUT":
-        line += " | Risk Veto: hạ tỷ trọng phòng thủ"
-    return line
+    return _friendly_proposal_text({
+        "action": bank.get("action", "HOLD"),
+        "target_weight_pct": bank.get("actual_weight_pct", 0.0),
+        "target_shares": bank.get("target_shares", 0),
+        "judge_score": bank.get("judge_score", 0.0),
+        "close_vnd": bank.get("close_vnd", 0.0),
+        "volatility_20d_ann": bank.get("volatility_20d_ann"),
+        "veto_severity": (bank.get("debate_veto") or {}).get("veto_severity", "NONE"),
+    })
 
 
 class SmartNotificationDigestBuilder:
@@ -488,6 +539,8 @@ class SmartNotificationDigestBuilder:
                 "target_weight_pct": round(_safe_float(bank.get("actual_weight_pct")), 2),
                 "target_shares": int(_safe_float(bank.get("target_shares"))),
                 "close_vnd": round(_safe_float(bank.get("close_vnd")), 0),
+                "volatility_20d_ann": bank.get("volatility_20d_ann"),
+                "price_levels": _compute_price_levels(bank),
                 "ret_1d": bank.get("ret_1d"),
                 "bull_conviction": dv.get("bull_conviction"),
                 "bear_conviction": dv.get("bear_conviction"),
@@ -885,13 +938,13 @@ class MobilePushDispatcher:
                 price_txt = f" {close_vnd:,.0f} VND"
                 if ret_1d is not None:
                     price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
-            lines.append(f"[{st['ticker']}]{price_txt} | {int(st['n_notifications'])} tin")
+            lines.append(f"[{st['ticker']}]{price_txt} | Gom {int(st['n_notifications'])} tin")
             summary_line = f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()
-            lines.append(f"- Tóm tắt: {summary_line}")
-            lines.append(f"- Khuyến nghị: {_friendly_proposal_text(st)}")
+            lines.append(f"- Ý chính tin tức: {summary_line}")
+            lines.append(f"- Đề xuất đầu tư: {_friendly_proposal_text(st)}")
             links = _extract_stack_links(st, max_links=2)
             for lnk in links:
-                lines.append(f"- Nguồn ({lnk['source_label']}): {lnk['title']} - {lnk['url']}")
+                lines.append(f"- Link bài viết: {lnk['url']}")
             lines.append("")
 
         lines.append("Lưu ý: Bản tin tổng hợp tham khảo học thuật BM02.")
@@ -923,15 +976,15 @@ class MobilePushDispatcher:
                 if ret_1d is not None:
                     price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
             lines.append(
-                f"<b>[{html.escape(str(st['ticker']))}]</b>{html.escape(price_txt)} | {int(st['n_notifications'])} tin"
+                f"<b>[{html.escape(str(st['ticker']))}]</b>{html.escape(price_txt)} | Gom {int(st['n_notifications'])} tin"
             )
             summary_txt = f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()
-            lines.append(f"- Tóm tắt: {html.escape(summary_txt)}")
-            lines.append(f"- Khuyến nghị: {html.escape(_friendly_proposal_text(st))}")
+            lines.append(f"- Ý chính tin tức: {html.escape(summary_txt)}")
+            lines.append(f"- Đề xuất đầu tư: {html.escape(_friendly_proposal_text(st))}")
             links = _extract_stack_links(st, max_links=2)
             for lnk in links:
                 lines.append(
-                    f'- Nguồn ({html.escape(lnk["source_label"])}): <a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])}</a>'
+                    f'- Link bài viết: <a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
                 )
             lines.append("")
 
@@ -1002,23 +1055,30 @@ class MobilePushDispatcher:
         any_ok = False
 
         if has_ntfy:
-            ntfy_url = f"{cfg['ntfy_server'].rstrip('/')}/{cfg['ntfy_topic']}"
+            ntfy_url = cfg["ntfy_server"].rstrip("/")
             high_prio = int(digest.get("high_priority_count", 0)) > 0
-            ntfy_headers: Dict[str, str] = {
-                "Title": title.encode("ascii", errors="ignore").decode("ascii").strip(" -") or "Ban tin Ngan hang HOSE",
-                "Priority": "high" if high_prio else "default",
-                "Content-Type": "text/plain; charset=utf-8",
+            # Send via ntfy native JSON API so Vietnamese UTF-8 title/actions never get stripped
+            ntfy_payload: Dict[str, Any] = {
+                "topic": cfg["ntfy_topic"],
+                "title": title,
+                "message": body,
+                "priority": 4 if high_prio else 3,
             }
             if top_links:
-                ntfy_headers["Click"] = top_links[0]["url"]
-                ntfy_headers["Actions"] = "; ".join(
-                    f"view, Doc tin {lnk['ticker']}, {lnk['url']}" for lnk in top_links
-                )
+                ntfy_payload["click"] = top_links[0]["url"]
+                ntfy_payload["actions"] = [
+                    {
+                        "action": "view",
+                        "label": f"Đọc tin {lnk['ticker']}",
+                        "url": lnk["url"],
+                    }
+                    for lnk in top_links
+                ]
             try:
                 res = requests.post(
                     ntfy_url,
-                    data=body.encode("utf-8"),
-                    headers=ntfy_headers,
+                    json=ntfy_payload,
+                    headers={"Content-Type": "application/json; charset=utf-8"},
                     timeout=timeout,
                 )
                 ok = 200 <= res.status_code < 300

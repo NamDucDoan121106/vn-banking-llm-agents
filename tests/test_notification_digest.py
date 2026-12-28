@@ -117,7 +117,11 @@ def test_digest_builder_grouping_rule_and_llm_fallback() -> None:
     assert mbb["n_notifications"] == 2
     assert mbb["priority"] == "HIGH"
     assert "Gom 2 tin" in mbb["apple_summary_title"]
-    assert "Mua / Tích lũy" in mbb["proposal_line"]
+    assert "Mua thêm" in mbb["proposal_line"]
+    assert "Vùng giá mua:" in mbb["proposal_line"]
+    assert "cắt lỗ:" in mbb["proposal_line"]
+    assert mbb["price_levels"]["buy_low"] <= mbb["price_levels"]["buy_high"]
+    assert mbb["price_levels"]["stop_px"] < mbb["price_levels"]["buy_low"]
 
     # Deterministic digest_id stability
     d_rule2 = builder.build_digest(state, news, events_items=[], window_days=3, mode="rule")
@@ -209,26 +213,31 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert len(res1["top_links"]) >= 1
         assert m_post.call_count == 2
 
-        # Inspect ntfy call (clean professional Vietnamese, zero emojis/markdown clutter + Click/Actions URLs)
+        # Inspect ntfy call (native JSON UTF-8 preserves full Vietnamese accents + click/actions)
         ntfy_call = m_post.call_args_list[0]
-        ntfy_headers = ntfy_call.kwargs["headers"]
-        ntfy_body = ntfy_call.kwargs["data"].decode("utf-8")
-        assert "Markdown" not in ntfy_headers
-        assert ntfy_headers.get("Click", "").startswith("https://cafef.vn/")
-        assert "view, Doc tin MBB," in ntfy_headers.get("Actions", "")
+        ntfy_json = ntfy_call.kwargs["json"]
+        ntfy_body = ntfy_json["message"]
+        assert ntfy_json["topic"] == "cafef-test-topic"
+        assert "Bản tin Ngân hàng HOSE" in ntfy_json["title"]
+        assert ntfy_json["click"].startswith("https://cafef.vn/")
+        assert ntfy_json["actions"][0]["label"] == "Đọc tin MBB"
         assert "Đi ngang tích lũy" in ntfy_body
-        assert "Tỷ trọng CP tối đa:" in ntfy_body
-        assert "Khuyến nghị:" in ntfy_body
-        assert "Nguồn (" in ntfy_body
+        assert "Ý chính tin tức:" in ntfy_body
+        assert "Đề xuất đầu tư:" in ntfy_body
+        assert "Vùng giá mua:" in ntfy_body
+        assert "Link bài viết:" in ntfy_body
         assert "**" not in ntfy_body
         assert "🔴" not in ntfy_body
         assert "https://cafef.vn/mbb-lai-vuot-ke-hoach.chn" in ntfy_body
 
-        # Inspect Telegram call (clean HTML + clickable links + inline URL buttons, zero emojis)
+        # Inspect Telegram call (clean HTML + exact 3-part format + clickable links + inline URL buttons)
         tg_call = m_post.call_args_list[1]
         tg_json = tg_call.kwargs["json"]
         assert tg_json.get("parse_mode") == "HTML"
         assert "🔴" not in tg_json.get("text", "")
+        assert "Ý chính tin tức:" in tg_json.get("text", "")
+        assert "Đề xuất đầu tư:" in tg_json.get("text", "")
+        assert "Link bài viết:" in tg_json.get("text", "")
         assert '<a href="https://cafef.vn/mbb-lai-vuot-ke-hoach.chn">' in tg_json.get("text", "")
         kb = tg_json.get("reply_markup", {}).get("inline_keyboard", [])
         assert len(kb) >= 1 and kb[0][0]["url"].startswith("https://cafef.vn/")
@@ -294,7 +303,7 @@ def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
         assert r_pv.status_code == 200
         pv_data = r_pv.json()
         assert "title" in pv_data and "body" in pv_data and "top_links" in pv_data
-        assert "Nguồn (" in pv_data["body"] or len(pv_data["top_links"]) == 0
+        assert "Link bài viết:" in pv_data["body"] or len(pv_data["top_links"]) == 0
 
         r_send = requests.post(f"{base}/api/push/send", json={"days": 3, "mode": "rule", "force": True})
         assert r_send.status_code == 400
