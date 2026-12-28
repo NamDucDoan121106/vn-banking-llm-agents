@@ -199,7 +199,7 @@ function bindEvents() {
     }
     const pv = res.data || {};
     const linksHtml = (pv.top_links || [])
-      .map((l) => `<div>🔗 <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)}</a></div>`)
+      .map((l) => `<div><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)}</a></div>`)
       .join("");
     els.pushPreviewBox.innerHTML = `<strong>${esc(pv.title || "")}</strong>\n${esc(pv.body || "")}${linksHtml ? `\n\n${linksHtml}` : ""}`;
   });

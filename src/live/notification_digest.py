@@ -42,9 +42,9 @@ BANK_NAME_PATTERNS: Tuple[Tuple[str, str], ...] = (
 )
 
 ACTION_VI: Dict[str, str] = {
-    "BUY": "MUA THĂM DÒ",
-    "HOLD": "GIỮ / QUAN SÁT",
-    "REDUCE": "GIẢM TỶ TRỌNG",
+    "BUY": "Mua / Tích lũy",
+    "HOLD": "Nắm giữ / Trung lập",
+    "REDUCE": "Giảm tỷ trọng",
 }
 
 EVENT_TYPE_VI: Dict[str, str] = {
@@ -64,26 +64,16 @@ PRIORITY_ORDER: Dict[str, int] = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 SENTIMENT_RANK: Dict[str, int] = {"positive": 1, "neutral": 0, "negative": -1}
 
 REGIME_FRIENDLY_VI: Dict[str, str] = {
-    "BULL_CALM": "Thị trường tăng ổn định",
-    "BULL_VOLATILE": "Thị trường tăng nhưng biến động mạnh",
-    "SIDEWAYS": "Thị trường đi ngang tích lũy",
-    "BEAR_STRESS": "Thị trường rủi ro cao — ưu tiên phòng thủ",
+    "BULL_CALM": "Xu hướng tăng ổn định",
+    "BULL_VOLATILE": "Tăng điểm biến động cao",
+    "SIDEWAYS": "Đi ngang tích lũy",
+    "BEAR_STRESS": "Rủi ro giảm sâu / Phòng thủ",
 }
 
 
 def _safe_http_url(url: Any) -> str:
     s = str(url or "").strip()
     return s if s.startswith(("https://", "http://")) else ""
-
-
-def _friendly_greeting(now: Optional[datetime] = None) -> str:
-    cur = now or datetime.now(VN_TZ)
-    hr = cur.hour
-    if 5 <= hr < 12:
-        return "Chào buổi sáng"
-    if 12 <= hr < 18:
-        return "Chào buổi chiều"
-    return "Chào buổi tối"
 
 
 def _extract_stack_links(stack: Dict[str, Any], max_links: int = 2) -> List[Dict[str, str]]:
@@ -97,7 +87,7 @@ def _extract_stack_links(stack: Dict[str, Any], max_links: int = 2) -> List[Dict
         raw_title = str(it.get("title", "")).strip() or "Xem bài viết"
         out.append({
             "ticker": str(stack.get("ticker", "")),
-            "title": _truncate_words(raw_title, 11),
+            "title": _truncate_words(raw_title, 12),
             "source_label": str(it.get("source_label") or "CafeF"),
             "url": url,
         })
@@ -115,16 +105,16 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
     veto_sev = str(st.get("veto_severity", "NONE"))
 
     if shares > 0:
-        msg = f"{act_vi} khoảng {w_pct:.1f}% vốn (~{shares:,} cp, điểm AI {judge:+.2f})"
+        msg = f"{act_vi} - phân bổ {w_pct:.1f}% NAV ({shares:,} cp lô 100), Judge {judge:+.2f}"
     elif action == "REDUCE":
-        msg = f"{act_vi} / hạn chế mua mới (điểm AI {judge:+.2f})"
+        msg = f"{act_vi} - hạn chế giải ngân mới, Judge {judge:+.2f}"
     else:
-        msg = f"{act_vi}, giữ tiền mặt chờ điểm vào đẹp hơn (điểm AI {judge:+.2f})"
+        msg = f"{act_vi} - duy trì tỷ trọng tiền mặt phòng thủ, Judge {judge:+.2f}"
 
     if veto_sev == "HARD_VETO":
-        msg += " · Cảnh báo rủi ro: nên chờ thêm, chưa vội mua."
+        msg += " | Cảnh báo Risk Veto: tạm dừng giải ngân"
     elif veto_sev == "SOFT_HAIRCUT":
-        msg += " · Lưu ý rủi ro cao, nên hạ bớt tỷ trọng."
+        msg += " | Risk Veto: hạ tỷ trọng phòng thủ"
     return msg
 
 POSITIVE_VI_WORDS: Tuple[str, ...] = (
@@ -215,26 +205,28 @@ def _format_proposal_line(bank: Dict[str, Any]) -> str:
     dv = bank.get("debate_veto") or {}
     veto_sev = str(dv.get("veto_severity", "NONE"))
 
-    parts = [f"{act_vi} (Judge {judge:+.3f})"]
     if shares > 0:
-        parts.append(f"tỷ trọng {w_pct:.1f}% (~{shares:,} cp)")
+        line = f"{act_vi} - phân bổ {w_pct:.1f}% NAV ({shares:,} cp lô 100), Judge {judge:+.2f}"
+    elif action == "REDUCE":
+        line = f"{act_vi} - hạn chế giải ngân mới, Judge {judge:+.2f}"
     else:
-        parts.append("giữ tiền mặt / chưa giải ngân mới")
+        line = f"{act_vi} - duy trì tỷ trọng tiền mặt phòng thủ, Judge {judge:+.2f}"
 
     if veto_sev == "HARD_VETO":
-        parts.append("CẢNH BÁO: Risk Veto CHẶN mua")
+        line += " | Cảnh báo Risk Veto: tạm dừng giải ngân"
     elif veto_sev == "SOFT_HAIRCUT":
-        parts.append("Risk Veto hạ tỷ trọng")
-    return " · ".join(parts)
+        line += " | Risk Veto: hạ tỷ trọng phòng thủ"
+    return line
 
 
 class SmartNotificationDigestBuilder:
-    """Groups CafeF/multi-source notifications per bank and summarizes them Apple-style."""
+    """Groups CafeF/multi-source notifications per bank and summarizes them professionally."""
 
     SYSTEM_PROMPT = (
-        "Bạn là trợ lý gom thông báo chứng khoán kiểu Apple Intelligence cho nhà đầu tư HOSE. "
-        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt rõ ràng, súc tích, không phóng đại, "
-        "không tự bịa số liệu và TUYỆT ĐỐI giữ nguyên tín hiệu hành động (MUA/GIỮ/GIẢM) và cảnh báo Veto được cung cấp."
+        "Bạn là chuyên viên phân tích chứng khoán ngành ngân hàng Việt Nam (HOSE). "
+        "Trả JSON {headline, items:[{t,h,s,p}]} bằng tiếng Việt ngắn gọn, đúng thuật ngữ tài chính chuyên ngành "
+        "(KQKD, NIM, tăng trưởng tín dụng, nợ xấu, cổ tức, phát hành tăng vốn, CBTT, nghị quyết HĐQT). "
+        "Tuyệt đối không dùng emoji, lời chào, ký tự trang trí thừa và giữ nguyên khuyến nghị (Mua / Nắm giữ / Giảm tỷ trọng) cùng cảnh báo Risk Veto được cung cấp."
     )
 
     def _filter_recent_news(
@@ -319,33 +311,33 @@ class SmartNotificationDigestBuilder:
         if items:
             dom_et = max(top_ev_counts.items(), key=lambda kv: kv[1])[0]
             dom_label = EVENT_TYPE_VI.get(dom_et, dom_et)
-            lead_title = _truncate_words(str(items[0].get("title", "")).strip(), 13)
+            lead_title = _truncate_words(str(items[0].get("title", "")).strip(), 14)
             if len(items) == 1:
                 summary_title = f"{dom_label}: {lead_title}"
+                body_parts = [f"Ghi nhận 1 thông báo nhóm {dom_label}."]
             else:
-                summary_title = f"Gom {len(items)} tin ({dom_label})"
-
-            tone = (
-                "nghiêng tích cực" if pos_cnt > neg_cnt
-                else ("nghiêng thận trọng/tiêu cực" if neg_cnt > pos_cnt else "trung tính")
-            )
-            body_parts = [f"Trọng tâm {ticker} {tone} ({pos_cnt} tích cực, {neg_cnt} tiêu cực)."]
-            if lead_title:
-                body_parts.append(f"Nổi bật: \"{lead_title}\".")
+                summary_title = f"Gom {len(items)} tin nhóm {dom_label}"
+                body_parts = [f"Nổi bật: {lead_title}."]
+            if pos_cnt > 0 or neg_cnt > 0:
+                tone = (
+                    "nghiêng tích cực" if pos_cnt > neg_cnt
+                    else ("nghiêng thận trọng" if neg_cnt > pos_cnt else "cân bằng")
+                )
+                body_parts.append(f"Sắc thái tin {tone} ({pos_cnt} tích cực, {neg_cnt} tiêu cực).")
         elif events:
             ev0 = events[0]
             ev_vi = str(ev0.get("event_type_vi") or EVENT_TYPE_VI.get(str(ev0.get("event_type", "")), "Sự kiện quyền"))
             summary_title = f"{ev_vi} ({ev0.get('ex_date', '')})"
-            body_parts = [f"Lịch quyền gần nhất: {ev_vi} — {ev0.get('value_text') or ev0.get('raw_text', '')}."[:160]]
+            body_parts = [f"Lịch thực hiện quyền: {ev_vi} - {ev0.get('value_text') or ev0.get('raw_text', '')}."[:160]]
         else:
             summary_title = "Không có thông báo trọng yếu mới"
-            body_parts = [f"{ticker} chưa ghi nhận tin mới ngoài thông báo hành chính trong khung lọc."]
+            body_parts = [f"{ticker} chưa phát sinh CBTT hoặc tin trọng yếu mới trong kỳ."]
 
         if events and items:
             ev0 = events[0]
-            ev_vi = str(ev0.get("event_type_vi") or "Sự kiện")
+            ev_vi = str(ev0.get("event_type_vi") or "Sự kiện quyền")
             val_txt = str(ev0.get("value_text") or "").strip()
-            body_parts.append(f"Lịch quyền: {ev_vi}" + (f" ({val_txt})" if val_txt else "") + f" ngày {ev0.get('ex_date', '')}.")
+            body_parts.append(f"Sự kiện quyền: {ev_vi}" + (f" ({val_txt})" if val_txt else "") + f" ngày {ev0.get('ex_date', '')}.")
 
         proposal_line = _format_proposal_line(bank)
         return summary_title, " ".join(body_parts), proposal_line
@@ -877,40 +869,32 @@ class MobilePushDispatcher:
         reg_vi = REGIME_FRIENDLY_VI.get(reg_key, reg_key)
         cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
         vni = regime.get("vni_close")
-        vni_txt = f" · VN-Index {float(vni):,.1f}" if vni is not None else ""
+        vni_txt = f" | VN-Index {float(vni):,.1f}" if vni is not None else ""
 
-        title = f"CafeF AI Digest ({as_of}) · {total} tin mới"
+        title = f"Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo"
         lines: List[str] = [
-            f"{_friendly_greeting()}! Mình đã gom gọn **{total} thông báo** CafeF & báo tài chính cho bạn:",
-            f"📊 **{reg_vi}**{vni_txt} (Trần cổ phiếu đề xuất: **{cap_pct:.0f}%**)",
+            f"Thị trường: {reg_vi}{vni_txt} | Tỷ trọng CP tối đa: {cap_pct:.0f}%",
+            "",
         ]
-        exec_hl = str(digest.get("executive_headline", "")).strip()
-        if exec_hl:
-            lines.append(f"✨ _{exec_hl}_")
-        lines.append("")
 
-        prio_icon = {"HIGH": "🔴", "MEDIUM": "🟡", "LOW": "🟢"}
         for st in (digest.get("stacks") or [])[:4]:
-            ic = prio_icon.get(str(st.get("priority", "LOW")), "•")
             close_vnd = _safe_float(st.get("close_vnd"))
             ret_1d = st.get("ret_1d")
             price_txt = ""
             if close_vnd > 0:
-                price_txt = f" · {close_vnd:,.0f}đ"
+                price_txt = f" {close_vnd:,.0f} VND"
                 if ret_1d is not None:
                     price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
-            lines.append(f"{ic} **{st['ticker']}**{price_txt} (gom {st['n_notifications']} tin)")
-            lines.append(f"📌 **Ý chính:** {st['apple_summary_title']}. {st['apple_summary_body']}")
-            lines.append(f"💡 **Gợi ý:** {_friendly_proposal_text(st)}")
+            lines.append(f"[{st['ticker']}]{price_txt} | {int(st['n_notifications'])} tin")
+            summary_line = f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()
+            lines.append(f"- Tóm tắt: {summary_line}")
+            lines.append(f"- Khuyến nghị: {_friendly_proposal_text(st)}")
             links = _extract_stack_links(st, max_links=2)
-            if links:
-                link_md = " · ".join(
-                    f"[{lnk['title']} ({lnk['source_label']})]({lnk['url']})" for lnk in links
-                )
-                lines.append(f"🔗 **Đọc bài gốc:** {link_md}")
+            for lnk in links:
+                lines.append(f"- Nguồn ({lnk['source_label']}): {lnk['title']} - {lnk['url']}")
             lines.append("")
 
-        lines.append("_Thông tin tham khảo tự động từ hệ thống BM02 — bạn nên xem thêm bài gốc trước khi quyết định._")
+        lines.append("Lưu ý: Bản tin tổng hợp tham khảo học thuật BM02.")
         return title, "\n".join(lines).strip()
 
     @classmethod
@@ -922,41 +906,36 @@ class MobilePushDispatcher:
         reg_vi = html.escape(REGIME_FRIENDLY_VI.get(reg_key, reg_key))
         cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
         vni = regime.get("vni_close")
-        vni_txt = f" · VN-Index {float(vni):,.1f}" if vni is not None else ""
+        vni_txt = f" | VN-Index {float(vni):,.1f}" if vni is not None else ""
 
         lines: List[str] = [
-            f"✨ <b>CafeF AI Digest ({as_of}) · {total} tin mới</b>",
-            f"{_friendly_greeting()}! Mình đã gom gọn tin mới nhất cho bạn:",
-            f"📊 <b>{reg_vi}</b>{vni_txt} (Trần cổ phiếu: <b>{cap_pct:.0f}%</b>)",
+            f"<b>Bản tin Ngân hàng HOSE ({as_of}) - {total} thông báo</b>",
+            f"Thị trường: {reg_vi}{vni_txt} | Tỷ trọng CP tối đa: {cap_pct:.0f}%",
+            "",
         ]
-        exec_hl = str(digest.get("executive_headline", "")).strip()
-        if exec_hl:
-            lines.append(f"<i>{html.escape(exec_hl)}</i>")
-        lines.append("")
 
-        prio_icon = {"HIGH": "🔴", "MEDIUM": "🟡", "LOW": "🟢"}
         for st in (digest.get("stacks") or [])[:4]:
-            ic = prio_icon.get(str(st.get("priority", "LOW")), "•")
             close_vnd = _safe_float(st.get("close_vnd"))
             ret_1d = st.get("ret_1d")
             price_txt = ""
             if close_vnd > 0:
-                price_txt = f" · {close_vnd:,.0f}đ"
+                price_txt = f" {close_vnd:,.0f} VND"
                 if ret_1d is not None:
                     price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
-            lines.append(f"{ic} <b>{html.escape(str(st['ticker']))}</b>{html.escape(price_txt)} <i>(gom {int(st['n_notifications'])} tin)</i>")
-            lines.append(f"📌 <b>Ý chính:</b> {html.escape(str(st['apple_summary_title']))}. {html.escape(str(st['apple_summary_body']))}")
-            lines.append(f"💡 <b>Gợi ý:</b> {html.escape(_friendly_proposal_text(st))}")
+            lines.append(
+                f"<b>[{html.escape(str(st['ticker']))}]</b>{html.escape(price_txt)} | {int(st['n_notifications'])} tin"
+            )
+            summary_txt = f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()
+            lines.append(f"- Tóm tắt: {html.escape(summary_txt)}")
+            lines.append(f"- Khuyến nghị: {html.escape(_friendly_proposal_text(st))}")
             links = _extract_stack_links(st, max_links=2)
-            if links:
-                link_html = " | ".join(
-                    f'<a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
-                    for lnk in links
+            for lnk in links:
+                lines.append(
+                    f'- Nguồn ({html.escape(lnk["source_label"])}): <a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])}</a>'
                 )
-                lines.append(f"🔗 <b>Đọc bài gốc:</b> {link_html}")
             lines.append("")
 
-        lines.append("<i>Thông tin tham khảo tự động từ hệ thống BM02 — bạn nên xem thêm bài gốc trước khi quyết định.</i>")
+        lines.append("Lưu ý: Bản tin tổng hợp tham khảo học thuật BM02.")
 
         top_links = cls._collect_top_links(digest, max_total=3)
         payload: Dict[str, Any] = {
@@ -967,7 +946,7 @@ class MobilePushDispatcher:
         if top_links:
             payload["reply_markup"] = {
                 "inline_keyboard": [
-                    [{"text": f"📰 Đọc tin {lnk['ticker']}: {_truncate_words(lnk['title'], 5)}", "url": lnk["url"]}]
+                    [{"text": f"Đọc tin {lnk['ticker']}: {_truncate_words(lnk['title'], 5)}", "url": lnk["url"]}]
                     for lnk in top_links
                 ]
             }
@@ -1026,10 +1005,8 @@ class MobilePushDispatcher:
             ntfy_url = f"{cfg['ntfy_server'].rstrip('/')}/{cfg['ntfy_topic']}"
             high_prio = int(digest.get("high_priority_count", 0)) > 0
             ntfy_headers: Dict[str, str] = {
-                "Title": title.encode("ascii", errors="ignore").decode("ascii") or "CafeF AI Digest",
+                "Title": title.encode("ascii", errors="ignore").decode("ascii").strip(" -") or "Ban tin Ngan hang HOSE",
                 "Priority": "high" if high_prio else "default",
-                "Tags": "chart_with_upwards_trend,bank",
-                "Markdown": "yes",
                 "Content-Type": "text/plain; charset=utf-8",
             }
             if top_links:

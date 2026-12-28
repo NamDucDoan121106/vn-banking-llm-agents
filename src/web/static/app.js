@@ -944,7 +944,7 @@ els.webPreviewPushBtn?.addEventListener("click", async () => {
     const p0 = els.p0GuardToggle?.checked ? 1 : 0;
     const pv = await fetchJson(`/api/push/preview?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
     const linksHtml = (pv.top_links || [])
-      .map((l) => `<div>🔗 <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)} (${esc(l.source_label)})</a></div>`)
+      .map((l) => `<div><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)} (${esc(l.source_label)})</a></div>`)
       .join("");
     els.webPushPreviewBox.innerHTML = `<strong>${esc(pv.title || "")}</strong>\n${esc(pv.body || "")}${linksHtml ? `\n\n${linksHtml}` : ""}`;
   } catch (err) {

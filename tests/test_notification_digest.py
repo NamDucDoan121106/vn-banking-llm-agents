@@ -117,7 +117,7 @@ def test_digest_builder_grouping_rule_and_llm_fallback() -> None:
     assert mbb["n_notifications"] == 2
     assert mbb["priority"] == "HIGH"
     assert "Gom 2 tin" in mbb["apple_summary_title"]
-    assert "MUA THĂM DÒ" in mbb["proposal_line"]
+    assert "Mua / Tích lũy" in mbb["proposal_line"]
 
     # Deterministic digest_id stability
     d_rule2 = builder.build_digest(state, news, events_items=[], window_days=3, mode="rule")
@@ -142,7 +142,7 @@ def test_digest_builder_grouping_rule_and_llm_fallback() -> None:
     assert d_llm["tokens_used"] == 310
     mbb_llm = next(s for s in d_llm["stacks"] if s["ticker"] == "MBB")
     assert "Lãi vượt kế hoạch" in mbb_llm["apple_summary_title"]
-    assert "MUA THĂM DÒ" in mbb_llm["proposal_line"]
+    assert "Mua / Tích lũy" in mbb_llm["proposal_line"]
 
     # 3. Quota exhaustion falls back cleanly to 0-token rule summary
     mock_exhausted = MagicMock()
@@ -209,21 +209,26 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert len(res1["top_links"]) >= 1
         assert m_post.call_count == 2
 
-        # Inspect ntfy call (friendly Markdown + Click + Actions URL buttons)
+        # Inspect ntfy call (clean professional Vietnamese, zero emojis/markdown clutter + Click/Actions URLs)
         ntfy_call = m_post.call_args_list[0]
         ntfy_headers = ntfy_call.kwargs["headers"]
         ntfy_body = ntfy_call.kwargs["data"].decode("utf-8")
-        assert ntfy_headers.get("Markdown") == "yes"
+        assert "Markdown" not in ntfy_headers
         assert ntfy_headers.get("Click", "").startswith("https://cafef.vn/")
         assert "view, Doc tin MBB," in ntfy_headers.get("Actions", "")
-        assert "Thị trường đi ngang tích lũy" in ntfy_body
-        assert "Đọc bài gốc:" in ntfy_body
+        assert "Đi ngang tích lũy" in ntfy_body
+        assert "Tỷ trọng CP tối đa:" in ntfy_body
+        assert "Khuyến nghị:" in ntfy_body
+        assert "Nguồn (" in ntfy_body
+        assert "**" not in ntfy_body
+        assert "🔴" not in ntfy_body
         assert "https://cafef.vn/mbb-lai-vuot-ke-hoach.chn" in ntfy_body
 
-        # Inspect Telegram call (HTML formatting + clickable links + inline URL buttons)
+        # Inspect Telegram call (clean HTML + clickable links + inline URL buttons, zero emojis)
         tg_call = m_post.call_args_list[1]
         tg_json = tg_call.kwargs["json"]
         assert tg_json.get("parse_mode") == "HTML"
+        assert "🔴" not in tg_json.get("text", "")
         assert '<a href="https://cafef.vn/mbb-lai-vuot-ke-hoach.chn">' in tg_json.get("text", "")
         kb = tg_json.get("reply_markup", {}).get("inline_keyboard", [])
         assert len(kb) >= 1 and kb[0][0]["url"].startswith("https://cafef.vn/")
@@ -234,9 +239,9 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert res2["reason"] == "duplicate_digest"
         assert m_post.call_count == 2
 
-    # Preview returns friendly title, body, and top_links
+    # Preview returns clean title, body, and top_links
     pv = disp.preview_digest(digest)
-    assert "CafeF AI Digest" in pv["title"]
+    assert "Bản tin Ngân hàng HOSE" in pv["title"]
     assert "https://cafef.vn/" in pv["body"]
     assert len(pv["top_links"]) >= 1
 
@@ -289,7 +294,7 @@ def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
         assert r_pv.status_code == 200
         pv_data = r_pv.json()
         assert "title" in pv_data and "body" in pv_data and "top_links" in pv_data
-        assert "Đọc bài gốc:" in pv_data["body"] or len(pv_data["top_links"]) == 0
+        assert "Nguồn (" in pv_data["body"] or len(pv_data["top_links"]) == 0
 
         r_send = requests.post(f"{base}/api/push/send", json={"days": 3, "mode": "rule", "force": True})
         assert r_send.status_code == 400
