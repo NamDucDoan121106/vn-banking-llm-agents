@@ -169,8 +169,28 @@ def _opt_float(val: Any) -> Optional[float]:
         return None
 
 
+def _trim_utf8_bytes(text: str, max_bytes: int = 3500) -> str:
+    """Safely truncate UTF-8 text at a line boundary under `max_bytes` (ntfy 4096-byte limit guard)."""
+    raw = str(text or "")
+    if len(raw.encode("utf-8")) <= max_bytes:
+        return raw
+    limit = max(200, max_bytes - 40)
+    kept: List[str] = []
+    used = 0
+    for line in raw.splitlines():
+        b_len = len((line + "\n").encode("utf-8"))
+        if used + b_len > limit:
+            break
+        kept.append(line)
+        used += b_len
+    if kept:
+        return "\n".join(kept).rstrip() + "\n..."
+    encoded = raw.encode("utf-8")[:limit]
+    return encoded.decode("utf-8", errors="ignore").rstrip() + "..."
+
+
 def _build_action_reasons(st: Dict[str, Any]) -> str:
-    """Build 2-3 concise, data-grounded plain-Vietnamese reasons explaining BUY/HOLD/REDUCE."""
+    """Build compact, data-grounded plain-Vietnamese reasons explaining BUY/HOLD/REDUCE."""
     reasons: List[str] = []
     action = str(st.get("action", "HOLD"))
     fund = st.get("fundamental") or {}
@@ -182,72 +202,56 @@ def _build_action_reasons(st: Dict[str, Any]) -> str:
     # 1. Fundamental reason (strictly from verified PIT BCTC metrics)
     fund_bits: List[str] = []
     if roe is not None and roe >= 0.14:
-        fund_bits.append(f"ROE (tỷ suất sinh lời trên vốn chủ) đạt {roe * 100:.1f}%")
+        fund_bits.append(f"ROE (lãi/vốn chủ) {roe * 100:.1f}%")
     if pg is not None and pg >= 0.08:
-        fund_bits.append(f"lợi nhuận tăng {pg * 100:+.1f}% so với cùng kỳ")
-    if nim is not None and nim >= 0.035:
-        fund_bits.append(f"NIM (biên lãi thuần) duy trì {nim * 100:.2f}%")
+        fund_bits.append(f"LN {pg * 100:+.1f}%/năm")
+    elif not fund_bits and nim is not None and nim >= 0.035:
+        fund_bits.append(f"NIM (biên lãi thuần) {nim * 100:.2f}%")
 
     if fund_bits:
-        reasons.append("nền tảng tài chính khả quan (" + ", ".join(fund_bits[:2]) + ")")
+        reasons.append("tài chính tốt (" + ", ".join(fund_bits[:2]) + ")")
     elif pg is not None and pg <= -0.05:
-        reasons.append(f"tăng trưởng lợi nhuận gần nhất chậm lại ({pg * 100:+.1f}% so với cùng kỳ)")
+        reasons.append(f"LN chậm lại ({pg * 100:+.1f}%/năm)")
     elif roe is not None and roe < 0.12:
-        reasons.append(f"hiệu quả sinh lời vốn còn khiêm tốn với ROE (tỷ suất sinh lời trên vốn chủ) ở mức {roe * 100:.1f}%")
+        reasons.append(f"ROE (lãi/vốn chủ) thấp {roe * 100:.1f}%")
     elif f_score is not None and f_score <= -0.15:
-        reasons.append("điểm báo cáo tài chính gần nhất đang kém tích cực so với nhóm ngân hàng")
+        reasons.append("BCTC kém tích cực")
 
-    # 2. Technical reason (RSI, SMA20/SMA50, momentum, volatility)
+    # 2. Technical reason (compact plain explanations)
     rsi = _opt_float(st.get("rsi_14"))
     mom5 = _opt_float(st.get("momentum_5d"))
     s20 = _opt_float(st.get("close_to_sma_20d"))
     s50 = _opt_float(st.get("close_to_sma_50d"))
     vol = _opt_float(st.get("volatility_20d_ann"))
 
-    tech_added = False
+    tech_bits: List[str] = []
     if rsi is not None and rsi <= 38.0:
-        reasons.append(
-            f"kỹ thuật đang ở vùng quá bán ngắn hạn với RSI 14 phiên (chỉ số sức mạnh tương đối) ở mức {rsi:.1f}, dễ có nhịp hồi phục"
-        )
-        tech_added = True
+        tech_bits.append(f"RSI14 (sức mạnh giá) thấp {rsi:.1f} dễ hồi")
     elif rsi is not None and rsi >= 68.0:
-        reasons.append(
-            f"chỉ báo RSI 14 phiên (chỉ số sức mạnh tương đối) đã lên vùng cao {rsi:.1f}, dễ gặp áp lực chốt lời ngắn hạn"
-        )
-        tech_added = True
+        tech_bits.append(f"RSI14 (sức mạnh giá) cao {rsi:.1f} dễ chốt lời")
     elif mom5 is not None and mom5 <= -0.03 and action == "BUY":
-        reasons.append(
-            f"giá vừa điều chỉnh {mom5 * 100:+.1f}% trong 5 phiên qua, tạo vùng giá chiết khấu ngắn hạn hợp lý hơn"
-        )
-        tech_added = True
+        tech_bits.append(f"giảm {mom5 * 100:+.1f}%/5 phiên tạo giá tốt")
 
     if s50 is not None and s50 <= -0.03:
-        reasons.append(f"xu hướng kỹ thuật còn yếu khi giá đang nằm dưới đường trung bình 50 phiên ({s50 * 100:+.1f}%)")
-        tech_added = True
+        tech_bits.append(f"dưới TB 50 phiên ({s50 * 100:+.1f}%)")
     elif s20 is not None and s50 is not None and s20 >= 0.015 and s50 >= 0.015:
-        reasons.append(
-            f"xu hướng kỹ thuật tích cực khi giá giữ vững trên đường trung bình 20 phiên ({s20 * 100:+.1f}%) và 50 phiên ({s50 * 100:+.1f}%)"
-        )
-        tech_added = True
-    elif not tech_added and s20 is not None and s20 <= -0.025:
-        reasons.append(f"giá đang dưới đường trung bình 20 phiên ({s20 * 100:+.1f}%), cần thêm tín hiệu ổn định")
-        tech_added = True
+        tech_bits.append(f"trên TB 20/50 phiên (+{s20 * 100:.1f}%/+{s50 * 100:.1f}%)")
+    elif not tech_bits and s20 is not None and s20 <= -0.025:
+        tech_bits.append(f"dưới TB 20 phiên ({s20 * 100:+.1f}%)")
 
-    if vol is not None and vol >= 0.35 and len(reasons) < 3:
-        reasons.append(f"biến động giá 20 phiên đang cao ({vol * 100:.1f}%/năm)")
+    if not tech_bits and vol is not None and vol >= 0.35:
+        tech_bits.append(f"biến động cao {vol * 100:.0f}%/năm")
 
-    # 3. Multi-Agent Bull vs Bear balance
+    if tech_bits:
+        reasons.append("; ".join(tech_bits[:2]))
+
+    # 3. Multi-Agent Bull vs Bear balance (only if < 2 reasons)
     bull_c = _opt_float(st.get("bull_conviction"))
     bear_c = _opt_float(st.get("bear_conviction"))
-    if bull_c is not None and bear_c is not None and len(reasons) < 3:
-        if action == "BUY" and bull_c >= bear_c:
-            reasons.append(f"đánh giá tổng hợp nghiêng tích cực (phe Mua {bull_c * 100:.0f}% nhỉnh hơn phe Bán {bear_c * 100:.0f}%)")
-        elif action == "REDUCE" and bear_c >= bull_c:
-            reasons.append(f"rủi ro giảm giá đang lớn hơn kỳ vọng tăng (phe Bán {bear_c * 100:.0f}% cao hơn phe Mua {bull_c * 100:.0f}%)")
-        elif action == "HOLD":
-            reasons.append(f"tín hiệu mua và bán đang giằng co (phe Mua {bull_c * 100:.0f}% so với phe Bán {bear_c * 100:.0f}%)")
+    if bull_c is not None and bear_c is not None and len(reasons) < 2:
+        reasons.append(f"phe Mua {bull_c * 100:.0f}% vs phe Bán {bear_c * 100:.0f}%")
 
-    return "; ".join(reasons[:3])
+    return "; ".join(reasons[:2])
 
 
 def _friendly_proposal_text(st: Dict[str, Any]) -> str:
@@ -1081,16 +1085,19 @@ class MobilePushDispatcher:
                 if ret_1d is not None:
                     price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
             lines.append(f"[{st['ticker']}]{price_txt} | Gom {int(st['n_notifications'])} tin")
-            summary_line = _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip())
+            summary_line = _truncate_words(
+                _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()),
+                28,
+            )
             lines.append(f"- Ý chính tin tức: {summary_line}")
             lines.append(f"- Đề xuất đầu tư: {_friendly_proposal_text(st)}")
-            links = _extract_stack_links(st, max_links=2)
+            links = _extract_stack_links(st, max_links=1)
             for lnk in links:
                 lines.append(f"- Link bài viết: {lnk['url']}")
             lines.append("")
 
-        lines.append("Lưu ý: Bản tin tổng hợp tự động mang tính tham khảo học thuật, bạn nên đọc bài gốc trước khi giao dịch.")
-        return title, "\n".join(lines).strip()
+        lines.append("Lưu ý: Bản tin tham khảo học thuật, nên đọc bài gốc trước khi giao dịch.")
+        return title, _trim_utf8_bytes("\n".join(lines).strip(), max_bytes=3500)
 
     @classmethod
     def format_telegram_payload(cls, digest: Dict[str, Any]) -> Dict[str, Any]:
@@ -1120,17 +1127,20 @@ class MobilePushDispatcher:
             lines.append(
                 f"<b>[{html.escape(str(st['ticker']))}]</b>{html.escape(price_txt)} | Gom {int(st['n_notifications'])} tin"
             )
-            summary_txt = _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip())
+            summary_txt = _truncate_words(
+                _explain_financial_terms(f"{st['apple_summary_title']}. {st['apple_summary_body']}".strip()),
+                28,
+            )
             lines.append(f"- Ý chính tin tức: {html.escape(summary_txt)}")
             lines.append(f"- Đề xuất đầu tư: {html.escape(_friendly_proposal_text(st))}")
-            links = _extract_stack_links(st, max_links=2)
+            links = _extract_stack_links(st, max_links=1)
             for lnk in links:
                 lines.append(
                     f'- Link bài viết: <a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
                 )
             lines.append("")
 
-        lines.append("Lưu ý: Bản tin tổng hợp tự động mang tính tham khảo học thuật, bạn nên đọc bài gốc trước khi giao dịch.")
+        lines.append("Lưu ý: Bản tin tham khảo học thuật, nên đọc bài gốc trước khi giao dịch.")
 
         top_links = cls._collect_top_links(digest, max_total=3)
         payload: Dict[str, Any] = {
@@ -1203,7 +1213,7 @@ class MobilePushDispatcher:
             ntfy_payload: Dict[str, Any] = {
                 "topic": cfg["ntfy_topic"],
                 "title": title,
-                "message": body,
+                "message": _trim_utf8_bytes(body, max_bytes=3500),
                 "priority": 4 if high_prio else 3,
             }
             if top_links:
@@ -1225,8 +1235,14 @@ class MobilePushDispatcher:
                 )
                 ok = 200 <= res.status_code < 300
                 any_ok = any_ok or ok
-                channels["ntfy"] = {"ok": ok, "status_code": res.status_code}
+                info: Dict[str, Any] = {"ok": ok, "status_code": res.status_code}
+                if not ok:
+                    err_txt = str(res.text or "").strip()[:200]
+                    info["error"] = err_txt
+                    logger.warning(f"ntfy push failed HTTP {res.status_code}: {err_txt}")
+                channels["ntfy"] = info
             except Exception as exc:
+                logger.warning(f"ntfy push exception: {exc}")
                 channels["ntfy"] = {"ok": False, "error": str(exc)}
 
         if has_tg:
@@ -1241,8 +1257,14 @@ class MobilePushDispatcher:
                 )
                 ok = 200 <= res.status_code < 300
                 any_ok = any_ok or ok
-                channels["telegram"] = {"ok": ok, "status_code": res.status_code}
+                info_tg: Dict[str, Any] = {"ok": ok, "status_code": res.status_code}
+                if not ok:
+                    err_txt = str(res.text or "").strip()[:200]
+                    info_tg["error"] = err_txt
+                    logger.warning(f"Telegram push failed HTTP {res.status_code}: {err_txt}")
+                channels["telegram"] = info_tg
             except Exception as exc:
+                logger.warning(f"Telegram push exception: {exc}")
                 channels["telegram"] = {"ok": False, "error": str(exc)}
 
         now_iso = datetime.now(VN_TZ).isoformat()

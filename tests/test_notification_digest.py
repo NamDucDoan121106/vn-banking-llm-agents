@@ -16,6 +16,7 @@ from src.live.notification_digest import (
     MobilePushDispatcher,
     SmartNotificationDigestBuilder,
     _explain_financial_terms,
+    _trim_utf8_bytes,
 )
 from src.llm.client import LLMQuotaExhaustedError
 from src.web.advisor_engine import InvestmentAdvisorService
@@ -236,8 +237,9 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert "Đề xuất đầu tư:" in ntfy_body
         assert "Vùng giá mua:" in ntfy_body
         assert "Lý do:" in ntfy_body
-        assert "ROE (tỷ suất sinh lời trên vốn chủ)" in ntfy_body
-        assert "RSI 14 phiên (chỉ số sức mạnh tương đối)" in ntfy_body
+        assert "ROE (lãi/vốn chủ)" in ntfy_body
+        assert "RSI14 (sức mạnh giá)" in ntfy_body
+        assert len(ntfy_body.encode("utf-8")) <= 3600
         assert "Link bài viết:" in ntfy_body
         assert "**" not in ntfy_body
         assert "🔴" not in ntfy_body
@@ -273,6 +275,12 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
     assert "CBTT (công bố thông tin)" in explained
     assert "HĐQT (Hội đồng quản trị)" in explained
     assert explained.count("(biên lãi thuần)") == 1
+
+    # UTF-8 byte guard trims safely under ntfy 4096-byte JSON limit
+    huge_vi = "\n".join(f"Dòng {i}: Bản tin cổ phiếu ngân hàng Việt Nam dài." for i in range(150))
+    trimmed = _trim_utf8_bytes(huge_vi, max_bytes=3500)
+    assert len(trimmed.encode("utf-8")) <= 3500
+    assert trimmed.endswith("...")
 
 
 def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
