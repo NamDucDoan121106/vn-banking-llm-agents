@@ -1,0 +1,241 @@
+/* HOSE Banking AI Advisor — 3-Layer Design Token Architecture
+ * Generated from UI/UX Pro Max (App Shell + OLED Dark Banking + IBM Plex Sans/Mono)
+ * Layer 1: Primitives -> Layer 2: Semantic (Dark default + Light AA) -> Layer 3: Component
+ */
+
+/* === LAYER 1: PRIMITIVES === */
+:root {
+  /* OLED Obsidian & Slate Neutrals */
+  --p-obsidian-950: #020617;
+  --p-obsidian-925: #070B16;
+  --p-obsidian-900: #090D1A;
+  --p-obsidian-850: #0E1223;
+  --p-slate-900: #0F172A;
+  --p-slate-850: #141B2D;
+  --p-slate-800: #1A1E2F;
+  --p-slate-750: #1E293B;
+  --p-slate-700: #273449;
+  --p-slate-600: #334155;
+  --p-slate-500: #64748B;
+  --p-slate-400: #94A3B8;
+  --p-slate-300: #CBD5E1;
+  --p-slate-200: #E2E8F0;
+  --p-slate-100: #F1F5F9;
+  --p-slate-50: #F4F6FA;
+  --p-white: #FFFFFF;
+  --p-off-white: #F8FAFC;
+
+  /* Financial & Brand Accents */
+  --p-emerald-600: #059669;
+  --p-emerald-500: #10B981;
+  --p-emerald-400: #22C55E;
+  --p-emerald-300: #4ADE80;
+  --p-teal-500: #26A69A;
+  --p-teal-700: #0F766E;
+  --p-rose-700: #BE123C;
+  --p-rose-500: #EF5350;
+  --p-red-500: #EF4444;
+  --p-red-400: #F87171;
+  --p-amber-700: #B45309;
+  --p-amber-500: #F59E0B;
+  --p-amber-400: #FBBF24;
+  --p-cyan-700: #0369A1;
+  --p-cyan-600: #0284C7;
+  --p-cyan-400: #38BDF8;
+  --p-indigo-500: #6366F1;
+  --p-pink-500: #EC4899;
+  --p-orange-500: #F97316;
+
+  /* Typography */
+  --font-heading: "IBM Plex Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 4/8px Spacing Scale (Density 7/10 — Dashboard Standard) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Motion Tokens (Tier: Subtle 3/10) */
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Canonical UI/UX Pro Max Semantic Aliases */
+  --color-primary: var(--p-slate-900);
+  --color-on-primary: var(--p-white);
+  --color-secondary: var(--p-slate-750);
+  --color-on-secondary: var(--p-white);
+  --color-accent: var(--p-emerald-400);
+  --color-on-accent: var(--p-slate-900);
+  --color-background: var(--p-obsidian-950);
+  --color-foreground: var(--p-off-white);
+  --color-card: var(--p-obsidian-850);
+  --color-card-foreground: var(--p-off-white);
+  --color-muted: var(--p-slate-800);
+  --color-muted-foreground: var(--p-slate-400);
+  --color-border: var(--p-slate-600);
+  --color-destructive: var(--p-red-500);
+  --color-on-destructive: #000000;
+  --color-ring: var(--p-white);
+}
+
+/* === LAYER 2: SEMANTIC TOKENS (OLED DARK DEFAULT) === */
+:root {
+  --bg-canvas: var(--p-obsidian-950);
+  --bg-sidebar: var(--p-obsidian-900);
+  --bg-topbar: rgba(9, 13, 26, 0.90);
+  --bg-surface: var(--p-obsidian-850);
+  --bg-elevated: var(--p-slate-800);
+  --bg-hover: var(--p-slate-750);
+  --border-subtle: rgba(51, 65, 85, 0.72);
+  --border-strong: #475569;
+
+  --text-primary: var(--p-off-white);
+  --text-secondary: var(--p-slate-300);
+  --text-muted: var(--p-slate-400);
+
+  --accent-cta: var(--p-emerald-400);
+  --accent-cta-hover: #16A34A;
+  --accent-cta-fg: var(--p-obsidian-950);
+
+  --accent-info: var(--p-cyan-400);
+  --accent-info-bg: rgba(56, 189, 248, 0.14);
+  --accent-info-border: rgba(56, 189, 248, 0.45);
+
+  --bull-color: #4ADE80;
+  --bull-solid: var(--p-emerald-400);
+  --bull-bg: rgba(34, 197, 94, 0.14);
+  --bull-border: rgba(34, 197, 94, 0.48);
+
+  --bear-color: #FB7185;
+  --bear-solid: var(--p-rose-500);
+  --bear-bg: rgba(239, 83, 80, 0.14);
+  --bear-border: rgba(239, 83, 80, 0.48);
+
+  --hold-color: var(--p-amber-400);
+  --hold-solid: var(--p-amber-500);
+  --hold-bg: rgba(245, 158, 11, 0.14);
+  --hold-border: rgba(245, 158, 11, 0.48);
+
+  --chart-bull: var(--p-teal-500);
+  --chart-bear: var(--p-rose-500);
+  --chart-bull-fill: rgba(38, 166, 154, 0.24);
+  --chart-bull-vol: rgba(38, 166, 154, 0.40);
+  --chart-bear-vol: rgba(239, 83, 80, 0.40);
+  --chart-grid: rgba(51, 65, 85, 0.58);
+  --chart-label: var(--p-slate-400);
+  --chart-close: var(--p-cyan-400);
+  --chart-sma20: var(--p-emerald-400);
+  --chart-sma50: var(--p-amber-400);
+  --chart-crosshair: #CBD5E1;
+
+  --scrim-bg: rgba(2, 6, 23, 0.72);
+  --shadow-popover: 0 22px 54px rgba(0, 0, 0, 0.70);
+  --shadow-fab: 0 12px 28px rgba(0, 0, 0, 0.58);
+  --shadow-tooltip: 0 8px 20px rgba(0, 0, 0, 0.50);
+  --cash-swatch: #334155;
+  --fab-bg: var(--p-emerald-400);
+  --fab-fg: var(--p-obsidian-950);
+  --glow-positive: 0 0 12px rgba(34, 197, 94, 0.28);
+
+  /* Portfolio Allocation Series Palette */
+  --series-1: #22C55E;
+  --series-2: #38BDF8;
+  --series-3: #F59E0B;
+  --series-4: #818CF8;
+  --series-5: #F472B6;
+  --series-6: #26A69A;
+  --series-7: #FB923C;
+}
+
+/* === LAYER 2: SEMANTIC TOKENS (LIGHT MODE — WCAG AA >= 4.5:1) === */
+[data-theme="light"] {
+  --color-background: var(--p-slate-50);
+  --color-foreground: var(--p-slate-900);
+  --color-card: var(--p-white);
+  --color-card-foreground: var(--p-slate-900);
+  --color-border: var(--p-slate-300);
+  --color-ring: var(--p-cyan-700);
+
+  --bg-canvas: var(--p-slate-50);
+  --bg-sidebar: var(--p-white);
+  --bg-topbar: rgba(255, 255, 255, 0.92);
+  --bg-surface: var(--p-white);
+  --bg-elevated: var(--p-off-white);
+  --bg-hover: #EDF2F8;
+  --border-subtle: var(--p-slate-200);
+  --border-strong: var(--p-slate-300);
+
+  --text-primary: var(--p-slate-900);
+  --text-secondary: #334155;
+  --text-muted: #526277;
+
+  --accent-cta: #15803D;
+  --accent-cta-hover: #166534;
+  --accent-cta-fg: var(--p-white);
+
+  --accent-info: var(--p-cyan-700);
+  --accent-info-bg: rgba(2, 132, 199, 0.10);
+  --accent-info-border: rgba(3, 105, 161, 0.40);
+
+  --bull-color: #166534;
+  --bull-solid: #16A34A;
+  --bull-bg: rgba(22, 163, 74, 0.11);
+  --bull-border: rgba(22, 163, 74, 0.40);
+
+  --bear-color: var(--p-rose-700);
+  --bear-solid: #DC2626;
+  --bear-bg: rgba(220, 38, 38, 0.09);
+  --bear-border: rgba(190, 18, 60, 0.35);
+
+  --hold-color: #92400E;
+  --hold-solid: #D97706;
+  --hold-bg: rgba(217, 119, 6, 0.12);
+  --hold-border: rgba(180, 83, 9, 0.38);
+
+  --chart-bull: var(--p-teal-700);
+  --chart-bear: #DC2626;
+  --chart-bull-fill: rgba(15, 118, 110, 0.18);
+  --chart-bull-vol: rgba(15, 118, 110, 0.38);
+  --chart-bear-vol: rgba(220, 38, 38, 0.36);
+  --chart-grid: var(--p-slate-200);
+  --chart-label: #475569;
+  --chart-close: var(--p-cyan-700);
+  --chart-sma20: #15803D;
+  --chart-sma50: #B45309;
+  --chart-crosshair: #475569;
+
+  --scrim-bg: rgba(15, 23, 42, 0.42);
+  --shadow-popover: 0 20px 44px rgba(15, 23, 42, 0.16);
+  --shadow-fab: 0 10px 26px rgba(15, 23, 42, 0.22);
+  --shadow-tooltip: 0 6px 18px rgba(15, 23, 42, 0.12);
+  --cash-swatch: #CBD5E1;
+  --fab-bg: var(--p-slate-900);
+  --fab-fg: var(--p-white);
+  --glow-positive: none;
+}
+
+/* === LAYER 3: COMPONENT TOKENS === */
+:root {
+  --sidebar-width: 276px;
+  --topbar-height: 58px;
+  --mobile-nav-height: 62px;
+  --card-radius: var(--radius-md);
+  --btn-radius: var(--radius-sm);
+  --focus-ring: 2px solid var(--accent-info);
+  --touch-min: 44px;
+}

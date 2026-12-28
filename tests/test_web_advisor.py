@@ -96,11 +96,25 @@ def test_web_server_routes_and_security(advisor_service: InvestmentAdvisorServic
         r_idx = requests.get(f"{base}/", timeout=5)
         assert r_idx.status_code == 200
         assert "HOSE Banking AI Advisor" in r_idx.text
-        for tab_id in ("tab-recommend", "tab-digest", "tab-news", "tab-bctc"):
-            assert tab_id in r_idx.text
+        for marker in (
+            "IBM+Plex+Sans",
+            "sidebarDrawer",
+            "mobileBottomNav",
+            "tickerQuickRail",
+            "chartModeCandle",
+            "tab-recommend",
+            "tab-digest",
+            "tab-news",
+            "tab-bctc",
+        ):
+            assert marker in r_idx.text
         for emoji in ("✨", "📱", "💡"):
             assert emoji not in r_idx.text
 
+        r_tok = requests.get(f"{base}/static/tokens.css", timeout=5)
+        assert r_tok.status_code == 200
+        assert "--color-background" in r_tok.text
+        assert "--font-heading" in r_tok.text
         assert requests.get(f"{base}/static/styles.css", timeout=5).status_code == 200
         assert requests.get(f"{base}/static/app.js", timeout=5).status_code == 200
         assert requests.get(f"{base}/static/../server.py", timeout=5).status_code == 404

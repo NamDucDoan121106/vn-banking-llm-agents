@@ -4,6 +4,7 @@ const state = {
   actionFilter: "ALL",
   sortKey: "rank",
   sortDir: "asc",
+  chartMode: "candle",
   chartDays: 90,
   chartSeries: [],
   detailReqSeq: 0,
@@ -13,13 +14,13 @@ const state = {
 };
 
 const BANK_COLORS = [
-  "#10b981",
-  "#0ea5e9",
-  "#f59e0b",
-  "#6366f1",
-  "#ec4899",
-  "#14b8a6",
-  "#f97316",
+  "var(--series-1)",
+  "var(--series-2)",
+  "var(--series-3)",
+  "var(--series-4)",
+  "var(--series-5)",
+  "var(--series-6)",
+  "var(--series-7)",
 ];
 
 const BANK_FULL_NAMES = {
@@ -30,6 +31,13 @@ const BANK_FULL_NAMES = {
   ACB: "ACB",
   TCB: "Techcombank",
   VPB: "VPBank",
+};
+
+const PAGE_TITLES = {
+  "tab-recommend": "Đề xuất Đầu tư",
+  "tab-digest": "Bản tin Gom nhóm & ĐT",
+  "tab-news": "Tin tức Đa nguồn",
+  "tab-bctc": "BCTC & Sự kiện (2020–2026)",
 };
 
 const REGIME_VI = {
@@ -45,6 +53,12 @@ const ACTION_VI = {
   REDUCE: "Giảm tỷ trọng",
 };
 
+const ACTION_ICONS = {
+  BUY: `<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 10V2M2.5 5.5L6 2l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  HOLD: `<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  REDUCE: `<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M2.5 6.5L6 10l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
+
 const VETO_VI = {
   HARD_VETO: "Cảnh báo rủi ro: Tạm dừng mua mới",
   SOFT_HAIRCUT: "Kiểm soát rủi ro: Nên hạ bớt tỷ trọng",
@@ -54,12 +68,20 @@ const VETO_VI = {
 const THEME_STORAGE_KEY = "hose_ai_theme";
 
 const els = {
+  sidebarDrawer: document.getElementById("sidebarDrawer"),
+  sidebarScrim: document.getElementById("sidebarScrim"),
+  sidebarOpenBtn: document.getElementById("sidebarOpenBtn"),
+  sidebarCloseBtn: document.getElementById("sidebarCloseBtn"),
+  workspacePageTitle: document.getElementById("workspacePageTitle"),
+  topbarRegimePill: document.getElementById("topbarRegimePill"),
+  tickerQuickRail: document.getElementById("tickerQuickRail"),
   capitalInput: document.getElementById("capitalInput"),
   capitalPretty: document.getElementById("capitalPretty"),
   riskSelect: document.getElementById("riskSelect"),
   p0GuardToggle: document.getElementById("p0GuardToggle"),
   applyCfgBtn: document.getElementById("applyCfgBtn"),
   themeToggleBtn: document.getElementById("themeToggleBtn"),
+  themeToggleLabel: document.getElementById("themeToggleLabel"),
   themeIconMoon: document.getElementById("themeIconMoon"),
   themeIconSun: document.getElementById("themeIconSun"),
   syncBtn: document.getElementById("syncBtn"),
@@ -86,6 +108,9 @@ const els = {
   detailSection: document.getElementById("detailSection"),
   detailChartTitle: document.getElementById("detailChartTitle"),
   detailPriceBadge: document.getElementById("detailPriceBadge"),
+  chartModeCandle: document.getElementById("chartModeCandle"),
+  chartModeLine: document.getElementById("chartModeLine"),
+  chartLegend: document.getElementById("chartLegend"),
   priceChart: document.getElementById("priceChart"),
   chartTooltip: document.getElementById("chartTooltip"),
   detailPriceStrip: document.getElementById("detailPriceStrip"),
@@ -138,6 +163,11 @@ const els = {
   disclaimerFooter: document.getElementById("disclaimerFooter"),
 };
 
+function cssVar(name, fallback = "") {
+  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return val || fallback;
+}
+
 function esc(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -187,7 +217,7 @@ function fmtShortTime(isoStr) {
 
 function showToast(text, isError = false) {
   els.statusToast.textContent = text;
-  els.statusToast.style.borderColor = isError ? "var(--accent-sell)" : "var(--accent-info)";
+  els.statusToast.style.borderColor = isError ? "var(--bear-solid)" : "var(--accent-info)";
   els.statusToast.classList.remove("hidden");
   window.clearTimeout(showToast._timer);
   showToast._timer = window.setTimeout(() => els.statusToast.classList.add("hidden"), 6000);
@@ -195,7 +225,7 @@ function showToast(text, isError = false) {
 
 function actionBadge(act) {
   const key = act === "BUY" || act === "REDUCE" ? act : "HOLD";
-  return `<span class="badge badge-${key}">${esc(ACTION_VI[key])}</span>`;
+  return `<span class="badge badge-${key}">${ACTION_ICONS[key]}<span>${esc(ACTION_VI[key])}</span></span>`;
 }
 
 function bankFullName(ticker) {
@@ -209,7 +239,21 @@ async function fetchJson(url, opts = {}) {
   return data;
 }
 
-/* Theme Handling (Light / Dark) */
+/* Sidebar Drawer (Tablet / Mobile) */
+function openSidebar() {
+  els.sidebarDrawer?.classList.add("open");
+  els.sidebarScrim?.classList.remove("hidden");
+  els.sidebarOpenBtn?.setAttribute("aria-expanded", "true");
+  els.sidebarCloseBtn?.focus();
+}
+
+function closeSidebar() {
+  els.sidebarDrawer?.classList.remove("open");
+  els.sidebarScrim?.classList.add("hidden");
+  els.sidebarOpenBtn?.setAttribute("aria-expanded", "false");
+}
+
+/* Theme Handling (OLED Dark default + Light AA) */
 function applyTheme(theme) {
   const isLight = theme === "light";
   if (isLight) {
@@ -219,6 +263,9 @@ function applyTheme(theme) {
   }
   els.themeIconMoon?.classList.toggle("hidden", isLight);
   els.themeIconSun?.classList.toggle("hidden", !isLight);
+  if (els.themeToggleLabel) {
+    els.themeToggleLabel.textContent = isLight ? "Giao diện tối" : "Giao diện sáng";
+  }
   if (state.chartSeries.length >= 2) {
     renderPriceSvg(state.chartSeries);
   }
@@ -230,7 +277,7 @@ function initTheme() {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === "light" || stored === "dark") saved = stored;
   } catch {
-    // Ignore storage access errors
+    // Ignore storage errors
   }
   applyTheme(saved);
 }
@@ -240,7 +287,7 @@ function toggleTheme() {
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, next);
   } catch {
-    // Ignore storage access errors
+    // Ignore storage errors
   }
   applyTheme(next);
 }
@@ -253,8 +300,8 @@ function updateAutoSyncPill(autoSync, fallbackSyncedAt = "") {
   els.syncBtn.disabled = isRunning;
 
   if (isRunning) {
-    els.autoSyncText.textContent = "Đang tự động cập nhật dữ liệu...";
-    els.syncMeta.textContent = "CafeF · Vietstock · VnExpress · BCTC";
+    els.autoSyncText.textContent = "Đang cập nhật dữ liệu...";
+    els.syncMeta.textContent = "CafeF · Vietstock · VnExpress";
     return;
   }
 
@@ -262,18 +309,52 @@ function updateAutoSyncPill(autoSync, fallbackSyncedAt = "") {
   const nextAt = syncInfo.next_sync_at;
   const intervalMin = syncInfo.interval_minutes || 30;
   els.autoSyncText.textContent = syncInfo.enabled
-    ? `Tự động cập nhật (${intervalMin} phút/lần)`
+    ? `Tự động cập nhật (${intervalMin}p)`
     : "Tự động cập nhật";
-  const lastShort = lastAt ? lastAt.slice(0, 16).replace("T", " ") : "Chưa cập nhật";
-  const nextTxt = nextAt ? ` · Kế tiếp ${fmtShortTime(nextAt)}` : "";
-  els.syncMeta.textContent = `Cập nhật: ${lastShort}${nextTxt}`;
+  const lastShort = lastAt ? lastAt.slice(5, 16).replace("T", " ") : "Chưa có";
+  const nextTxt = nextAt ? ` · ${fmtShortTime(nextAt)}` : "";
+  els.syncMeta.textContent = `${lastShort}${nextTxt}`;
 
   const sources = syncInfo.sources || [];
-  if (sources.length) {
+  if (sources.length && els.sourcesSummaryChips) {
     els.sourcesSummaryChips.innerHTML = sources
       .map((src) => `<span class="src-tag">${esc(src)}</span>`)
       .join("");
   }
+}
+
+function renderTickerQuickRail(d) {
+  if (!els.tickerQuickRail) return;
+  const banks = d?.banks || [];
+  if (!banks.length) {
+    els.tickerQuickRail.innerHTML = "";
+    return;
+  }
+  els.tickerQuickRail.innerHTML = banks.map((b) => {
+    const r = Number(b.ret_1d || 0);
+    const cls = r > 0 ? "pos" : (r < 0 ? "neg" : "neu");
+    const active = b.ticker === state.selectedTicker ? " active" : "";
+    return `
+      <button type="button" class="rail-pill${active}" data-rail-ticker="${esc(b.ticker)}" aria-label="Xem nhanh ${esc(b.ticker)}">
+        <strong>${esc(b.ticker)}</strong>
+        <span class="${cls}">${fmtPct(b.ret_1d, 1, true)}</span>
+      </button>
+    `;
+  }).join("");
+
+  els.tickerQuickRail.querySelectorAll(".rail-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tk = btn.dataset.railTicker;
+      if (!tk) return;
+      state.selectedTicker = tk;
+      const recTab = document.getElementById("tab-recommend");
+      if (recTab) activateTab(recTab, false);
+      renderTickerQuickRail(state.dashboard);
+      renderBanksTable(state.dashboard);
+      loadTickerDetail(tk);
+      els.detailSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
 }
 
 function renderKpis(d) {
@@ -288,9 +369,14 @@ function renderKpis(d) {
   updateAutoSyncPill(d.auto_sync, d.synced_at);
 
   const friendlyReg = reg.friendly_vi || REGIME_VI[reg.name] || reg.name || "Chưa xác định";
-  els.kpiRegime.textContent = friendlyReg;
   const vniTxt = reg.vni_close ? `VN-Index ${Number(reg.vni_close).toLocaleString("en-US")}` : "VN-Index N/A";
-  els.kpiVniStats.textContent = `${vniTxt} · Tỷ trọng cổ phiếu tối đa nên giữ: ${reg.adjusted_max_exposure_pct ?? 0}%`;
+  const capPct = reg.adjusted_max_exposure_pct ?? 0;
+
+  if (els.topbarRegimePill) {
+    els.topbarRegimePill.textContent = `${vniTxt} · Tối đa ${capPct}% CP`;
+  }
+  els.kpiRegime.textContent = friendlyReg;
+  els.kpiVniStats.textContent = `${vniTxt} · Tỷ trọng cổ phiếu tối đa nên giữ: ${capPct}%`;
 
   const invPct = Number(alloc.invested_pct ?? 0);
   els.kpiInvested.textContent = `${invPct.toFixed(1)}% (${fmtVnd(alloc.invested_vnd)})`;
@@ -300,7 +386,7 @@ function renderKpis(d) {
   if (banks.length) {
     const top1 = banks[0];
     const tName = bankFullName(top1.ticker);
-    els.kpiTopPick.innerHTML = `${esc(top1.ticker)}${tName ? ` <span class="hint">(${esc(tName)})</span>` : ""} ${actionBadge(top1.action)}`;
+    els.kpiTopPick.innerHTML = `<span class="mono">${esc(top1.ticker)}</span>${tName ? ` <span class="hint">(${esc(tName)})</span>` : ""} ${actionBadge(top1.action)}`;
     els.kpiTopPickSub.textContent = top1.target_shares > 0
       ? `Đề xuất ${Number(top1.target_shares).toLocaleString("en-US")} cp (${top1.actual_weight_pct}% vốn) · Điểm ${Number(top1.judge_score).toFixed(3)}`
       : `Giá ${fmtVnd(top1.close_vnd)} · Điểm tổng hợp ${Number(top1.judge_score).toFixed(3)}`;
@@ -326,7 +412,7 @@ function renderAllocationBar(d) {
   const picks = banks.filter((b) => Number(b.actual_weight_pct) > 0);
   const cashPct = Math.max(0, Number(alloc.cash_pct ?? 100));
 
-  els.allocCapHint.textContent = `Tỷ trọng cổ phiếu tối đa nên giữ: ${reg.adjusted_max_exposure_pct ?? 0}% · Đề xuất ${picks.length}/${alloc.top_k ?? 3} mã`;
+  els.allocCapHint.textContent = `Tỷ trọng cổ phiếu tối đa: ${reg.adjusted_max_exposure_pct ?? 0}% · Đề xuất ${picks.length}/${alloc.top_k ?? 3} mã`;
 
   const segs = picks.map((b, i) => ({
     label: `${b.ticker} (${Number(b.actual_weight_pct).toFixed(1)}%)`,
@@ -351,11 +437,12 @@ function renderAllocationBar(d) {
 function updateSortIndicators() {
   document.querySelectorAll("th.sortable").forEach((th) => {
     const ind = th.querySelector(".sort-ind");
-    if (!ind) return;
     if (th.dataset.sort === state.sortKey) {
-      ind.textContent = state.sortDir === "asc" ? "▲" : "▼";
+      th.setAttribute("aria-sort", state.sortDir === "asc" ? "ascending" : "descending");
+      if (ind) ind.textContent = state.sortDir === "asc" ? "▲" : "▼";
     } else {
-      ind.textContent = "";
+      th.setAttribute("aria-sort", "none");
+      if (ind) ind.textContent = "";
     }
   });
 }
@@ -399,8 +486,8 @@ function renderBanksTable(d) {
     const fullName = bankFullName(b.ticker);
     return `
       <tr class="bank-row${selCls}" data-ticker="${esc(b.ticker)}" tabindex="0" role="button" aria-label="Xem chi tiết ${esc(b.ticker)}">
-        <td>${b.rank}</td>
-        <td><strong>${esc(b.ticker)}</strong>${fullName ? `<span class="bank-name-sub">${esc(fullName)}</span>` : ""}</td>
+        <td class="mono">${b.rank}</td>
+        <td><strong class="mono">${esc(b.ticker)}</strong>${fullName ? `<span class="bank-name-sub">${esc(fullName)}</span>` : ""}</td>
         <td class="num">${Number(b.close_vnd || 0).toLocaleString("en-US")}</td>
         <td class="num ${r1Cls}">${fmtPct(b.ret_1d, 2, true)}</td>
         <td class="num ${m5Cls}">${fmtPct(b.momentum_5d, 2, true)}</td>
@@ -417,6 +504,7 @@ function renderBanksTable(d) {
   els.banksBody.querySelectorAll(".bank-row").forEach((tr) => {
     const pick = () => {
       state.selectedTicker = tr.dataset.ticker;
+      renderTickerQuickRail(state.dashboard);
       renderBanksTable(state.dashboard);
       loadTickerDetail(state.selectedTicker);
     };
@@ -455,9 +543,9 @@ function renderBctcAndPlaybook(d) {
     const f = b.fundamental || {};
     return `
       <tr>
-        <td><strong>${esc(b.ticker)}</strong><span class="bank-name-sub">${esc(bankFullName(b.ticker))}</span></td>
-        <td>${esc(f.fiscal_period || "N/A")}</td>
-        <td>${esc(f.announce_date || "N/A")}</td>
+        <td><strong class="mono">${esc(b.ticker)}</strong><span class="bank-name-sub">${esc(bankFullName(b.ticker))}</span></td>
+        <td class="mono">${esc(f.fiscal_period || "N/A")}</td>
+        <td class="mono">${esc(f.announce_date || "N/A")}</td>
         <td>${pitPill(f.pit_status || b.fund_pit_status, f.pit_status_vi)}</td>
         <td class="num">${fmtPct(f.roe_ttm, 1)}</td>
         <td class="num">${fmtPct(f.roa_ttm, 2)}</td>
@@ -487,7 +575,7 @@ async function loadBctcHistory() {
     els.bctcHistoryBody.innerHTML = quarters.length
       ? quarters.map((q) => `
           <tr>
-            <td><strong>${esc(q.fiscal_period)}</strong></td>
+            <td class="mono"><strong>${esc(q.fiscal_period)}</strong></td>
             <td>${pitPill(q.pit_status, q.pit_status_vi)}</td>
             <td class="num">${fmtBil(q.total_assets_bil)}</td>
             <td class="num">${fmtBil(q.profit_after_tax_bil)}</td>
@@ -515,8 +603,8 @@ async function loadCorporateEvents() {
     els.eventsBody.innerHTML = items.length
       ? items.map((ev) => `
           <tr>
-            <td>${esc(ev.ex_date)}</td>
-            <td><strong>${esc(ev.ticker)}</strong></td>
+            <td class="mono">${esc(ev.ex_date)}</td>
+            <td><strong class="mono">${esc(ev.ticker)}</strong></td>
             <td>${eventTypePill(ev.event_type, ev.event_type_vi)}</td>
             <td class="num">${esc(ev.value_text || (ev.value !== null ? `${ev.value}%` : "—"))}</td>
             <td class="wrap-cell">${esc(ev.raw_text)}</td>
@@ -528,76 +616,174 @@ async function loadCorporateEvents() {
   }
 }
 
+function updateChartLegend() {
+  if (!els.chartLegend) return;
+  if (state.chartMode === "candle") {
+    els.chartLegend.innerHTML = `
+      <span class="leg-item"><i class="swatch-candle bull"></i> Phiên tăng</span>
+      <span class="leg-item"><i class="swatch-candle bear"></i> Phiên giảm</span>
+      <span class="leg-item"><i class="dot dot-sma20"></i> TB 20 phiên</span>
+      <span class="leg-item"><i class="dot dot-sma50"></i> TB 50 phiên</span>
+      <span class="leg-item"><i class="swatch-vol"></i> Khối lượng</span>
+    `;
+  } else {
+    els.chartLegend.innerHTML = `
+      <span class="leg-item"><i class="dot dot-close"></i> Giá đóng cửa</span>
+      <span class="leg-item"><i class="dot dot-sma20"></i> TB 20 phiên</span>
+      <span class="leg-item"><i class="dot dot-sma50"></i> TB 50 phiên</span>
+      <span class="leg-item"><i class="swatch-vol"></i> Khối lượng</span>
+    `;
+  }
+}
+
+/* TradingView-style OHLC Candlestick / Line + 40%-opacity Volume Histogram */
 function renderPriceSvg(series) {
   const svg = els.priceChart;
   state.chartSeries = series || [];
   els.chartTooltip.classList.add("hidden");
+  updateChartLegend();
 
-  const isLight = document.documentElement.getAttribute("data-theme") === "light";
-  const gridColor = isLight ? "#dce4f0" : "#243247";
-  const labelColor = isLight ? "#475569" : "#9aa9be";
-  const closeColor = isLight ? "#0284c7" : "#38bdf8";
-  const sma20Color = isLight ? "#059669" : "#10b981";
-  const sma50Color = isLight ? "#d97706" : "#f59e0b";
+  const cGrid = cssVar("--chart-grid", "#334155");
+  const cLabel = cssVar("--chart-label", "#94A3B8");
+  const cBull = cssVar("--chart-bull", "#26A69A");
+  const cBear = cssVar("--chart-bear", "#EF5350");
+  const cBullFill = cssVar("--chart-bull-fill", "rgba(38, 166, 154, 0.24)");
+  const cBullVol = cssVar("--chart-bull-vol", "rgba(38, 166, 154, 0.40)");
+  const cBearVol = cssVar("--chart-bear-vol", "rgba(239, 83, 80, 0.40)");
+  const cClose = cssVar("--chart-close", "#38BDF8");
+  const cSma20 = cssVar("--chart-sma20", "#22C55E");
+  const cSma50 = cssVar("--chart-sma50", "#F59E0B");
+  const cCross = cssVar("--chart-crosshair", "#CBD5E1");
+  const monoFont = cssVar("--font-mono", "monospace");
 
   if (!series || series.length < 2) {
-    svg.innerHTML = `<text x="320" y="120" fill="${labelColor}" font-size="13" text-anchor="middle">Chưa đủ dữ liệu biểu đồ</text>`;
+    svg.innerHTML = `<text x="340" y="155" fill="${cLabel}" font-size="13" text-anchor="middle">Chưa đủ dữ liệu biểu đồ</text>`;
     return;
   }
-  const W = 640, H = 240, padL = 58, padR = 14, padT = 16, padB = 28;
-  const vals = series.flatMap((p) => [p.close, p.sma20, p.sma50]).filter((x) => Number.isFinite(x));
-  const minV = Math.min(...vals) * 0.99;
-  const maxV = Math.max(...vals) * 1.01 || 1;
+
+  const W = 680, H = 310;
+  const padL = 60, padR = 14, padT = 16;
+  const priceBottom = 216;
+  const volTop = 232, volBottom = 282;
+
+  const isCandle = state.chartMode === "candle";
+  const priceVals = series.flatMap((p) => {
+    if (isCandle) {
+      return [p.high ?? p.close, p.low ?? p.close, p.sma20, p.sma50];
+    }
+    return [p.close, p.sma20, p.sma50];
+  }).filter((x) => Number.isFinite(Number(x)) && Number(x) > 0);
+
+  const minV = Math.min(...priceVals) * 0.992;
+  const maxV = Math.max(...priceVals) * 1.008 || 1;
   const span = Math.max(1, maxV - minV);
-  const xPos = (i) => padL + (i / (series.length - 1)) * (W - padL - padR);
-  const yPos = (v) => padT + (1 - (v - minV) / span) * (H - padT - padB);
-  const poly = (key) => series.map((p, i) => `${xPos(i).toFixed(1)},${yPos(p[key]).toFixed(1)}`).join(" ");
-  const closePts = poly("close");
-  const areaPts = `${xPos(0).toFixed(1)},${(H - padB).toFixed(1)} ${closePts} ${xPos(series.length - 1).toFixed(1)},${(H - padB).toFixed(1)}`;
+  const maxVol = Math.max(1, ...series.map((p) => Number(p.volume || 0)));
+
+  const plotW = W - padL - padR;
+  const stepX = plotW / series.length;
+  const xCenter = (i) => padL + (i + 0.5) * stepX;
+  const yPrice = (v) => padT + (1 - (Number(v) - minV) / span) * (priceBottom - padT);
+  const yVol = (v) => volBottom - (Number(v || 0) / maxVol) * (volBottom - volTop);
+
+  const poly = (key) => series.map((p, i) => `${xCenter(i).toFixed(1)},${yPrice(p[key]).toFixed(1)}`).join(" ");
 
   const gridLines = [0, 0.25, 0.5, 0.75, 1].map((t) => {
     const v = minV + (1 - t) * span;
-    const y = padT + t * (H - padT - padB);
+    const y = padT + t * (priceBottom - padT);
     return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="3,3" />
-      <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" fill="${labelColor}" font-size="10" text-anchor="end">${Math.round(v).toLocaleString("en-US")}</text>
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${cGrid}" stroke-dasharray="3,3" />
+      <text x="${padL - 7}" y="${(y + 4).toFixed(1)}" fill="${cLabel}" font-family="${monoFont}" font-size="10" text-anchor="end">${Math.round(v).toLocaleString("en-US")}</text>
     `;
   }).join("");
+
+  const maxVolLabel = maxVol >= 1_000_000
+    ? `${(maxVol / 1_000_000).toFixed(1)}M`
+    : `${Math.round(maxVol / 1000)}K`;
+
+  const volBars = series.map((p, i) => {
+    const open = Number(p.open ?? p.close);
+    const close = Number(p.close);
+    const bullish = close >= open;
+    const bw = Math.max(2, stepX * 0.64);
+    const bx = xCenter(i) - bw / 2;
+    const by = yVol(p.volume);
+    const bh = Math.max(1, volBottom - by);
+    return `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${bullish ? cBullVol : cBearVol}" rx="1" />`;
+  }).join("");
+
+  let priceLayer = "";
+  if (isCandle) {
+    const bw = Math.max(2.5, Math.min(12, stepX * 0.62));
+    const candles = series.map((p, i) => {
+      const open = Number(p.open ?? p.close);
+      const close = Number(p.close);
+      const high = Number(p.high ?? Math.max(open, close));
+      const low = Number(p.low ?? Math.min(open, close));
+      const bullish = close >= open;
+      const cx = xCenter(i);
+      const yH = yPrice(high);
+      const yL = yPrice(low);
+      const yO = yPrice(open);
+      const yC = yPrice(close);
+      const bodyTop = Math.min(yO, yC);
+      const bodyH = Math.max(1.5, Math.abs(yC - yO));
+      const color = bullish ? cBull : cBear;
+      const fill = bullish ? cBullFill : cBear;
+      return `
+        <line x1="${cx.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${color}" stroke-width="1.2" />
+        <rect x="${(cx - bw / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${bodyH.toFixed(1)}" fill="${fill}" stroke="${color}" stroke-width="1.1" rx="0.6" />
+      `;
+    }).join("");
+    priceLayer = `
+      ${candles}
+      <polyline fill="none" stroke="${cSma50}" stroke-width="1.4" points="${poly("sma50")}" opacity="0.92" />
+      <polyline fill="none" stroke="${cSma20}" stroke-width="1.5" points="${poly("sma20")}" opacity="0.95" />
+    `;
+  } else {
+    const closePts = poly("close");
+    const areaPts = `${xCenter(0).toFixed(1)},${priceBottom} ${closePts} ${xCenter(series.length - 1).toFixed(1)},${priceBottom}`;
+    priceLayer = `
+      <defs>
+        <linearGradient id="closeAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${cClose}" stop-opacity="0.24"/>
+          <stop offset="100%" stop-color="${cClose}" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <polygon points="${areaPts}" fill="url(#closeAreaGrad)" />
+      <polyline fill="none" stroke="${cSma50}" stroke-width="1.5" points="${poly("sma50")}" />
+      <polyline fill="none" stroke="${cSma20}" stroke-width="1.6" points="${poly("sma20")}" />
+      <polyline fill="none" stroke="${cClose}" stroke-width="2.2" points="${closePts}" />
+    `;
+  }
 
   const firstD = series[0].date;
   const midD = series[Math.floor(series.length / 2)].date;
   const lastD = series[series.length - 1].date;
 
   svg.innerHTML = `
-    <defs>
-      <linearGradient id="closeAreaGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${closeColor}" stop-opacity="${isLight ? "0.18" : "0.24"}"/>
-        <stop offset="100%" stop-color="${closeColor}" stop-opacity="0.0"/>
-      </linearGradient>
-    </defs>
     ${gridLines}
-    <polygon points="${areaPts}" fill="url(#closeAreaGrad)" />
-    <polyline fill="none" stroke="${sma50Color}" stroke-width="1.5" points="${poly("sma50")}" />
-    <polyline fill="none" stroke="${sma20Color}" stroke-width="1.6" points="${poly("sma20")}" />
-    <polyline fill="none" stroke="${closeColor}" stroke-width="2.2" points="${closePts}" />
-    <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${labelColor}" stroke-width="1" stroke-dasharray="3,3" opacity="0"/>
-    <circle id="chartHoverDot" cx="0" cy="0" r="4.5" fill="${closeColor}" stroke="#ffffff" stroke-width="1.5" opacity="0"/>
-    <text x="${padL}" y="${H - 7}" fill="${labelColor}" font-size="10">${firstD}</text>
-    <text x="${((padL + W - padR) / 2).toFixed(1)}" y="${H - 7}" fill="${labelColor}" font-size="10" text-anchor="middle">${midD}</text>
-    <text x="${W - padR}" y="${H - 7}" fill="${labelColor}" font-size="10" text-anchor="end">${lastD}</text>
+    <line x1="${padL}" y1="${volTop - 6}" x2="${W - padR}" y2="${volTop - 6}" stroke="${cGrid}" stroke-width="1" />
+    <text x="${padL - 7}" y="${volTop + 6}" fill="${cLabel}" font-family="${monoFont}" font-size="9.5" text-anchor="end">KL ${maxVolLabel}</text>
+    ${volBars}
+    ${priceLayer}
+    <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${volBottom}" stroke="${cCross}" stroke-width="1" stroke-dasharray="3,3" opacity="0"/>
+    <circle id="chartHoverDot" cx="0" cy="0" r="4" fill="${cClose}" stroke="#ffffff" stroke-width="1.4" opacity="0"/>
+    <text x="${padL}" y="${H - 10}" fill="${cLabel}" font-family="${monoFont}" font-size="10">${firstD}</text>
+    <text x="${((padL + W - padR) / 2).toFixed(1)}" y="${H - 10}" fill="${cLabel}" font-family="${monoFont}" font-size="10" text-anchor="middle">${midD}</text>
+    <text x="${W - padR}" y="${H - 10}" fill="${cLabel}" font-family="${monoFont}" font-size="10" text-anchor="end">${lastD}</text>
   `;
 
   const updateHover = (clientX) => {
     const rect = svg.getBoundingClientRect();
     if (!rect.width) return;
     const svgX = ((clientX - rect.left) / rect.width) * W;
-    const ratio = Math.max(0, Math.min(1, (svgX - padL) / (W - padL - padR)));
-    const idx = Math.round(ratio * (series.length - 1));
+    const rawIdx = Math.floor((svgX - padL) / stepX);
+    const idx = Math.max(0, Math.min(series.length - 1, rawIdx));
     const pt = series[idx];
     if (!pt) return;
 
-    const px = xPos(idx);
-    const py = yPos(pt.close);
+    const px = xCenter(idx);
+    const py = yPrice(pt.close);
     const line = svg.querySelector("#chartHoverLine");
     const dot = svg.querySelector("#chartHoverDot");
     if (line && dot) {
@@ -609,9 +795,15 @@ function renderPriceSvg(series) {
       dot.setAttribute("opacity", "1");
     }
 
+    const open = Number(pt.open ?? pt.close);
+    const high = Number(pt.high ?? pt.close);
+    const low = Number(pt.low ?? pt.close);
+    const close = Number(pt.close);
+    const dirCls = close >= open ? "pos" : "neg";
     els.chartTooltip.innerHTML = `
-      <strong>${esc(pt.date)}</strong> · Đóng: <strong>${fmtVnd(pt.close)}</strong><br/>
-      TB20: ${Math.round(pt.sma20).toLocaleString("en-US")} · TB50: ${Math.round(pt.sma50).toLocaleString("en-US")} · KL: ${Number(pt.volume || 0).toLocaleString("en-US")}
+      <strong>${esc(pt.date)}</strong> · <span class="${dirCls}">${close >= open ? "Tăng" : "Giảm"}</span><br/>
+      Mở ${Math.round(open).toLocaleString("en-US")} · Cao ${Math.round(high).toLocaleString("en-US")} · Thấp ${Math.round(low).toLocaleString("en-US")} · Đóng <strong>${Math.round(close).toLocaleString("en-US")}</strong><br/>
+      TB20 ${Math.round(pt.sma20).toLocaleString("en-US")} · TB50 ${Math.round(pt.sma50).toLocaleString("en-US")} · KL ${Number(pt.volume || 0).toLocaleString("en-US")}
     `;
     els.chartTooltip.classList.remove("hidden");
   };
@@ -738,7 +930,7 @@ function renderAgentDetails(bank, detail) {
   const labelTitle = fullName ? `${bank.ticker} — ${fullName}` : bank.ticker;
 
   els.detailChartTitle.textContent = `${labelTitle} (${detail.days} phiên)`;
-  els.detailPriceBadge.textContent = `Đóng cửa: ${fmtVnd(bank.close_vnd)} · RSI14 (sức mạnh giá): ${bank.rsi_14 !== null ? Number(bank.rsi_14).toFixed(1) : "N/A"}`;
+  els.detailPriceBadge.textContent = `${fmtVnd(bank.close_vnd)} · RSI14 ${bank.rsi_14 !== null ? Number(bank.rsi_14).toFixed(1) : "N/A"}`;
   els.detailAgentTitle.textContent = `Phân tích chi tiết: ${labelTitle}`;
   els.detailActionBadge.innerHTML = actionBadge(bank.action);
 
@@ -758,7 +950,7 @@ function renderAgentDetails(bank, detail) {
     const val = Number(a.score || 0);
     const halfPct = Math.min(50, Math.abs(val) * 50);
     const leftPct = val >= 0 ? 50 : (50 - halfPct);
-    const color = val >= 0.05 ? "var(--accent-buy-solid)" : (val <= -0.05 ? "var(--accent-sell)" : "var(--accent-hold)");
+    const color = val >= 0.05 ? "var(--bull-solid)" : (val <= -0.05 ? "var(--bear-solid)" : "var(--hold-solid)");
     return `
       <div class="agent-bar-row">
         <span>${esc(a.name)}</span>
@@ -784,11 +976,11 @@ function renderAgentDetails(bank, detail) {
         <h3>Tranh biện phe Mua vs phe Bán (${dv.n_rounds || 2} vòng)</h3>
         <div class="debate-cols">
           <div class="debate-card debate-bull">
-            <div class="debate-card-head"><span class="pos">Phe Mua</span><span>${bullPct}%</span></div>
+            <div class="debate-card-head"><span class="pos">Phe Mua</span><span class="mono">${bullPct}%</span></div>
             <p>${esc(dv.bull_thesis || "")}</p>
           </div>
           <div class="debate-card debate-bear">
-            <div class="debate-card-head"><span class="neg">Phe Bán / Rủi ro</span><span>${bearPct}%</span></div>
+            <div class="debate-card-head"><span class="neg">Phe Bán / Rủi ro</span><span class="mono">${bearPct}%</span></div>
             <p>${esc(dv.bear_thesis || "")}</p>
           </div>
         </div>
@@ -842,10 +1034,10 @@ async function loadNewsFeed() {
       ? items.map((n) => `
           <article class="news-item">
             <div class="news-meta">
-              <strong>${esc(n.ticker)}</strong>
+              <strong class="mono">${esc(n.ticker)}</strong>
               <span class="news-pill">${esc(n.source_label || n.source)}</span>
-              <span>Đăng: ${esc(n.pub_date)}</span>
-              <span>Hiệu lực: ${esc(n.effective_date)}</span>
+              <span class="mono">Đăng: ${esc(n.pub_date)}</span>
+              <span class="mono">Hiệu lực: ${esc(n.effective_date)}</span>
               <span>Loại: ${esc(n.event_type_vi || n.event_type)}</span>
               <span>Sắc thái: ${esc(n.sentiment_vi || n.sentiment)} (${n.sentiment_score ?? 0})</span>
               <span>Trọng yếu: ${esc(n.materiality_vi || n.materiality)}</span>
@@ -870,7 +1062,7 @@ function syncPresetHighlights() {
     btn.classList.toggle("active", btn.dataset.cap === capStr);
   });
   const riskVal = els.riskSelect.value;
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
+  document.querySelectorAll(".seg-btn[data-risk]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.risk === riskVal);
   });
 }
@@ -887,6 +1079,7 @@ async function loadDashboard() {
     renderKpis(data);
     renderAllocationBar(data);
     renderBanksTable(data);
+    renderTickerQuickRail(data);
     renderBctcAndPlaybook(data);
     await loadTickerDetail(state.selectedTicker);
   } catch (err) {
@@ -978,17 +1171,32 @@ async function sendChat(questionText) {
   }
 }
 
+/* Synchronized Navigation (Sidebar + Mobile Bottom Nav + Title) */
 function activateTab(btn, focusBtn = false) {
-  const tabBtns = document.querySelectorAll(".tab-btn");
+  const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
   tabBtns.forEach((b) => {
     const active = b === btn;
     b.classList.toggle("active", active);
     b.setAttribute("aria-selected", active ? "true" : "false");
     b.setAttribute("tabindex", active ? "0" : "-1");
   });
+
+  document.querySelectorAll(".bottom-nav-btn").forEach((mBtn) => {
+    const active = mBtn.dataset.targetTab === btn.id;
+    mBtn.classList.toggle("active", active);
+    if (active) mBtn.setAttribute("aria-current", "page");
+    else mBtn.removeAttribute("aria-current");
+  });
+
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
   const targetId = btn.getAttribute("aria-controls");
   document.getElementById(targetId)?.classList.remove("hidden");
+
+  if (els.workspacePageTitle) {
+    els.workspacePageTitle.textContent = PAGE_TITLES[btn.id] || "HOSE Banking AI Advisor";
+  }
+
+  closeSidebar();
   if (focusBtn) btn.focus();
 
   if (targetId === "panel-digest") loadDigestPanel();
@@ -1004,10 +1212,10 @@ function setupTabs() {
   tabBtns.forEach((btn, idx) => {
     btn.addEventListener("click", () => activateTab(btn, false));
     btn.addEventListener("keydown", (ev) => {
-      if (ev.key === "ArrowRight") {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
         ev.preventDefault();
         activateTab(tabBtns[(idx + 1) % tabBtns.length], true);
-      } else if (ev.key === "ArrowLeft") {
+      } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
         ev.preventDefault();
         activateTab(tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length], true);
       } else if (ev.key === "Home") {
@@ -1016,6 +1224,16 @@ function setupTabs() {
       } else if (ev.key === "End") {
         ev.preventDefault();
         activateTab(tabBtns[tabBtns.length - 1], true);
+      }
+    });
+  });
+
+  document.querySelectorAll(".bottom-nav-btn").forEach((mBtn) => {
+    mBtn.addEventListener("click", () => {
+      const targetTab = document.getElementById(mBtn.dataset.targetTab);
+      if (targetTab) {
+        activateTab(targetTab, false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
     });
   });
@@ -1136,10 +1354,15 @@ async function loadWebPushConfig() {
 }
 
 /* Event Bindings */
+els.sidebarOpenBtn?.addEventListener("click", openSidebar);
+els.sidebarCloseBtn?.addEventListener("click", closeSidebar);
+els.sidebarScrim?.addEventListener("click", closeSidebar);
+
 els.themeToggleBtn?.addEventListener("click", toggleTheme);
 els.applyCfgBtn.addEventListener("click", () => {
   loadDashboard();
   loadDigestPanel();
+  closeSidebar();
 });
 els.capitalInput.addEventListener("input", syncPresetHighlights);
 els.riskSelect.addEventListener("change", () => {
@@ -1157,6 +1380,7 @@ els.jumpTopPickBtn?.addEventListener("click", () => {
   state.selectedTicker = top1.ticker;
   const recTab = document.getElementById("tab-recommend");
   if (recTab) activateTab(recTab, false);
+  renderTickerQuickRail(state.dashboard);
   renderBanksTable(state.dashboard);
   loadTickerDetail(top1.ticker);
   els.detailSection?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1176,11 +1400,25 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
   });
 });
 
-document.querySelectorAll(".seg-btn").forEach((btn) => {
+document.querySelectorAll(".seg-btn[data-risk]").forEach((btn) => {
   btn.addEventListener("click", () => {
     els.riskSelect.value = btn.dataset.risk;
     loadDashboard();
     loadDigestPanel();
+  });
+});
+
+document.querySelectorAll(".chart-mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.chartMode = btn.dataset.mode === "line" ? "line" : "candle";
+    document.querySelectorAll(".chart-mode-btn").forEach((b) => {
+      const act = b === btn;
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-pressed", act ? "true" : "false");
+    });
+    if (state.chartSeries.length >= 2) {
+      renderPriceSvg(state.chartSeries);
+    }
   });
 });
 
@@ -1193,7 +1431,7 @@ document.querySelectorAll(".filter-pill").forEach((btn) => {
 });
 
 document.querySelectorAll("th.sortable").forEach((th) => {
-  th.addEventListener("click", () => {
+  const doSort = () => {
     const key = th.dataset.sort;
     if (!key) return;
     if (state.sortKey === key) {
@@ -1203,6 +1441,13 @@ document.querySelectorAll("th.sortable").forEach((th) => {
       state.sortDir = key === "rank" ? "asc" : "desc";
     }
     renderBanksTable(state.dashboard);
+  };
+  th.addEventListener("click", doSort);
+  th.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      doSort();
+    }
   });
 });
 
@@ -1236,6 +1481,7 @@ els.syncBtn.addEventListener("click", async () => {
     renderKpis(res.state);
     renderAllocationBar(res.state);
     renderBanksTable(res.state);
+    renderTickerQuickRail(res.state);
     renderBctcAndPlaybook(res.state);
     await loadTickerDetail(state.selectedTicker);
     await loadNewsFeed();
@@ -1361,8 +1607,12 @@ els.chatFab.addEventListener("click", () => {
 });
 els.chatCloseBtn.addEventListener("click", closeChat);
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "Escape" && !els.chatPopover.classList.contains("hidden")) {
-    closeChat();
+  if (ev.key === "Escape") {
+    if (!els.chatPopover.classList.contains("hidden")) {
+      closeChat();
+    } else if (els.sidebarDrawer?.classList.contains("open")) {
+      closeSidebar();
+    }
   }
 });
 
