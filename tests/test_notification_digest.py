@@ -35,6 +35,11 @@ def _sample_state() -> dict:
                 "target_shares": 4000,
                 "close_vnd": 25000.0,
                 "ret_1d": 0.015,
+                "momentum_5d": -0.04,
+                "rsi_14": 36.5,
+                "close_to_sma_20d": -0.02,
+                "close_to_sma_50d": 0.03,
+                "fundamental": {"roe_ttm": 0.195, "profit_growth_yoy": 0.145, "nim_ttm": 0.041},
                 "debate_veto": {"bull_conviction": 0.68, "bear_conviction": 0.42, "veto_severity": "NONE", "veto_triggered": False},
             },
             {
@@ -230,6 +235,9 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert "Ý chính tin tức:" in ntfy_body
         assert "Đề xuất đầu tư:" in ntfy_body
         assert "Vùng giá mua:" in ntfy_body
+        assert "Lý do:" in ntfy_body
+        assert "ROE (tỷ suất sinh lời trên vốn chủ)" in ntfy_body
+        assert "RSI 14 phiên (chỉ số sức mạnh tương đối)" in ntfy_body
         assert "Link bài viết:" in ntfy_body
         assert "**" not in ntfy_body
         assert "🔴" not in ntfy_body

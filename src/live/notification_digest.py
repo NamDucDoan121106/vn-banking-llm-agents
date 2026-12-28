@@ -159,6 +159,97 @@ def _compute_price_levels(bank: Dict[str, Any]) -> Dict[str, float]:
     }
 
 
+def _opt_float(val: Any) -> Optional[float]:
+    try:
+        if val is None or isinstance(val, bool):
+            return None
+        f = float(val)
+        return f if math.isfinite(f) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _build_action_reasons(st: Dict[str, Any]) -> str:
+    """Build 2-3 concise, data-grounded plain-Vietnamese reasons explaining BUY/HOLD/REDUCE."""
+    reasons: List[str] = []
+    action = str(st.get("action", "HOLD"))
+    fund = st.get("fundamental") or {}
+    roe = _opt_float(fund.get("roe_ttm"))
+    nim = _opt_float(fund.get("nim_ttm"))
+    pg = _opt_float(fund.get("profit_growth_yoy"))
+    f_score = _opt_float(st.get("fund_score"))
+
+    # 1. Fundamental reason (strictly from verified PIT BCTC metrics)
+    fund_bits: List[str] = []
+    if roe is not None and roe >= 0.14:
+        fund_bits.append(f"ROE (tỷ suất sinh lời trên vốn chủ) đạt {roe * 100:.1f}%")
+    if pg is not None and pg >= 0.08:
+        fund_bits.append(f"lợi nhuận tăng {pg * 100:+.1f}% so với cùng kỳ")
+    if nim is not None and nim >= 0.035:
+        fund_bits.append(f"NIM (biên lãi thuần) duy trì {nim * 100:.2f}%")
+
+    if fund_bits:
+        reasons.append("nền tảng tài chính khả quan (" + ", ".join(fund_bits[:2]) + ")")
+    elif pg is not None and pg <= -0.05:
+        reasons.append(f"tăng trưởng lợi nhuận gần nhất chậm lại ({pg * 100:+.1f}% so với cùng kỳ)")
+    elif roe is not None and roe < 0.12:
+        reasons.append(f"hiệu quả sinh lời vốn còn khiêm tốn với ROE (tỷ suất sinh lời trên vốn chủ) ở mức {roe * 100:.1f}%")
+    elif f_score is not None and f_score <= -0.15:
+        reasons.append("điểm báo cáo tài chính gần nhất đang kém tích cực so với nhóm ngân hàng")
+
+    # 2. Technical reason (RSI, SMA20/SMA50, momentum, volatility)
+    rsi = _opt_float(st.get("rsi_14"))
+    mom5 = _opt_float(st.get("momentum_5d"))
+    s20 = _opt_float(st.get("close_to_sma_20d"))
+    s50 = _opt_float(st.get("close_to_sma_50d"))
+    vol = _opt_float(st.get("volatility_20d_ann"))
+
+    tech_added = False
+    if rsi is not None and rsi <= 38.0:
+        reasons.append(
+            f"kỹ thuật đang ở vùng quá bán ngắn hạn với RSI 14 phiên (chỉ số sức mạnh tương đối) ở mức {rsi:.1f}, dễ có nhịp hồi phục"
+        )
+        tech_added = True
+    elif rsi is not None and rsi >= 68.0:
+        reasons.append(
+            f"chỉ báo RSI 14 phiên (chỉ số sức mạnh tương đối) đã lên vùng cao {rsi:.1f}, dễ gặp áp lực chốt lời ngắn hạn"
+        )
+        tech_added = True
+    elif mom5 is not None and mom5 <= -0.03 and action == "BUY":
+        reasons.append(
+            f"giá vừa điều chỉnh {mom5 * 100:+.1f}% trong 5 phiên qua, tạo vùng giá chiết khấu ngắn hạn hợp lý hơn"
+        )
+        tech_added = True
+
+    if s50 is not None and s50 <= -0.03:
+        reasons.append(f"xu hướng kỹ thuật còn yếu khi giá đang nằm dưới đường trung bình 50 phiên ({s50 * 100:+.1f}%)")
+        tech_added = True
+    elif s20 is not None and s50 is not None and s20 >= 0.015 and s50 >= 0.015:
+        reasons.append(
+            f"xu hướng kỹ thuật tích cực khi giá giữ vững trên đường trung bình 20 phiên ({s20 * 100:+.1f}%) và 50 phiên ({s50 * 100:+.1f}%)"
+        )
+        tech_added = True
+    elif not tech_added and s20 is not None and s20 <= -0.025:
+        reasons.append(f"giá đang dưới đường trung bình 20 phiên ({s20 * 100:+.1f}%), cần thêm tín hiệu ổn định")
+        tech_added = True
+
+    if vol is not None and vol >= 0.35 and len(reasons) < 3:
+        reasons.append(f"biến động giá 20 phiên đang cao ({vol * 100:.1f}%/năm)")
+
+    # 3. Multi-Agent Bull vs Bear balance
+    bull_c = _opt_float(st.get("bull_conviction"))
+    bear_c = _opt_float(st.get("bear_conviction"))
+    if bull_c is not None and bear_c is not None and len(reasons) < 3:
+        if action == "BUY" and bull_c >= bear_c:
+            reasons.append(f"đánh giá tổng hợp nghiêng tích cực (phe Mua {bull_c * 100:.0f}% nhỉnh hơn phe Bán {bear_c * 100:.0f}%)")
+        elif action == "REDUCE" and bear_c >= bull_c:
+            reasons.append(f"rủi ro giảm giá đang lớn hơn kỳ vọng tăng (phe Bán {bear_c * 100:.0f}% cao hơn phe Mua {bull_c * 100:.0f}%)")
+        elif action == "HOLD":
+            reasons.append(f"tín hiệu mua và bán đang giằng co (phe Mua {bull_c * 100:.0f}% so với phe Bán {bear_c * 100:.0f}%)")
+
+    return "; ".join(reasons[:3])
+
+
 def _friendly_proposal_text(st: Dict[str, Any]) -> str:
     action = str(st.get("action", "HOLD"))
     w_pct = _safe_float(st.get("target_weight_pct"))
@@ -205,6 +296,10 @@ def _friendly_proposal_text(st: Dict[str, Any]) -> str:
         msg += " (Bộ lọc kiểm soát rủi ro: nên tạm dừng mua mới)"
     elif veto_sev == "SOFT_HAIRCUT":
         msg += " (Bộ lọc kiểm soát rủi ro: nên hạ bớt tỷ trọng cổ phiếu)"
+
+    reasons = _build_action_reasons(st)
+    if reasons:
+        msg += f". Lý do: {reasons}"
     return msg
 
 POSITIVE_VI_WORDS: Tuple[str, ...] = (
@@ -287,6 +382,7 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
 
 
 def _format_proposal_line(bank: Dict[str, Any]) -> str:
+    dv = bank.get("debate_veto") or {}
     return _friendly_proposal_text({
         "action": bank.get("action", "HOLD"),
         "target_weight_pct": bank.get("actual_weight_pct", 0.0),
@@ -294,7 +390,16 @@ def _format_proposal_line(bank: Dict[str, Any]) -> str:
         "judge_score": bank.get("judge_score", 0.0),
         "close_vnd": bank.get("close_vnd", 0.0),
         "volatility_20d_ann": bank.get("volatility_20d_ann"),
-        "veto_severity": (bank.get("debate_veto") or {}).get("veto_severity", "NONE"),
+        "momentum_5d": bank.get("momentum_5d"),
+        "momentum_20d": bank.get("momentum_20d"),
+        "rsi_14": bank.get("rsi_14"),
+        "close_to_sma_20d": bank.get("close_to_sma_20d"),
+        "close_to_sma_50d": bank.get("close_to_sma_50d"),
+        "fund_score": bank.get("fund_score"),
+        "fundamental": bank.get("fundamental") or {},
+        "bull_conviction": dv.get("bull_conviction"),
+        "bear_conviction": dv.get("bear_conviction"),
+        "veto_severity": dv.get("veto_severity", "NONE"),
     })
 
 
@@ -568,6 +673,15 @@ class SmartNotificationDigestBuilder:
                 "target_shares": int(_safe_float(bank.get("target_shares"))),
                 "close_vnd": round(_safe_float(bank.get("close_vnd")), 0),
                 "volatility_20d_ann": bank.get("volatility_20d_ann"),
+                "momentum_5d": bank.get("momentum_5d"),
+                "momentum_20d": bank.get("momentum_20d"),
+                "rsi_14": bank.get("rsi_14"),
+                "close_to_sma_20d": bank.get("close_to_sma_20d"),
+                "close_to_sma_50d": bank.get("close_to_sma_50d"),
+                "tech_score": bank.get("tech_score"),
+                "fund_score": bank.get("fund_score"),
+                "news_score": bank.get("news_score"),
+                "fundamental": bank.get("fundamental") or {},
                 "price_levels": _compute_price_levels(bank),
                 "ret_1d": bank.get("ret_1d"),
                 "bull_conviction": dv.get("bull_conviction"),

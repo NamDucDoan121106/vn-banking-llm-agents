@@ -655,6 +655,8 @@ class InvestmentAdvisorService:
                 "ret_1d": json_safe(row["ret_1d"]) if row is not None else None,
                 "momentum_5d": json_safe(row["momentum_5d"]) if row is not None else None,
                 "momentum_20d": json_safe(row["momentum_20d"]) if row is not None else None,
+                "close_to_sma_20d": json_safe(row.get("close_to_sma_20d")) if row is not None else None,
+                "close_to_sma_50d": json_safe(row.get("close_to_sma_50d")) if row is not None else None,
                 "rsi_14": json_safe(row["rsi_14"]) if row is not None else None,
                 "macd_hist": json_safe(row["macd_hist"]) if row is not None else None,
                 "volatility_20d_ann": json_safe(row["volatility_20d_ann"]) if row is not None else None,
