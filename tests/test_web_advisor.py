@@ -96,6 +96,10 @@ def test_web_server_routes_and_security(advisor_service: InvestmentAdvisorServic
         r_idx = requests.get(f"{base}/", timeout=5)
         assert r_idx.status_code == 200
         assert "HOSE Banking AI Advisor" in r_idx.text
+        for tab_id in ("tab-recommend", "tab-digest", "tab-news", "tab-bctc"):
+            assert tab_id in r_idx.text
+        for emoji in ("✨", "📱", "💡"):
+            assert emoji not in r_idx.text
 
         assert requests.get(f"{base}/static/styles.css", timeout=5).status_code == 200
         assert requests.get(f"{base}/static/app.js", timeout=5).status_code == 200
@@ -123,6 +127,14 @@ def test_web_server_routes_and_security(advisor_service: InvestmentAdvisorServic
         js = r_state.json()
         assert js["capital_vnd"] == 800_000_000
         assert js["risk_profile"] == "growth"
+        friendly = js["regime"].get("friendly_vi", "")
+        assert friendly
+        assert "tấn công" not in friendly.lower()
+        assert "phòng thủ" not in friendly.lower()
+        assert len(js["banks"]) == 7
+        for b in js["banks"]:
+            assert isinstance(b.get("price_levels"), dict) and b["price_levels"].get("close_vnd")
+            assert "Lý do:" in (b.get("proposal_summary") or "")
 
         assert requests.get(f"{base}/api/ticker/VCB?days=30", timeout=5).status_code == 200
         assert requests.get(f"{base}/api/ticker/UNKNOWN", timeout=5).status_code == 404

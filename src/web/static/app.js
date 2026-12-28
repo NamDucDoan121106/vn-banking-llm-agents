@@ -1,6 +1,9 @@
 const state = {
   dashboard: null,
   selectedTicker: null,
+  actionFilter: "ALL",
+  sortKey: "rank",
+  sortDir: "asc",
   chartDays: 90,
   chartSeries: [],
   detailReqSeq: 0,
@@ -11,19 +14,54 @@ const state = {
 
 const BANK_COLORS = [
   "#10b981",
-  "#38bdf8",
+  "#0ea5e9",
   "#f59e0b",
-  "#a78bfa",
+  "#6366f1",
   "#ec4899",
   "#14b8a6",
-  "#fb923c",
+  "#f97316",
 ];
+
+const BANK_FULL_NAMES = {
+  VCB: "Vietcombank",
+  BID: "BIDV",
+  CTG: "VietinBank",
+  MBB: "MB Bank",
+  ACB: "ACB",
+  TCB: "Techcombank",
+  VPB: "VPBank",
+};
+
+const REGIME_VI = {
+  BULL_CALM: "Thị trường đang tăng ổn định",
+  BULL_VOLATILE: "Thị trường đang tăng nhưng biến động mạnh",
+  SIDEWAYS: "Thị trường đang đi ngang tích lũy",
+  BEAR_STRESS: "Thị trường đang giảm và biến động mạnh",
+};
+
+const ACTION_VI = {
+  BUY: "Mua thêm",
+  HOLD: "Nắm giữ",
+  REDUCE: "Giảm tỷ trọng",
+};
+
+const VETO_VI = {
+  HARD_VETO: "Cảnh báo rủi ro: Tạm dừng mua mới",
+  SOFT_HAIRCUT: "Kiểm soát rủi ro: Nên hạ bớt tỷ trọng",
+  NONE: "Kiểm duyệt rủi ro: An toàn",
+};
+
+const THEME_STORAGE_KEY = "hose_ai_theme";
 
 const els = {
   capitalInput: document.getElementById("capitalInput"),
+  capitalPretty: document.getElementById("capitalPretty"),
   riskSelect: document.getElementById("riskSelect"),
   p0GuardToggle: document.getElementById("p0GuardToggle"),
   applyCfgBtn: document.getElementById("applyCfgBtn"),
+  themeToggleBtn: document.getElementById("themeToggleBtn"),
+  themeIconMoon: document.getElementById("themeIconMoon"),
+  themeIconSun: document.getElementById("themeIconSun"),
   syncBtn: document.getElementById("syncBtn"),
   autoSyncPill: document.getElementById("autoSyncPill"),
   autoSyncText: document.getElementById("autoSyncText"),
@@ -34,27 +72,31 @@ const els = {
   kpiCorpus: document.getElementById("kpiCorpus"),
   kpiRegime: document.getElementById("kpiRegime"),
   kpiVniStats: document.getElementById("kpiVniStats"),
-  kpiBctcCoverage: document.getElementById("kpiBctcCoverage"),
   kpiInvested: document.getElementById("kpiInvested"),
   allocMiniBar: document.getElementById("allocMiniBar"),
   kpiCashReserve: document.getElementById("kpiCashReserve"),
   kpiTopPick: document.getElementById("kpiTopPick"),
   kpiTopPickSub: document.getElementById("kpiTopPickSub"),
+  jumpTopPickBtn: document.getElementById("jumpTopPickBtn"),
   sourcesSummaryChips: document.getElementById("sourcesSummaryChips"),
   allocCapHint: document.getElementById("allocCapHint"),
   allocVisualBar: document.getElementById("allocVisualBar"),
   allocLegend: document.getElementById("allocLegend"),
   banksBody: document.getElementById("banksBody"),
+  detailSection: document.getElementById("detailSection"),
   detailChartTitle: document.getElementById("detailChartTitle"),
   detailPriceBadge: document.getElementById("detailPriceBadge"),
   priceChart: document.getElementById("priceChart"),
   chartTooltip: document.getElementById("chartTooltip"),
+  detailPriceStrip: document.getElementById("detailPriceStrip"),
   detailAgentTitle: document.getElementById("detailAgentTitle"),
   detailActionBadge: document.getElementById("detailActionBadge"),
+  askBankAiBtn: document.getElementById("askBankAiBtn"),
+  detailProposalBox: document.getElementById("detailProposalBox"),
   agentBars: document.getElementById("agentBars"),
-  detailRationale: document.getElementById("detailRationale"),
   detailDebateVeto: document.getElementById("detailDebateVeto"),
   detailTickerNews: document.getElementById("detailTickerNews"),
+  digestTabCount: document.getElementById("digestTabCount"),
   newsTickerFilter: document.getElementById("newsTickerFilter"),
   newsSourceFilter: document.getElementById("newsSourceFilter"),
   newsMatFilter: document.getElementById("newsMatFilter"),
@@ -119,6 +161,17 @@ function fmtVnd(v) {
   return `${Math.round(Number(v)).toLocaleString("en-US")} VND`;
 }
 
+function fmtCapitalPretty(val) {
+  const num = Number(val || 0);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  if (num >= 1_000_000_000) {
+    const ty = num / 1_000_000_000;
+    return `${Number.isInteger(ty) ? ty : ty.toFixed(2).replace(/\.?0+$/, "")} tỷ VND`;
+  }
+  const tr = num / 1_000_000;
+  return `${Number.isInteger(tr) ? tr : tr.toFixed(1)} triệu VND`;
+}
+
 function fmtPct(v, digits = 2, signed = false) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return "N/A";
   const num = Number(v) * 100;
@@ -140,10 +193,13 @@ function showToast(text, isError = false) {
   showToast._timer = window.setTimeout(() => els.statusToast.classList.add("hidden"), 6000);
 }
 
-function actionLabel(act) {
-  if (act === "BUY") return `<span class="badge badge-BUY">▲ BUY</span>`;
-  if (act === "REDUCE") return `<span class="badge badge-REDUCE">▼ REDUCE</span>`;
-  return `<span class="badge badge-HOLD">◆ HOLD</span>`;
+function actionBadge(act) {
+  const key = act === "BUY" || act === "REDUCE" ? act : "HOLD";
+  return `<span class="badge badge-${key}">${esc(ACTION_VI[key])}</span>`;
+}
+
+function bankFullName(ticker) {
+  return BANK_FULL_NAMES[String(ticker || "").toUpperCase()] || "";
 }
 
 async function fetchJson(url, opts = {}) {
@@ -151,6 +207,42 @@ async function fetchJson(url, opts = {}) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);
   return data;
+}
+
+/* Theme Handling (Light / Dark) */
+function applyTheme(theme) {
+  const isLight = theme === "light";
+  if (isLight) {
+    document.documentElement.setAttribute("data-theme", "light");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+  els.themeIconMoon?.classList.toggle("hidden", isLight);
+  els.themeIconSun?.classList.toggle("hidden", !isLight);
+  if (state.chartSeries.length >= 2) {
+    renderPriceSvg(state.chartSeries);
+  }
+}
+
+function initTheme() {
+  let saved = "dark";
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "light" || stored === "dark") saved = stored;
+  } catch {
+    // Ignore storage access errors
+  }
+  applyTheme(saved);
+}
+
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    // Ignore storage access errors
+  }
+  applyTheme(next);
 }
 
 function updateAutoSyncPill(autoSync, fallbackSyncedAt = "") {
@@ -161,7 +253,7 @@ function updateAutoSyncPill(autoSync, fallbackSyncedAt = "") {
   els.syncBtn.disabled = isRunning;
 
   if (isRunning) {
-    els.autoSyncText.textContent = "Đang tự động thu thập đa nguồn...";
+    els.autoSyncText.textContent = "Đang tự động cập nhật dữ liệu...";
     els.syncMeta.textContent = "CafeF · Vietstock · VnExpress · BCTC";
     return;
   }
@@ -170,9 +262,9 @@ function updateAutoSyncPill(autoSync, fallbackSyncedAt = "") {
   const nextAt = syncInfo.next_sync_at;
   const intervalMin = syncInfo.interval_minutes || 30;
   els.autoSyncText.textContent = syncInfo.enabled
-    ? `Bot tự đồng bộ (${intervalMin}p/lần)`
-    : "Bot tự động đồng bộ";
-  const lastShort = lastAt ? lastAt.slice(0, 16).replace("T", " ") : "Chưa đồng bộ";
+    ? `Tự động cập nhật (${intervalMin} phút/lần)`
+    : "Tự động cập nhật";
+  const lastShort = lastAt ? lastAt.slice(0, 16).replace("T", " ") : "Chưa cập nhật";
   const nextTxt = nextAt ? ` · Kế tiếp ${fmtShortTime(nextAt)}` : "";
   els.syncMeta.textContent = `Cập nhật: ${lastShort}${nextTxt}`;
 
@@ -195,32 +287,34 @@ function renderKpis(d) {
 
   updateAutoSyncPill(d.auto_sync, d.synced_at);
 
-  els.kpiDate.textContent = d.as_of || "N/A";
-  els.kpiSource.textContent = d.data_source_mode === "live"
-    ? "Nguồn: Live Đa Nguồn + BCTC PIT"
-    : "Nguồn: Dữ liệu nghiên cứu BM02";
-  els.kpiCorpus.textContent = `${(ohlcv.total_rows || 0).toLocaleString("en-US")} giá · ${(news.total_live_news_rows || 0).toLocaleString("en-US")} tin`;
-
-  els.kpiRegime.textContent = `${reg.name || "N/A"} (${reg.adjusted_max_exposure_pct ?? 0}% Cap)`;
-  els.kpiVniStats.textContent = `VNI ${reg.vni_close ?? "—"} · Mom20 ${fmtPct(reg.vni_momentum_20d, 2, true)} · P0 ${reg.p0_guard_enabled ? "Bật" : "Tắt"} (${reg.p0_vol_target_cap_pct ?? 0}%)`;
-  const fSpan = fund.first_quarter && fund.latest_quarter ? ` (${fund.first_quarter}→${fund.latest_quarter})` : "";
-  els.kpiBctcCoverage.textContent = `BCTC: ${fund.eligible_rows ?? 0}/${fund.total_rows ?? 56} kỳ PIT${fSpan}`;
+  const friendlyReg = reg.friendly_vi || REGIME_VI[reg.name] || reg.name || "Chưa xác định";
+  els.kpiRegime.textContent = friendlyReg;
+  const vniTxt = reg.vni_close ? `VN-Index ${Number(reg.vni_close).toLocaleString("en-US")}` : "VN-Index N/A";
+  els.kpiVniStats.textContent = `${vniTxt} · Tỷ trọng cổ phiếu tối đa nên giữ: ${reg.adjusted_max_exposure_pct ?? 0}%`;
 
   const invPct = Number(alloc.invested_pct ?? 0);
-  els.kpiInvested.textContent = `${invPct.toFixed(2)}% (${fmtVnd(alloc.invested_vnd)})`;
+  els.kpiInvested.textContent = `${invPct.toFixed(1)}% (${fmtVnd(alloc.invested_vnd)})`;
   els.allocMiniBar.style.width = `${Math.max(0, Math.min(100, invPct))}%`;
-  els.kpiCashReserve.textContent = `Tiền mặt giữ: ${alloc.cash_pct ?? 0}% (${fmtVnd(alloc.cash_reserve_vnd)})`;
+  els.kpiCashReserve.textContent = `Tiền mặt giữ lại: ${alloc.cash_pct ?? 0}% (${fmtVnd(alloc.cash_reserve_vnd)})`;
 
   if (banks.length) {
     const top1 = banks[0];
-    els.kpiTopPick.innerHTML = `${esc(top1.ticker)} · ${actionLabel(top1.action)}`;
+    const tName = bankFullName(top1.ticker);
+    els.kpiTopPick.innerHTML = `${esc(top1.ticker)}${tName ? ` <span class="hint">(${esc(tName)})</span>` : ""} ${actionBadge(top1.action)}`;
     els.kpiTopPickSub.textContent = top1.target_shares > 0
-      ? `Đề xuất ${Number(top1.target_shares).toLocaleString("en-US")} cp (${top1.actual_weight_pct}% NAV) · Judge ${Number(top1.judge_score).toFixed(3)}`
-      : `Judge ${Number(top1.judge_score).toFixed(3)} · Chờ xác nhận giải ngân`;
+      ? `Đề xuất ${Number(top1.target_shares).toLocaleString("en-US")} cp (${top1.actual_weight_pct}% vốn) · Điểm ${Number(top1.judge_score).toFixed(3)}`
+      : `Giá ${fmtVnd(top1.close_vnd)} · Điểm tổng hợp ${Number(top1.judge_score).toFixed(3)}`;
   } else {
     els.kpiTopPick.textContent = "—";
     els.kpiTopPickSub.textContent = "Chưa có dữ liệu";
   }
+
+  els.kpiDate.textContent = d.as_of || "N/A";
+  els.kpiSource.textContent = d.data_source_mode === "live"
+    ? "Nguồn: Dữ liệu trực tuyến đa nguồn"
+    : "Nguồn: Bộ dữ liệu nghiên cứu BM02";
+  const bctcTxt = `${fund.eligible_rows ?? 0}/${fund.total_rows ?? 56} kỳ BCTC`;
+  els.kpiCorpus.textContent = `${(ohlcv.total_rows || 0).toLocaleString("en-US")} phiên · ${(news.total_live_news_rows || 0).toLocaleString("en-US")} tin · ${bctcTxt}`;
 
   if (d.disclaimer) els.disclaimerFooter.textContent = d.disclaimer;
 }
@@ -232,7 +326,7 @@ function renderAllocationBar(d) {
   const picks = banks.filter((b) => Number(b.actual_weight_pct) > 0);
   const cashPct = Math.max(0, Number(alloc.cash_pct ?? 100));
 
-  els.allocCapHint.textContent = `Trần cổ phiếu hiện tại: ${reg.adjusted_max_exposure_pct ?? 0}% · Chọn ${picks.length}/${alloc.top_k ?? 3} mã`;
+  els.allocCapHint.textContent = `Tỷ trọng cổ phiếu tối đa nên giữ: ${reg.adjusted_max_exposure_pct ?? 0}% · Đề xuất ${picks.length}/${alloc.top_k ?? 3} mã`;
 
   const segs = picks.map((b, i) => ({
     label: `${b.ticker} (${Number(b.actual_weight_pct).toFixed(1)}%)`,
@@ -242,7 +336,7 @@ function renderAllocationBar(d) {
   segs.push({
     label: `Tiền mặt (${cashPct.toFixed(1)}%)`,
     pct: cashPct,
-    color: "#2b3a52",
+    color: "var(--cash-swatch)",
   });
 
   els.allocVisualBar.innerHTML = segs
@@ -254,33 +348,65 @@ function renderAllocationBar(d) {
     .join("");
 }
 
+function updateSortIndicators() {
+  document.querySelectorAll("th.sortable").forEach((th) => {
+    const ind = th.querySelector(".sort-ind");
+    if (!ind) return;
+    if (th.dataset.sort === state.sortKey) {
+      ind.textContent = state.sortDir === "asc" ? "▲" : "▼";
+    } else {
+      ind.textContent = "";
+    }
+  });
+}
+
 function renderBanksTable(d) {
-  const banks = d.banks || [];
-  if (!banks.length) {
+  const allBanks = d?.banks || [];
+  if (!allBanks.length) {
     els.banksBody.innerHTML = `<tr><td colspan="11" class="empty-cell">Không có dữ liệu cổ phiếu.</td></tr>`;
     return;
   }
-  if (!state.selectedTicker || !banks.some((b) => b.ticker === state.selectedTicker)) {
-    state.selectedTicker = banks[0].ticker;
+  if (!state.selectedTicker || !allBanks.some((b) => b.ticker === state.selectedTicker)) {
+    state.selectedTicker = allBanks[0].ticker;
   }
 
-  els.banksBody.innerHTML = banks.map((b) => {
+  let rows = state.actionFilter === "ALL"
+    ? [...allBanks]
+    : allBanks.filter((b) => b.action === state.actionFilter);
+
+  rows.sort((a, b) => {
+    const av = a[state.sortKey];
+    const bv = b[state.sortKey];
+    const na = av === null || av === undefined ? -Infinity : Number(av);
+    const nb = bv === null || bv === undefined ? -Infinity : Number(bv);
+    return state.sortDir === "asc" ? na - nb : nb - na;
+  });
+
+  updateSortIndicators();
+
+  if (!rows.length) {
+    els.banksBody.innerHTML = `<tr><td colspan="11" class="empty-cell">Không có cổ phiếu nào khớp bộ lọc tín hiệu này.</td></tr>`;
+    return;
+  }
+
+  els.banksBody.innerHTML = rows.map((b) => {
     const r1Cls = (b.ret_1d || 0) >= 0 ? "pos" : "neg";
     const m5Cls = (b.momentum_5d || 0) >= 0 ? "pos" : "neg";
     const jCls = b.judge_score >= 0.06 ? "pos" : (b.judge_score <= -0.10 ? "neg" : "neu");
     const selCls = b.ticker === state.selectedTicker ? " selected" : "";
     const wPct = Number(b.actual_weight_pct || 0);
     const barW = Math.min(100, wPct * 2);
+    const fullName = bankFullName(b.ticker);
     return `
       <tr class="bank-row${selCls}" data-ticker="${esc(b.ticker)}" tabindex="0" role="button" aria-label="Xem chi tiết ${esc(b.ticker)}">
         <td>${b.rank}</td>
-        <td><strong>${esc(b.ticker)}</strong></td>
+        <td><strong>${esc(b.ticker)}</strong>${fullName ? `<span class="bank-name-sub">${esc(fullName)}</span>` : ""}</td>
         <td class="num">${Number(b.close_vnd || 0).toLocaleString("en-US")}</td>
         <td class="num ${r1Cls}">${fmtPct(b.ret_1d, 2, true)}</td>
         <td class="num ${m5Cls}">${fmtPct(b.momentum_5d, 2, true)}</td>
         <td class="num">${b.rsi_14 !== null ? Number(b.rsi_14).toFixed(1) : "N/A"}</td>
         <td class="num ${jCls}"><strong>${Number(b.judge_score).toFixed(3)}</strong></td>
-        <td>${actionLabel(b.action)}</td>
+        <td>${actionBadge(b.action)}</td>
         <td class="num"><span class="mini-w-bar"><span class="mini-w-fill" style="width:${barW.toFixed(0)}%"></span></span><strong>${wPct.toFixed(1)}%</strong></td>
         <td class="num">${Number(b.target_shares).toLocaleString("en-US")}</td>
         <td class="num">${fmtVnd(b.est_order_vnd)}</td>
@@ -308,7 +434,7 @@ function pitPill(status, label) {
   const s = String(status || "");
   const isVerified = s.startsWith("CONFIRMED_") || s.startsWith("VERIFIED_");
   const cls = isVerified ? "pit-pill pit-verified" : "pit-pill pit-statutory";
-  return `<span class="${cls}">${esc(label || s || "PIT")}</span>`;
+  return `<span class="${cls}">${esc(label || s || "Đã xác minh")}</span>`;
 }
 
 function eventTypePill(evType, label) {
@@ -329,7 +455,7 @@ function renderBctcAndPlaybook(d) {
     const f = b.fundamental || {};
     return `
       <tr>
-        <td><strong>${esc(b.ticker)}</strong></td>
+        <td><strong>${esc(b.ticker)}</strong><span class="bank-name-sub">${esc(bankFullName(b.ticker))}</span></td>
         <td>${esc(f.fiscal_period || "N/A")}</td>
         <td>${esc(f.announce_date || "N/A")}</td>
         <td>${pitPill(f.pit_status || b.fund_pit_status, f.pit_status_vi)}</td>
@@ -346,7 +472,7 @@ function renderBctcAndPlaybook(d) {
 
   const rules = d.playbook_rules || [];
   els.playbookList.innerHTML = rules.length
-    ? rules.map((r, i) => `<li><strong>R${i + 1}:</strong> ${esc(r)}</li>`).join("")
+    ? rules.map((r, i) => `<li><strong>Quy tắc ${i + 1}:</strong> ${esc(r)}</li>`).join("")
     : "<li>Chưa có quy tắc tự học nào được kích hoạt.</li>";
 }
 
@@ -356,7 +482,7 @@ async function loadBctcHistory() {
     const detail = await fetchJson(`/api/ticker/${encodeURIComponent(tk)}?days=30`);
     const quarters = detail.quarters || [];
     if (els.bctcHistoryHint) {
-      els.bctcHistoryHint.textContent = `${tk}: ${quarters.length} quý khả dụng PIT (từ ${quarters[quarters.length - 1]?.fiscal_period || "—"} đến ${quarters[0]?.fiscal_period || "—"})`;
+      els.bctcHistoryHint.textContent = `${tk}: ${quarters.length} quý đã xác minh (từ ${quarters[quarters.length - 1]?.fiscal_period || "—"} đến ${quarters[0]?.fiscal_period || "—"})`;
     }
     els.bctcHistoryBody.innerHTML = quarters.length
       ? quarters.map((q) => `
@@ -407,11 +533,18 @@ function renderPriceSvg(series) {
   state.chartSeries = series || [];
   els.chartTooltip.classList.add("hidden");
 
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const gridColor = isLight ? "#dce4f0" : "#243247";
+  const labelColor = isLight ? "#475569" : "#9aa9be";
+  const closeColor = isLight ? "#0284c7" : "#38bdf8";
+  const sma20Color = isLight ? "#059669" : "#10b981";
+  const sma50Color = isLight ? "#d97706" : "#f59e0b";
+
   if (!series || series.length < 2) {
-    svg.innerHTML = `<text x="320" y="120" fill="#9aa9be" font-size="13" text-anchor="middle">Chưa đủ dữ liệu biểu đồ</text>`;
+    svg.innerHTML = `<text x="320" y="120" fill="${labelColor}" font-size="13" text-anchor="middle">Chưa đủ dữ liệu biểu đồ</text>`;
     return;
   }
-  const W = 640, H = 240, padL = 56, padR = 14, padT = 16, padB = 28;
+  const W = 640, H = 240, padL = 58, padR = 14, padT = 16, padB = 28;
   const vals = series.flatMap((p) => [p.close, p.sma20, p.sma50]).filter((x) => Number.isFinite(x));
   const minV = Math.min(...vals) * 0.99;
   const maxV = Math.max(...vals) * 1.01 || 1;
@@ -426,8 +559,8 @@ function renderPriceSvg(series) {
     const v = minV + (1 - t) * span;
     const y = padT + t * (H - padT - padB);
     return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#243247" stroke-dasharray="3,3" />
-      <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" fill="#9aa9be" font-size="10" text-anchor="end">${Math.round(v).toLocaleString("en-US")}</text>
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="3,3" />
+      <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" fill="${labelColor}" font-size="10" text-anchor="end">${Math.round(v).toLocaleString("en-US")}</text>
     `;
   }).join("");
 
@@ -438,20 +571,20 @@ function renderPriceSvg(series) {
   svg.innerHTML = `
     <defs>
       <linearGradient id="closeAreaGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24"/>
-        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
+        <stop offset="0%" stop-color="${closeColor}" stop-opacity="${isLight ? "0.18" : "0.24"}"/>
+        <stop offset="100%" stop-color="${closeColor}" stop-opacity="0.0"/>
       </linearGradient>
     </defs>
     ${gridLines}
     <polygon points="${areaPts}" fill="url(#closeAreaGrad)" />
-    <polyline fill="none" stroke="#f59e0b" stroke-width="1.5" points="${poly("sma50")}" />
-    <polyline fill="none" stroke="#10b981" stroke-width="1.6" points="${poly("sma20")}" />
-    <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${closePts}" />
-    <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#9aa9be" stroke-width="1" stroke-dasharray="3,3" opacity="0"/>
-    <circle id="chartHoverDot" cx="0" cy="0" r="4.5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5" opacity="0"/>
-    <text x="${padL}" y="${H - 7}" fill="#9aa9be" font-size="10">${firstD}</text>
-    <text x="${((padL + W - padR) / 2).toFixed(1)}" y="${H - 7}" fill="#9aa9be" font-size="10" text-anchor="middle">${midD}</text>
-    <text x="${W - padR}" y="${H - 7}" fill="#9aa9be" font-size="10" text-anchor="end">${lastD}</text>
+    <polyline fill="none" stroke="${sma50Color}" stroke-width="1.5" points="${poly("sma50")}" />
+    <polyline fill="none" stroke="${sma20Color}" stroke-width="1.6" points="${poly("sma20")}" />
+    <polyline fill="none" stroke="${closeColor}" stroke-width="2.2" points="${closePts}" />
+    <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${labelColor}" stroke-width="1" stroke-dasharray="3,3" opacity="0"/>
+    <circle id="chartHoverDot" cx="0" cy="0" r="4.5" fill="${closeColor}" stroke="#ffffff" stroke-width="1.5" opacity="0"/>
+    <text x="${padL}" y="${H - 7}" fill="${labelColor}" font-size="10">${firstD}</text>
+    <text x="${((padL + W - padR) / 2).toFixed(1)}" y="${H - 7}" fill="${labelColor}" font-size="10" text-anchor="middle">${midD}</text>
+    <text x="${W - padR}" y="${H - 7}" fill="${labelColor}" font-size="10" text-anchor="end">${lastD}</text>
   `;
 
   const updateHover = (clientX) => {
@@ -478,7 +611,7 @@ function renderPriceSvg(series) {
 
     els.chartTooltip.innerHTML = `
       <strong>${esc(pt.date)}</strong> · Đóng: <strong>${fmtVnd(pt.close)}</strong><br/>
-      SMA20: ${Math.round(pt.sma20).toLocaleString("en-US")} · SMA50: ${Math.round(pt.sma50).toLocaleString("en-US")} · KL: ${Number(pt.volume || 0).toLocaleString("en-US")}
+      TB20: ${Math.round(pt.sma20).toLocaleString("en-US")} · TB50: ${Math.round(pt.sma50).toLocaleString("en-US")} · KL: ${Number(pt.volume || 0).toLocaleString("en-US")}
     `;
     els.chartTooltip.classList.remove("hidden");
   };
@@ -493,28 +626,139 @@ function renderPriceSvg(series) {
   };
 }
 
+function renderPriceLevelsStrip(bank) {
+  if (!els.detailPriceStrip) return;
+  const lv = bank?.price_levels || {};
+  if (!lv || !lv.close_vnd) {
+    els.detailPriceStrip.innerHTML = "";
+    return;
+  }
+
+  let tiles = [];
+  if (bank.action === "BUY") {
+    tiles = [
+      {
+        cls: "tile-buy",
+        label: "Vùng giá mua đề xuất",
+        value: `${Math.round(lv.buy_low).toLocaleString("en-US")} – ${Math.round(lv.buy_high).toLocaleString("en-US")}`,
+        sub: "Bước giá chuẩn HOSE (VND)",
+      },
+      {
+        cls: "",
+        label: "Mục tiêu chốt lời",
+        value: fmtVnd(lv.target_px),
+        sub: "Theo biên độ biến động 5 phiên",
+      },
+      {
+        cls: "tile-stop",
+        label: "Mốc cắt lỗ bảo vệ",
+        value: fmtVnd(lv.stop_px),
+        sub: "Hạ vị thế nếu thủng mốc này",
+      },
+    ];
+  } else if (bank.action === "REDUCE") {
+    tiles = [
+      {
+        cls: "tile-stop",
+        label: "Vùng canh bán / hạ tỷ trọng",
+        value: `${Math.round(lv.sell_low).toLocaleString("en-US")} – ${Math.round(lv.sell_high).toLocaleString("en-US")}`,
+        sub: "Ưu tiên hạ ở nhịp hồi (VND)",
+      },
+      {
+        cls: "tile-hold",
+        label: "Mốc giá đóng cửa",
+        value: fmtVnd(lv.close_vnd),
+        sub: "Chưa mở vị thế mua mới",
+      },
+      {
+        cls: "tile-stop",
+        label: "Hạ dứt khoát nếu thủng",
+        value: fmtVnd(lv.reduce_cut_px),
+        sub: "Hạn chế rủi ro giảm sâu",
+      },
+    ];
+  } else {
+    tiles = [
+      {
+        cls: "tile-hold",
+        label: "Vùng nắm giữ hiện tại",
+        value: fmtVnd(lv.close_vnd),
+        sub: "Chưa mua đuổi ở giá cao",
+      },
+      {
+        cls: "tile-buy",
+        label: "Vùng hỗ trợ cân nhắc gom",
+        value: fmtVnd(lv.support_px),
+        sub: "Chờ tín hiệu cân bằng giá",
+      },
+      {
+        cls: "tile-stop",
+        label: "Hạ tỷ trọng nếu thủng",
+        value: fmtVnd(lv.stop_px),
+        sub: "Mốc quản trị rủi ro",
+      },
+    ];
+  }
+
+  els.detailPriceStrip.innerHTML = tiles.map((t) => `
+    <div class="price-tile ${t.cls}">
+      <span class="price-tile-label">${esc(t.label)}</span>
+      <strong class="price-tile-value">${esc(t.value)}</strong>
+      <span class="price-tile-sub">${esc(t.sub)}</span>
+    </div>
+  `).join("");
+}
+
+function renderProposalBox(bank) {
+  if (!els.detailProposalBox) return;
+  const actKey = bank.action === "BUY" || bank.action === "REDUCE" ? bank.action : "HOLD";
+  els.detailProposalBox.className = `proposal-highlight-box prop-box-${actKey}`;
+
+  const raw = String(bank.proposal_summary || bank.rationale || "").trim();
+  if (!raw) {
+    els.detailProposalBox.innerHTML = `<p class="hint">Chưa có ghi chú đề xuất cho mã này.</p>`;
+    return;
+  }
+  const splitIdx = raw.indexOf(" Lý do:");
+  if (splitIdx >= 0) {
+    const planPart = raw.slice(0, splitIdx).trim();
+    const reasonPart = raw.slice(splitIdx + " Lý do:".length).trim();
+    els.detailProposalBox.innerHTML = `
+      <p class="proposal-plan-line">${esc(planPart)}</p>
+      <p class="proposal-reason-line"><strong>Lý do:</strong> ${esc(reasonPart)}</p>
+    `;
+  } else {
+    els.detailProposalBox.innerHTML = `<p class="proposal-plan-line">${esc(raw)}</p>`;
+  }
+}
+
 function renderAgentDetails(bank, detail) {
   if (!bank) return;
-  els.detailChartTitle.textContent = `${bank.ticker} — Biểu đồ Giá & SMA20/50 (${detail.days} phiên)`;
-  els.detailPriceBadge.textContent = `${fmtVnd(bank.close_vnd)} · RSI14: ${bank.rsi_14 !== null ? Number(bank.rsi_14).toFixed(1) : "N/A"}`;
-  els.detailAgentTitle.textContent = `Hội đồng Đa Tác Tử: ${bank.ticker}`;
-  els.detailActionBadge.innerHTML = actionLabel(bank.action);
-  els.detailRationale.textContent = bank.rationale || "Không có ghi chú.";
+  const fullName = bankFullName(bank.ticker);
+  const labelTitle = fullName ? `${bank.ticker} — ${fullName}` : bank.ticker;
 
-  const agents = [
-    { name: "ML Logistic", score: bank.ml_logistic_prior },
-    { name: "ML MLP", score: bank.ml_mlp_prior },
-    { name: "Technical", score: bank.tech_score },
-    { name: "Fundamental", score: bank.fund_score },
-    { name: "News PIT", score: bank.news_score },
-    { name: "Judge Tổng", score: bank.judge_score },
+  els.detailChartTitle.textContent = `${labelTitle} (${detail.days} phiên)`;
+  els.detailPriceBadge.textContent = `Đóng cửa: ${fmtVnd(bank.close_vnd)} · RSI14 (sức mạnh giá): ${bank.rsi_14 !== null ? Number(bank.rsi_14).toFixed(1) : "N/A"}`;
+  els.detailAgentTitle.textContent = `Phân tích chi tiết: ${labelTitle}`;
+  els.detailActionBadge.innerHTML = actionBadge(bank.action);
+
+  renderPriceLevelsStrip(bank);
+  renderProposalBox(bank);
+
+  const factors = [
+    { name: "Xu hướng giá (Kỹ thuật)", score: bank.tech_score },
+    { name: "Sức khỏe BCTC", score: bank.fund_score },
+    { name: "Tin tức & Sự kiện", score: bank.news_score },
+    { name: "Mô hình Logistic", score: bank.ml_logistic_prior },
+    { name: "Mô hình MLP", score: bank.ml_mlp_prior },
+    { name: "Điểm tổng hợp", score: bank.judge_score },
   ];
 
-  els.agentBars.innerHTML = agents.map((a) => {
+  els.agentBars.innerHTML = factors.map((a) => {
     const val = Number(a.score || 0);
     const halfPct = Math.min(50, Math.abs(val) * 50);
     const leftPct = val >= 0 ? 50 : (50 - halfPct);
-    const color = val >= 0.05 ? "var(--accent-buy)" : (val <= -0.05 ? "var(--accent-sell)" : "var(--accent-hold)");
+    const color = val >= 0.05 ? "var(--accent-buy-solid)" : (val <= -0.05 ? "var(--accent-sell)" : "var(--accent-hold)");
     return `
       <div class="agent-bar-row">
         <span>${esc(a.name)}</span>
@@ -535,23 +779,21 @@ function renderAgentDetails(bank, detail) {
       const vetoCls = dv.veto_severity === "HARD_VETO"
         ? "veto-hard"
         : (dv.veto_severity === "SOFT_HAIRCUT" ? "veto-haircut" : "veto-ok");
-      const vetoTitle = dv.veto_severity === "HARD_VETO"
-        ? "PHỦ QUYẾT RỦI RO (HARD VETO)"
-        : (dv.veto_severity === "SOFT_HAIRCUT" ? "CẢNH BÁO GIẢM TỶ TRỌNG" : "KIỂM DUYỆT AN TOÀN (OK)");
+      const vetoTitle = VETO_VI[dv.veto_severity] || VETO_VI.NONE;
       els.detailDebateVeto.innerHTML = `
-        <h3>Tranh biện Bull vs Bear (${dv.n_rounds || 2} vòng) &amp; Kiểm duyệt Veto</h3>
+        <h3>Tranh biện phe Mua vs phe Bán (${dv.n_rounds || 2} vòng)</h3>
         <div class="debate-cols">
           <div class="debate-card debate-bull">
-            <div class="debate-card-head"><span class="pos">Phe Mua (Bull)</span><span>${bullPct}%</span></div>
+            <div class="debate-card-head"><span class="pos">Phe Mua</span><span>${bullPct}%</span></div>
             <p>${esc(dv.bull_thesis || "")}</p>
           </div>
           <div class="debate-card debate-bear">
-            <div class="debate-card-head"><span class="neg">Phe Bán / Rủi ro (Bear)</span><span>${bearPct}%</span></div>
+            <div class="debate-card-head"><span class="neg">Phe Bán / Rủi ro</span><span>${bearPct}%</span></div>
             <p>${esc(dv.bear_thesis || "")}</p>
           </div>
         </div>
         <div class="veto-banner ${vetoCls}">
-          <strong>${vetoTitle}:</strong> ${esc(dv.veto_rationale || "")}
+          <strong>${esc(vetoTitle)}:</strong> ${esc(dv.veto_rationale || "")}
         </div>
       `;
     } else {
@@ -595,7 +837,7 @@ async function loadNewsFeed() {
   try {
     const data = await fetchJson(url);
     const items = data.items || [];
-    els.newsTotalHint.textContent = `Hiển thị ${items.length}/${data.total ?? items.length} tin đã lọc PIT & chống trùng lặp`;
+    els.newsTotalHint.textContent = `Hiển thị ${items.length}/${data.total ?? items.length} tin đã lọc trùng lặp và gắn nhãn hiệu lực`;
     els.newsFeedList.innerHTML = items.length
       ? items.map((n) => `
           <article class="news-item">
@@ -603,9 +845,9 @@ async function loadNewsFeed() {
               <strong>${esc(n.ticker)}</strong>
               <span class="news-pill">${esc(n.source_label || n.source)}</span>
               <span>Đăng: ${esc(n.pub_date)}</span>
-              <span>Hiệu lực PIT: ${esc(n.effective_date)}</span>
+              <span>Hiệu lực: ${esc(n.effective_date)}</span>
               <span>Loại: ${esc(n.event_type_vi || n.event_type)}</span>
-              <span>Cảm xúc: ${esc(n.sentiment_vi || n.sentiment)} (${n.sentiment_score ?? 0})</span>
+              <span>Sắc thái: ${esc(n.sentiment_vi || n.sentiment)} (${n.sentiment_score ?? 0})</span>
               <span>Trọng yếu: ${esc(n.materiality_vi || n.materiality)}</span>
             </div>
             <a class="news-title-link" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>
@@ -619,7 +861,11 @@ async function loadNewsFeed() {
 }
 
 function syncPresetHighlights() {
-  const capStr = String(Math.round(Number(els.capitalInput.value || 0)));
+  const rawCap = Number(els.capitalInput.value || 0);
+  const capStr = String(Math.round(rawCap));
+  if (els.capitalPretty) {
+    els.capitalPretty.textContent = fmtCapitalPretty(rawCap);
+  }
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.cap === capStr);
   });
@@ -702,7 +948,7 @@ async function sendChat(questionText) {
   appendChatMessage("user", "Bạn", msg);
   els.chatInput.value = "";
   els.chatSendBtn.disabled = true;
-  const loader = appendChatMessage("bot", "Chatbot · Đang phân tích...", "Đang tổng hợp dữ liệu OHLCV, BCTC PIT và tin tức đa nguồn...");
+  const loader = appendChatMessage("bot", "Trợ lý · Đang phân tích...", "Đang tổng hợp dữ liệu giá, BCTC và tin tức mới nhất...");
 
   try {
     const res = await fetchJson("/api/chat", {
@@ -719,7 +965,7 @@ async function sendChat(questionText) {
     });
     loader.remove();
     const tag = res.fallback_used
-      ? `0-Token Fallback (${res.as_of})`
+      ? `Chế độ nhanh (${res.as_of})`
       : `${res.model} · ${res.tokens} tok (~${res.cost_vnd} VND) · ${res.as_of}`;
     appendChatMessage("bot", tag, res.reply, res.citations || []);
     state.chatHistory.push({ role: "user", content: msg }, { role: "assistant", content: res.reply });
@@ -732,23 +978,44 @@ async function sendChat(questionText) {
   }
 }
 
-function setupTabs() {
+function activateTab(btn, focusBtn = false) {
   const tabBtns = document.querySelectorAll(".tab-btn");
-  tabBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      tabBtns.forEach((b) => {
-        b.classList.remove("active");
-        b.setAttribute("aria-selected", "false");
-      });
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
-      btn.classList.add("active");
-      btn.setAttribute("aria-selected", "true");
-      const targetId = btn.getAttribute("aria-controls");
-      document.getElementById(targetId)?.classList.remove("hidden");
-      if (targetId === "panel-news") loadNewsFeed();
-      if (targetId === "panel-bctc") {
-        loadBctcHistory();
-        loadCorporateEvents();
+  tabBtns.forEach((b) => {
+    const active = b === btn;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
+    b.setAttribute("tabindex", active ? "0" : "-1");
+  });
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+  const targetId = btn.getAttribute("aria-controls");
+  document.getElementById(targetId)?.classList.remove("hidden");
+  if (focusBtn) btn.focus();
+
+  if (targetId === "panel-digest") loadDigestPanel();
+  if (targetId === "panel-news") loadNewsFeed();
+  if (targetId === "panel-bctc") {
+    loadBctcHistory();
+    loadCorporateEvents();
+  }
+}
+
+function setupTabs() {
+  const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+  tabBtns.forEach((btn, idx) => {
+    btn.addEventListener("click", () => activateTab(btn, false));
+    btn.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowRight") {
+        ev.preventDefault();
+        activateTab(tabBtns[(idx + 1) % tabBtns.length], true);
+      } else if (ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        activateTab(tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length], true);
+      } else if (ev.key === "Home") {
+        ev.preventDefault();
+        activateTab(tabBtns[0], true);
+      } else if (ev.key === "End") {
+        ev.preventDefault();
+        activateTab(tabBtns[tabBtns.length - 1], true);
       }
     });
   });
@@ -762,7 +1029,8 @@ async function pollBackgroundSync() {
       state.lastSyncedAt = h.synced_at;
       await loadDashboard();
       await loadNewsFeed();
-      showToast("Bot vừa tự động cập nhật dữ liệu đa nguồn mới nhất.");
+      await loadDigestPanel();
+      showToast("Hệ thống vừa tự động cập nhật dữ liệu mới nhất.");
     } else if (h.synced_at && !state.lastSyncedAt) {
       state.lastSyncedAt = h.synced_at;
     }
@@ -771,14 +1039,140 @@ async function pollBackgroundSync() {
   }
 }
 
-els.applyCfgBtn.addEventListener("click", loadDashboard);
-els.riskSelect.addEventListener("change", loadDashboard);
-els.p0GuardToggle?.addEventListener("change", loadDashboard);
+function formatProposalMarkup(line) {
+  const raw = String(line || "").trim();
+  const idx = raw.indexOf(" Lý do:");
+  if (idx >= 0) {
+    return `<strong>Đề xuất đầu tư:</strong> ${esc(raw.slice(0, idx).trim())}<br/><strong>Lý do:</strong> ${esc(raw.slice(idx + " Lý do:".length).trim())}`;
+  }
+  return `<strong>Đề xuất đầu tư:</strong> ${esc(raw)}`;
+}
+
+async function loadDigestPanel() {
+  if (!els.digestStacksGrid) return;
+  const days = Number(els.digestDaysSelect?.value || 3);
+  const mode = els.digestModeSelect?.value || "auto";
+  const cap = Number(els.capitalInput?.value || 500000000);
+  const risk = els.riskSelect?.value || "balanced";
+  const p0 = els.p0GuardToggle?.checked ? 1 : 0;
+  try {
+    const d = await fetchJson(`/api/digest?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
+    const modeTag = d.mode_used === "llm" ? `Phân tích sâu AI (${d.tokens_used || 0} tok)` : "Tóm tắt nhanh (0 token)";
+    const totalN = Number(d.total_notifications || 0);
+    if (els.digestTabCount) {
+      els.digestTabCount.textContent = String(totalN);
+      els.digestTabCount.classList.toggle("hidden", totalN <= 0);
+    }
+    if (els.digestHeadlineHint) {
+      const reg = d.regime || {};
+      const regVi = REGIME_VI[reg.name] || reg.name || "";
+      els.digestHeadlineHint.textContent = `Gom ${totalN} thông báo từ ${(d.stacks || []).length} mã · ${regVi} · [${modeTag}]`;
+    }
+
+    const stacks = d.stacks || [];
+    els.digestStacksGrid.innerHTML = stacks.length
+      ? stacks.map((st) => {
+          const fullName = bankFullName(st.ticker);
+          const closeVnd = Number(st.close_vnd || 0);
+          const retStr = st.ret_1d !== null && st.ret_1d !== undefined ? ` (${fmtPct(st.ret_1d, 1, true)})` : "";
+          const priceLine = closeVnd > 0 ? `${closeVnd.toLocaleString("en-US")} VND${retStr} · ` : "";
+          const sTitle = String(st.apple_summary_title || "").trim();
+          const sBody = String(st.apple_summary_body || "").trim();
+          const fullSummary = (sTitle && sBody && !sBody.startsWith(sTitle) && !sTitle.startsWith("Gom "))
+            ? `${sTitle}. ${sBody}`
+            : (sBody || sTitle);
+
+          const seen = new Set();
+          const links = [];
+          for (const it of st.raw_items || []) {
+            const u = safeUrl(it.url);
+            if (u === "#" || seen.has(u)) continue;
+            seen.add(u);
+            links.push({ url: u, title: it.title || "Xem bài gốc", src: it.source_label || "CafeF" });
+            if (links.length >= 2) break;
+          }
+
+          const linksHtml = links.length
+            ? `<div><span class="digest-block-label">Link bài viết</span><ul class="digest-card-links">${links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.title)} (${esc(l.src)})</a></li>`).join("")}</ul></div>`
+            : "";
+
+          return `
+            <article class="digest-stack-card">
+              <div class="digest-stack-head">
+                <div class="digest-stack-ticker">
+                  <strong>${esc(st.ticker)}${fullName ? ` — ${esc(fullName)}` : ""}</strong>
+                  <small>${esc(priceLine)}Gom ${Number(st.n_notifications || 0)} tin</small>
+                </div>
+                ${actionBadge(st.action)}
+              </div>
+              <div>
+                <span class="digest-block-label">Ý chính tin tức</span>
+                <p class="digest-stack-body">${esc(fullSummary)}</p>
+              </div>
+              <div class="digest-stack-prop prop-${esc(st.action)}">${formatProposalMarkup(st.proposal_line)}</div>
+              ${linksHtml}
+            </article>
+          `;
+        }).join("")
+      : `<div class="empty-cell">Chưa có thông báo gom nhóm mới trong khung thời gian đã chọn.</div>`;
+  } catch (err) {
+    els.digestStacksGrid.innerHTML = `<div class="empty-cell">Lỗi tải bản tin gom nhóm: ${esc(err.message)}</div>`;
+  }
+}
+
+async function loadWebPushConfig() {
+  if (!els.webPushStatus) return;
+  try {
+    const c = await fetchJson("/api/push/config");
+    if (els.webNtfyTopic) els.webNtfyTopic.value = c.ntfy_topic || "";
+    if (els.webAutoPushCheck) els.webAutoPushCheck.checked = Boolean(c.auto_push_on_sync);
+    const parts = [];
+    if (c.ntfy_configured) parts.push(`ntfy: ${c.ntfy_topic}`);
+    if (c.telegram_configured) parts.push(`Telegram: ${c.telegram_chat_id_masked}`);
+    els.webPushStatus.textContent = parts.length ? `Đã kết nối (${parts.join(" · ")})` : "Chưa cấu hình kênh gửi điện thoại";
+  } catch {
+    els.webPushStatus.textContent = "Không đọc được cấu hình gửi điện thoại";
+  }
+}
+
+/* Event Bindings */
+els.themeToggleBtn?.addEventListener("click", toggleTheme);
+els.applyCfgBtn.addEventListener("click", () => {
+  loadDashboard();
+  loadDigestPanel();
+});
+els.capitalInput.addEventListener("input", syncPresetHighlights);
+els.riskSelect.addEventListener("change", () => {
+  loadDashboard();
+  loadDigestPanel();
+});
+els.p0GuardToggle?.addEventListener("change", () => {
+  loadDashboard();
+  loadDigestPanel();
+});
+
+els.jumpTopPickBtn?.addEventListener("click", () => {
+  const top1 = state.dashboard?.banks?.[0];
+  if (!top1) return;
+  state.selectedTicker = top1.ticker;
+  const recTab = document.getElementById("tab-recommend");
+  if (recTab) activateTab(recTab, false);
+  renderBanksTable(state.dashboard);
+  loadTickerDetail(top1.ticker);
+  els.detailSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+els.askBankAiBtn?.addEventListener("click", () => {
+  const tk = state.selectedTicker || state.dashboard?.banks?.[0]?.ticker;
+  if (!tk) return;
+  sendChat(`Phân tích chi tiết và đề xuất vùng giá mua/bán cho mã ${tk} hiện tại.`);
+});
 
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     els.capitalInput.value = btn.dataset.cap;
     loadDashboard();
+    loadDigestPanel();
   });
 });
 
@@ -786,6 +1180,29 @@ document.querySelectorAll(".seg-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     els.riskSelect.value = btn.dataset.risk;
     loadDashboard();
+    loadDigestPanel();
+  });
+});
+
+document.querySelectorAll(".filter-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.actionFilter = btn.dataset.actFilter || "ALL";
+    document.querySelectorAll(".filter-pill").forEach((b) => b.classList.toggle("active", b === btn));
+    renderBanksTable(state.dashboard);
+  });
+});
+
+document.querySelectorAll("th.sortable").forEach((th) => {
+  th.addEventListener("click", () => {
+    const key = th.dataset.sort;
+    if (!key) return;
+    if (state.sortKey === key) {
+      state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+    } else {
+      state.sortKey = key;
+      state.sortDir = key === "rank" ? "asc" : "desc";
+    }
+    renderBanksTable(state.dashboard);
   });
 });
 
@@ -822,6 +1239,7 @@ els.syncBtn.addEventListener("click", async () => {
     renderBctcAndPlaybook(res.state);
     await loadTickerDetail(state.selectedTicker);
     await loadNewsFeed();
+    await loadDigestPanel();
     showToast(res.message || "Đã đồng bộ dữ liệu đa nguồn mới nhất.");
   } catch (err) {
     showToast(`Đồng bộ thất bại: ${err.message}`, true);
@@ -840,6 +1258,101 @@ els.eventsTickerFilter?.addEventListener("change", loadCorporateEvents);
 els.newsSearchInput.addEventListener("input", () => {
   window.clearTimeout(state.newsTimer);
   state.newsTimer = window.setTimeout(loadNewsFeed, 250);
+});
+
+els.digestDaysSelect?.addEventListener("change", loadDigestPanel);
+els.digestModeSelect?.addEventListener("change", loadDigestPanel);
+els.digestRefreshBtn?.addEventListener("click", loadDigestPanel);
+els.digestPushConfigBtn?.addEventListener("click", () => {
+  const opening = els.digestPushDrawer?.classList.toggle("hidden") === false;
+  if (opening) loadWebPushConfig();
+});
+
+els.webPreviewPushBtn?.addEventListener("click", async () => {
+  if (!els.webPushPreviewBox) return;
+  els.webPushPreviewBox.classList.remove("hidden");
+  els.webPushPreviewBox.innerHTML = `<p class="hint">Đang dựng bản xem trước các thẻ gửi điện thoại...</p>`;
+  try {
+    const days = Number(els.digestDaysSelect?.value || 3);
+    const mode = els.digestModeSelect?.value || "auto";
+    const cap = Number(els.capitalInput?.value || 500000000);
+    const risk = els.riskSelect?.value || "balanced";
+    const p0 = els.p0GuardToggle?.checked ? 1 : 0;
+    const pv = await fetchJson(`/api/push/preview?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
+    const cards = pv.cards || [];
+    if (cards.length) {
+      els.webPushPreviewBox.innerHTML = `
+        <div class="preview-cards-grid">
+          ${cards.map((c) => {
+            const lnks = (c.links || [])
+              .map((l) => `<li><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.title)} (${esc(l.source_label)})</a></li>`)
+              .join("");
+            return `
+              <article class="preview-phone-card">
+                <div class="preview-phone-head">
+                  <span>${esc(c.title)}</span>
+                  <span class="byte-badge">${Number(c.bytes_utf8 || 0).toLocaleString("en-US")} B</span>
+                </div>
+                <p class="preview-phone-body">${esc(c.body)}</p>
+                ${lnks ? `<ul class="digest-card-links">${lnks}</ul>` : ""}
+              </article>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else {
+      els.webPushPreviewBox.innerHTML = `<p class="preview-phone-body"><strong>${esc(pv.title || "")}</strong>\n${esc(pv.body || "")}</p>`;
+    }
+  } catch (err) {
+    els.webPushPreviewBox.innerHTML = `<p class="hint">Lỗi tải xem trước: ${esc(err.message)}</p>`;
+  }
+});
+
+els.webSavePushBtn?.addEventListener("click", async () => {
+  try {
+    const payload = {
+      ntfy_topic: els.webNtfyTopic?.value.trim() || "",
+      auto_push_on_sync: Boolean(els.webAutoPushCheck?.checked),
+    };
+    const tok = els.webTgToken?.value.trim();
+    const cid = els.webTgChatId?.value.trim();
+    if (tok) payload.telegram_bot_token = tok;
+    if (cid) payload.telegram_chat_id = cid;
+    await fetchJson("/api/push/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (els.webTgToken) els.webTgToken.value = "";
+    await loadWebPushConfig();
+    showToast("Đã lưu cấu hình gửi thông báo về điện thoại.");
+  } catch (err) {
+    showToast(`Lưu cấu hình thất bại: ${err.message}`, true);
+  }
+});
+
+els.digestSendMobileBtn?.addEventListener("click", async () => {
+  els.digestSendMobileBtn.disabled = true;
+  try {
+    const res = await fetchJson("/api/push/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        days: Number(els.digestDaysSelect?.value || 3),
+        mode: els.digestModeSelect?.value || "auto",
+        force: true,
+        capital: Number(els.capitalInput?.value || 500000000),
+        risk: els.riskSelect?.value || "balanced",
+        p0_guard: Boolean(els.p0GuardToggle?.checked),
+      }),
+    });
+    showToast(res.message || "Đã gửi các thẻ phân tích về điện thoại.");
+  } catch (err) {
+    showToast(err.message || "Chưa cấu hình kênh gửi điện thoại.", true);
+    els.digestPushDrawer?.classList.remove("hidden");
+  } finally {
+    els.digestSendMobileBtn.disabled = false;
+  }
 });
 
 els.chatFab.addEventListener("click", () => {
@@ -869,130 +1382,13 @@ document.querySelectorAll(".chip-btn").forEach((chip) => {
   chip.addEventListener("click", () => sendChat(chip.dataset.prompt));
 });
 
+/* Initial Boot */
+initTheme();
 setupTabs();
 loadDashboard();
-loadNewsFeed();
 loadDigestPanel();
 loadWebPushConfig();
+loadNewsFeed();
 loadBctcHistory();
 loadCorporateEvents();
 window.setInterval(pollBackgroundSync, 20000);
-
-async function loadDigestPanel() {
-  if (!els.digestStacksGrid) return;
-  const days = Number(els.digestDaysSelect?.value || 3);
-  const mode = els.digestModeSelect?.value || "auto";
-  const cap = Number(els.capitalInput?.value || 500000000);
-  const risk = els.riskSelect?.value || "balanced";
-  const p0 = els.p0GuardToggle?.checked ? 1 : 0;
-  try {
-    const d = await fetchJson(`/api/digest?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
-    const modeTag = d.mode_used === "llm" ? `Gemini AI (${d.tokens_used || 0} tok)` : "0-Token";
-    if (els.digestHeadlineHint) {
-      els.digestHeadlineHint.textContent = `${d.executive_headline || ""} · [${modeTag}]`;
-    }
-    const stacks = d.stacks || [];
-    els.digestStacksGrid.innerHTML = stacks.length
-      ? stacks.map((st) => `
-          <article class="digest-stack-card">
-            <div class="digest-stack-head">
-              <span><strong>${esc(st.ticker)}</strong> · Gom ${Number(st.n_notifications || 0)} tin</span>
-              <span class="badge badge-${esc(st.action)}">${esc(st.priority)}</span>
-            </div>
-            <h3 class="digest-stack-title">${esc(st.apple_summary_title)}</h3>
-            <p class="digest-stack-body">${esc(st.apple_summary_body)}</p>
-            <div class="digest-stack-prop prop-${esc(st.action)}">💡 ${esc(st.proposal_line)}</div>
-          </article>
-        `).join("")
-      : `<div class="empty-cell">Chưa có thông báo gom nhóm mới.</div>`;
-  } catch (err) {
-    els.digestStacksGrid.innerHTML = `<div class="empty-cell">Lỗi tải bản tóm tắt gom nhóm: ${esc(err.message)}</div>`;
-  }
-}
-
-async function loadWebPushConfig() {
-  if (!els.webPushStatus) return;
-  try {
-    const c = await fetchJson("/api/push/config");
-    if (els.webNtfyTopic) els.webNtfyTopic.value = c.ntfy_topic || "";
-    if (els.webAutoPushCheck) els.webAutoPushCheck.checked = Boolean(c.auto_push_on_sync);
-    const parts = [];
-    if (c.ntfy_configured) parts.push(`ntfy: ${c.ntfy_topic}`);
-    if (c.telegram_configured) parts.push(`Telegram: ${c.telegram_chat_id_masked}`);
-    els.webPushStatus.textContent = parts.length ? `Đã kết nối (${parts.join(" · ")})` : "Chưa cấu hình kênh đẩy ĐT";
-  } catch {
-    els.webPushStatus.textContent = "Không đọc được cấu hình đẩy ĐT";
-  }
-}
-
-els.digestDaysSelect?.addEventListener("change", loadDigestPanel);
-els.digestModeSelect?.addEventListener("change", loadDigestPanel);
-els.digestRefreshBtn?.addEventListener("click", loadDigestPanel);
-els.digestPushConfigBtn?.addEventListener("click", () => {
-  const opening = els.digestPushDrawer?.classList.toggle("hidden") === false;
-  if (opening) loadWebPushConfig();
-});
-els.webPreviewPushBtn?.addEventListener("click", async () => {
-  if (!els.webPushPreviewBox) return;
-  els.webPushPreviewBox.classList.remove("hidden");
-  els.webPushPreviewBox.textContent = "Đang dựng bản xem trước tin nhắn điện thoại...";
-  try {
-    const days = Number(els.digestDaysSelect?.value || 3);
-    const mode = els.digestModeSelect?.value || "auto";
-    const cap = Number(els.capitalInput?.value || 500000000);
-    const risk = els.riskSelect?.value || "balanced";
-    const p0 = els.p0GuardToggle?.checked ? 1 : 0;
-    const pv = await fetchJson(`/api/push/preview?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
-    const linksHtml = (pv.top_links || [])
-      .map((l) => `<div><a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)} (${esc(l.source_label)})</a></div>`)
-      .join("");
-    els.webPushPreviewBox.innerHTML = `<strong>${esc(pv.title || "")}</strong>\n${esc(pv.body || "")}${linksHtml ? `\n\n${linksHtml}` : ""}`;
-  } catch (err) {
-    els.webPushPreviewBox.textContent = `Lỗi tải xem trước: ${err.message}`;
-  }
-});
-els.webSavePushBtn?.addEventListener("click", async () => {
-  try {
-    const payload = {
-      ntfy_topic: els.webNtfyTopic?.value.trim() || "",
-      auto_push_on_sync: Boolean(els.webAutoPushCheck?.checked),
-    };
-    const tok = els.webTgToken?.value.trim();
-    const cid = els.webTgChatId?.value.trim();
-    if (tok) payload.telegram_bot_token = tok;
-    if (cid) payload.telegram_chat_id = cid;
-    await fetchJson("/api/push/config", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (els.webTgToken) els.webTgToken.value = "";
-    await loadWebPushConfig();
-    showToast("Đã lưu cấu hình gửi thông báo về điện thoại.");
-  } catch (err) {
-    showToast(`Lưu cấu hình thất bại: ${err.message}`, true);
-  }
-});
-els.digestSendMobileBtn?.addEventListener("click", async () => {
-  els.digestSendMobileBtn.disabled = true;
-  try {
-    const res = await fetchJson("/api/push/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        days: Number(els.digestDaysSelect?.value || 3),
-        mode: els.digestModeSelect?.value || "auto",
-        force: true,
-        capital: Number(els.capitalInput?.value || 500000000),
-        risk: els.riskSelect?.value || "balanced",
-        p0_guard: Boolean(els.p0GuardToggle?.checked),
-      }),
-    });
-    showToast(res.message || "Đã gửi tóm tắt về điện thoại!");
-  } catch (err) {
-    showToast(err.message || "Chưa cấu hình kênh đẩy ĐT.", true);
-    els.digestPushDrawer?.classList.remove("hidden");
-  } finally {
-    els.digestSendMobileBtn.disabled = false;
-  }
-});

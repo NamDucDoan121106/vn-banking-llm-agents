@@ -25,7 +25,13 @@ from src.agents.self_learning_bot import SelfLearningHOSEBot
 from src.exchange.order_book import round_to_hose_lot
 from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
 from src.live.data_updater import DEFAULT_BANK_TICKERS
-from src.live.notification_digest import MobilePushDispatcher, SmartNotificationDigestBuilder
+from src.live.notification_digest import (
+    MobilePushDispatcher,
+    REGIME_FRIENDLY_VI,
+    SmartNotificationDigestBuilder,
+    _compute_price_levels,
+    _format_proposal_line,
+)
 from src.live.realtime_bot import (
     PRICE_SCALE_TO_VND,
     _load_frozen_event_priors,
@@ -649,7 +655,7 @@ class InvestmentAdvisorService:
                     "exposure_multiplier": round(float(tr.risk_veto.exposure_multiplier), 2),
                 }
 
-            banks.append({
+            bank_item: Dict[str, Any] = {
                 "ticker": t,
                 "close_vnd": round(close_vnd, 0),
                 "ret_1d": json_safe(row["ret_1d"]) if row is not None else None,
@@ -678,7 +684,10 @@ class InvestmentAdvisorService:
                 "fundamental": f_info,
                 "debate_veto": dv_payload,
                 "rationale": rat,
-            })
+            }
+            bank_item["price_levels"] = _compute_price_levels(bank_item)
+            bank_item["proposal_summary"] = _format_proposal_line(bank_item)
+            banks.append(bank_item)
 
         for idx, b in enumerate(banks, start=1):
             b["rank"] = idx
@@ -697,6 +706,7 @@ class InvestmentAdvisorService:
             "risk_profiles": list(RISK_PROFILES.values()),
             "regime": {
                 "name": base_regime.regime,
+                "friendly_vi": REGIME_FRIENDLY_VI.get(base_regime.regime, base_regime.regime),
                 "base_max_exposure_pct": round(base_regime.max_equity_exposure * 100.0, 1),
                 "p0_vol_target_cap_pct": round(p0_base_cap * 100.0, 1),
                 "p0_guard_enabled": bool(p0_guard),
