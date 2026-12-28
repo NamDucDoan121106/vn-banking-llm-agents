@@ -223,6 +223,25 @@ select {
   color: var(--text);
 }
 
+.preview-box {
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #0b1120;
+  border: 1px dashed rgba(56, 189, 248, 0.4);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  max-height: 165px;
+  overflow-y: auto;
+  color: #e2e8f0;
+}
+
+.preview-box a {
+  color: #7dd3fc;
+  text-decoration: none;
+}
+
 .hero-card {
   position: relative;
   border-radius: 14px;

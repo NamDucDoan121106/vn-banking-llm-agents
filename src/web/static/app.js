@@ -73,6 +73,8 @@ const els = {
   webTgChatId: document.getElementById("webTgChatId"),
   webAutoPushCheck: document.getElementById("webAutoPushCheck"),
   webPushStatus: document.getElementById("webPushStatus"),
+  webPreviewPushBtn: document.getElementById("webPreviewPushBtn"),
+  webPushPreviewBox: document.getElementById("webPushPreviewBox"),
   webSavePushBtn: document.getElementById("webSavePushBtn"),
   digestStacksGrid: document.getElementById("digestStacksGrid"),
   bctcBody: document.getElementById("bctcBody"),
@@ -929,6 +931,25 @@ els.digestRefreshBtn?.addEventListener("click", loadDigestPanel);
 els.digestPushConfigBtn?.addEventListener("click", () => {
   const opening = els.digestPushDrawer?.classList.toggle("hidden") === false;
   if (opening) loadWebPushConfig();
+});
+els.webPreviewPushBtn?.addEventListener("click", async () => {
+  if (!els.webPushPreviewBox) return;
+  els.webPushPreviewBox.classList.remove("hidden");
+  els.webPushPreviewBox.textContent = "Đang dựng bản xem trước tin nhắn điện thoại...";
+  try {
+    const days = Number(els.digestDaysSelect?.value || 3);
+    const mode = els.digestModeSelect?.value || "auto";
+    const cap = Number(els.capitalInput?.value || 500000000);
+    const risk = els.riskSelect?.value || "balanced";
+    const p0 = els.p0GuardToggle?.checked ? 1 : 0;
+    const pv = await fetchJson(`/api/push/preview?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
+    const linksHtml = (pv.top_links || [])
+      .map((l) => `<div>🔗 <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)} (${esc(l.source_label)})</a></div>`)
+      .join("");
+    els.webPushPreviewBox.innerHTML = `<strong>${esc(pv.title || "")}</strong>\n${esc(pv.body || "")}${linksHtml ? `\n\n${linksHtml}` : ""}`;
+  } catch (err) {
+    els.webPushPreviewBox.textContent = `Lỗi tải xem trước: ${err.message}`;
+  }
 });
 els.webSavePushBtn?.addEventListener("click", async () => {
   try {

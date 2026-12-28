@@ -1322,6 +1322,28 @@ class InvestmentAdvisorService:
         """Persist mobile push settings safely under data/live/."""
         return json_safe(self.push_dispatcher.update_config(payload))
 
+    def get_push_preview(
+        self,
+        window_days: int = 7,
+        mode: str = "auto",
+        capital_vnd: float = 500_000_000.0,
+        risk_profile: str = "balanced",
+        p0_guard: bool = True,
+        provider: str = "gemini",
+        model: str = "gemini-3.1-flash-lite",
+    ) -> Dict[str, Any]:
+        """Preview exact friendly mobile notification text and clickable article links."""
+        digest = self.get_notification_digest(
+            window_days=window_days,
+            mode=mode,
+            capital_vnd=capital_vnd,
+            risk_profile=risk_profile,
+            p0_guard=p0_guard,
+            provider=provider,
+            model=model,
+        )
+        return json_safe(self.push_dispatcher.preview_digest(digest))
+
     def push_digest_to_mobile(
         self,
         window_days: int = 7,

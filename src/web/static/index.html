@@ -261,8 +261,12 @@
             </div>
             <div class="digest-push-actions">
               <span id="webPushStatus" class="hint">Chưa cấu hình kênh đẩy</span>
-              <button type="button" id="webSavePushBtn" class="btn-primary">Lưu cấu hình ĐT</button>
+              <div class="filter-controls">
+                <button type="button" id="webPreviewPushBtn" class="btn-secondary">Xem trước tin nhắn ĐT</button>
+                <button type="button" id="webSavePushBtn" class="btn-primary">Lưu cấu hình ĐT</button>
+              </div>
             </div>
+            <div id="webPushPreviewBox" class="digest-preview-box hidden"></div>
           </div>
           <div id="digestStacksGrid" class="digest-stacks-grid"></div>
         </div>

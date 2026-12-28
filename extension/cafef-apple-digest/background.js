@@ -140,6 +140,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return { ok: true, data, apiBase };
     }
 
+    if (msg?.type === "PREVIEW_PUSH") {
+      const url = `${apiBase}/api/push/preview?days=${encodeURIComponent(Number(msg.days || 3))}&mode=${encodeURIComponent(msg.mode || "auto")}`;
+      const data = await fetchJson(url);
+      return { ok: true, data, apiBase };
+    }
+
     if (msg?.type === "SAVE_PUSH_CONFIG") {
       const data = await fetchJson(`${apiBase}/api/push/config`, {
         method: "POST",

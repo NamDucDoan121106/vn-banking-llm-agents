@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
@@ -61,6 +62,70 @@ EVENT_TYPE_VI: Dict[str, str] = {
 
 PRIORITY_ORDER: Dict[str, int] = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 SENTIMENT_RANK: Dict[str, int] = {"positive": 1, "neutral": 0, "negative": -1}
+
+REGIME_FRIENDLY_VI: Dict[str, str] = {
+    "BULL_CALM": "Thị trường tăng ổn định",
+    "BULL_VOLATILE": "Thị trường tăng nhưng biến động mạnh",
+    "SIDEWAYS": "Thị trường đi ngang tích lũy",
+    "BEAR_STRESS": "Thị trường rủi ro cao — ưu tiên phòng thủ",
+}
+
+
+def _safe_http_url(url: Any) -> str:
+    s = str(url or "").strip()
+    return s if s.startswith(("https://", "http://")) else ""
+
+
+def _friendly_greeting(now: Optional[datetime] = None) -> str:
+    cur = now or datetime.now(VN_TZ)
+    hr = cur.hour
+    if 5 <= hr < 12:
+        return "Chào buổi sáng"
+    if 12 <= hr < 18:
+        return "Chào buổi chiều"
+    return "Chào buổi tối"
+
+
+def _extract_stack_links(stack: Dict[str, Any], max_links: int = 2) -> List[Dict[str, str]]:
+    seen: set[str] = set()
+    out: List[Dict[str, str]] = []
+    for it in stack.get("raw_items") or []:
+        url = _safe_http_url(it.get("url"))
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        raw_title = str(it.get("title", "")).strip() or "Xem bài viết"
+        out.append({
+            "ticker": str(stack.get("ticker", "")),
+            "title": _truncate_words(raw_title, 11),
+            "source_label": str(it.get("source_label") or "CafeF"),
+            "url": url,
+        })
+        if len(out) >= max_links:
+            break
+    return out
+
+
+def _friendly_proposal_text(st: Dict[str, Any]) -> str:
+    action = str(st.get("action", "HOLD"))
+    act_vi = str(st.get("action_vi") or ACTION_VI.get(action, action))
+    w_pct = _safe_float(st.get("target_weight_pct"))
+    shares = int(_safe_float(st.get("target_shares")))
+    judge = _safe_float(st.get("judge_score"))
+    veto_sev = str(st.get("veto_severity", "NONE"))
+
+    if shares > 0:
+        msg = f"{act_vi} khoảng {w_pct:.1f}% vốn (~{shares:,} cp, điểm AI {judge:+.2f})"
+    elif action == "REDUCE":
+        msg = f"{act_vi} / hạn chế mua mới (điểm AI {judge:+.2f})"
+    else:
+        msg = f"{act_vi}, giữ tiền mặt chờ điểm vào đẹp hơn (điểm AI {judge:+.2f})"
+
+    if veto_sev == "HARD_VETO":
+        msg += " · Cảnh báo rủi ro: nên chờ thêm, chưa vội mua."
+    elif veto_sev == "SOFT_HAIRCUT":
+        msg += " · Lưu ý rủi ro cao, nên hạ bớt tỷ trọng."
+    return msg
 
 POSITIVE_VI_WORDS: Tuple[str, ...] = (
     "lãi", "tăng trưởng", "kỷ lục", "vượt kế hoạch", "cổ tức", "chia thưởng",
@@ -791,20 +856,134 @@ class MobilePushDispatcher:
         return self.get_public_config()
 
     @staticmethod
+    def _collect_top_links(digest: Dict[str, Any], max_total: int = 3) -> List[Dict[str, str]]:
+        top_links: List[Dict[str, str]] = []
+        seen: set[str] = set()
+        for st in (digest.get("stacks") or [])[:4]:
+            for lnk in _extract_stack_links(st, max_links=1):
+                if lnk["url"] not in seen:
+                    seen.add(lnk["url"])
+                    top_links.append(lnk)
+                    if len(top_links) >= max_total:
+                        return top_links
+        return top_links
+
+    @staticmethod
     def format_mobile_message(digest: Dict[str, Any]) -> Tuple[str, str]:
         as_of = str(digest.get("as_of", ""))
         total = int(digest.get("total_notifications", 0))
-        title = f"CafeF AI Digest ({as_of}) · {total} tin"
-        lines: List[str] = [str(digest.get("executive_headline", "")).strip(), ""]
+        regime = digest.get("regime") or {}
+        reg_key = str(regime.get("name", "SIDEWAYS"))
+        reg_vi = REGIME_FRIENDLY_VI.get(reg_key, reg_key)
+        cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
+        vni = regime.get("vni_close")
+        vni_txt = f" · VN-Index {float(vni):,.1f}" if vni is not None else ""
+
+        title = f"CafeF AI Digest ({as_of}) · {total} tin mới"
+        lines: List[str] = [
+            f"{_friendly_greeting()}! Mình đã gom gọn **{total} thông báo** CafeF & báo tài chính cho bạn:",
+            f"📊 **{reg_vi}**{vni_txt} (Trần cổ phiếu đề xuất: **{cap_pct:.0f}%**)",
+        ]
+        exec_hl = str(digest.get("executive_headline", "")).strip()
+        if exec_hl:
+            lines.append(f"✨ _{exec_hl}_")
+        lines.append("")
+
         prio_icon = {"HIGH": "🔴", "MEDIUM": "🟡", "LOW": "🟢"}
         for st in (digest.get("stacks") or [])[:4]:
             ic = prio_icon.get(str(st.get("priority", "LOW")), "•")
-            lines.append(f"{ic} {st['ticker']} ({st['n_notifications']} tin): {st['apple_summary_title']}")
-            lines.append(f"   • {st['apple_summary_body']}")
-            lines.append(f"   → {st['proposal_line']}")
-        lines.append("")
-        lines.append("Lưu ý: Tóm tắt tự động tham khảo BM02.")
+            close_vnd = _safe_float(st.get("close_vnd"))
+            ret_1d = st.get("ret_1d")
+            price_txt = ""
+            if close_vnd > 0:
+                price_txt = f" · {close_vnd:,.0f}đ"
+                if ret_1d is not None:
+                    price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
+            lines.append(f"{ic} **{st['ticker']}**{price_txt} (gom {st['n_notifications']} tin)")
+            lines.append(f"📌 **Ý chính:** {st['apple_summary_title']}. {st['apple_summary_body']}")
+            lines.append(f"💡 **Gợi ý:** {_friendly_proposal_text(st)}")
+            links = _extract_stack_links(st, max_links=2)
+            if links:
+                link_md = " · ".join(
+                    f"[{lnk['title']} ({lnk['source_label']})]({lnk['url']})" for lnk in links
+                )
+                lines.append(f"🔗 **Đọc bài gốc:** {link_md}")
+            lines.append("")
+
+        lines.append("_Thông tin tham khảo tự động từ hệ thống BM02 — bạn nên xem thêm bài gốc trước khi quyết định._")
         return title, "\n".join(lines).strip()
+
+    @classmethod
+    def format_telegram_payload(cls, digest: Dict[str, Any]) -> Dict[str, Any]:
+        as_of = html.escape(str(digest.get("as_of", "")))
+        total = int(digest.get("total_notifications", 0))
+        regime = digest.get("regime") or {}
+        reg_key = str(regime.get("name", "SIDEWAYS"))
+        reg_vi = html.escape(REGIME_FRIENDLY_VI.get(reg_key, reg_key))
+        cap_pct = _safe_float(regime.get("adjusted_max_exposure_pct"), 50.0)
+        vni = regime.get("vni_close")
+        vni_txt = f" · VN-Index {float(vni):,.1f}" if vni is not None else ""
+
+        lines: List[str] = [
+            f"✨ <b>CafeF AI Digest ({as_of}) · {total} tin mới</b>",
+            f"{_friendly_greeting()}! Mình đã gom gọn tin mới nhất cho bạn:",
+            f"📊 <b>{reg_vi}</b>{vni_txt} (Trần cổ phiếu: <b>{cap_pct:.0f}%</b>)",
+        ]
+        exec_hl = str(digest.get("executive_headline", "")).strip()
+        if exec_hl:
+            lines.append(f"<i>{html.escape(exec_hl)}</i>")
+        lines.append("")
+
+        prio_icon = {"HIGH": "🔴", "MEDIUM": "🟡", "LOW": "🟢"}
+        for st in (digest.get("stacks") or [])[:4]:
+            ic = prio_icon.get(str(st.get("priority", "LOW")), "•")
+            close_vnd = _safe_float(st.get("close_vnd"))
+            ret_1d = st.get("ret_1d")
+            price_txt = ""
+            if close_vnd > 0:
+                price_txt = f" · {close_vnd:,.0f}đ"
+                if ret_1d is not None:
+                    price_txt += f" ({_safe_float(ret_1d) * 100:+.1f}%)"
+            lines.append(f"{ic} <b>{html.escape(str(st['ticker']))}</b>{html.escape(price_txt)} <i>(gom {int(st['n_notifications'])} tin)</i>")
+            lines.append(f"📌 <b>Ý chính:</b> {html.escape(str(st['apple_summary_title']))}. {html.escape(str(st['apple_summary_body']))}")
+            lines.append(f"💡 <b>Gợi ý:</b> {html.escape(_friendly_proposal_text(st))}")
+            links = _extract_stack_links(st, max_links=2)
+            if links:
+                link_html = " | ".join(
+                    f'<a href="{html.escape(lnk["url"], quote=True)}">{html.escape(lnk["title"])} ({html.escape(lnk["source_label"])})</a>'
+                    for lnk in links
+                )
+                lines.append(f"🔗 <b>Đọc bài gốc:</b> {link_html}")
+            lines.append("")
+
+        lines.append("<i>Thông tin tham khảo tự động từ hệ thống BM02 — bạn nên xem thêm bài gốc trước khi quyết định.</i>")
+
+        top_links = cls._collect_top_links(digest, max_total=3)
+        payload: Dict[str, Any] = {
+            "text": "\n".join(lines).strip(),
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        if top_links:
+            payload["reply_markup"] = {
+                "inline_keyboard": [
+                    [{"text": f"📰 Đọc tin {lnk['ticker']}: {_truncate_words(lnk['title'], 5)}", "url": lnk["url"]}]
+                    for lnk in top_links
+                ]
+            }
+        return payload
+
+    def preview_digest(self, digest: Dict[str, Any]) -> Dict[str, Any]:
+        """Return the exact user-friendly message & clickable article links before pushing."""
+        title, body = self.format_mobile_message(digest)
+        return {
+            "digest_id": digest.get("digest_id", ""),
+            "title": title,
+            "body": body,
+            "top_links": self._collect_top_links(digest, max_total=6),
+            "mode_used": digest.get("mode_used", "rule"),
+            "tokens_used": digest.get("tokens_used", 0),
+        }
 
     def send_digest(
         self,
@@ -839,22 +1018,30 @@ class MobilePushDispatcher:
             }
 
         title, body = self.format_mobile_message(digest)
+        top_links = self._collect_top_links(digest, max_total=3)
         channels: Dict[str, Dict[str, Any]] = {}
         any_ok = False
 
         if has_ntfy:
             ntfy_url = f"{cfg['ntfy_server'].rstrip('/')}/{cfg['ntfy_topic']}"
             high_prio = int(digest.get("high_priority_count", 0)) > 0
+            ntfy_headers: Dict[str, str] = {
+                "Title": title.encode("ascii", errors="ignore").decode("ascii") or "CafeF AI Digest",
+                "Priority": "high" if high_prio else "default",
+                "Tags": "chart_with_upwards_trend,bank",
+                "Markdown": "yes",
+                "Content-Type": "text/plain; charset=utf-8",
+            }
+            if top_links:
+                ntfy_headers["Click"] = top_links[0]["url"]
+                ntfy_headers["Actions"] = "; ".join(
+                    f"view, Doc tin {lnk['ticker']}, {lnk['url']}" for lnk in top_links
+                )
             try:
                 res = requests.post(
                     ntfy_url,
                     data=body.encode("utf-8"),
-                    headers={
-                        "Title": title.encode("ascii", errors="ignore").decode("ascii") or "CafeF AI Digest",
-                        "Priority": "high" if high_prio else "default",
-                        "Tags": "chart_with_upwards_trend,bank",
-                        "Content-Type": "text/plain; charset=utf-8",
-                    },
+                    headers=ntfy_headers,
                     timeout=timeout,
                 )
                 ok = 200 <= res.status_code < 300
@@ -865,14 +1052,12 @@ class MobilePushDispatcher:
 
         if has_tg:
             tg_url = f"https://api.telegram.org/bot{cfg['telegram_bot_token']}/sendMessage"
+            tg_payload = self.format_telegram_payload(digest)
+            tg_payload["chat_id"] = cfg["telegram_chat_id"]
             try:
                 res = requests.post(
                     tg_url,
-                    json={
-                        "chat_id": cfg["telegram_chat_id"],
-                        "text": f"✨ {title}\n\n{body}",
-                        "disable_web_page_preview": True,
-                    },
+                    json=tg_payload,
                     timeout=timeout,
                 )
                 ok = 200 <= res.status_code < 300
@@ -895,9 +1080,10 @@ class MobilePushDispatcher:
             "ok": any_ok,
             "skipped": False,
             "digest_id": digest_id,
+            "top_links": top_links,
             "channels": channels,
             "message": (
-                "Đã gửi bản tóm tắt CafeF AI Digest về điện thoại."
+                "Đã gửi bản tóm tắt thân thiện kèm link bài viết về điện thoại."
                 if any_ok
                 else "Gửi thông báo về điện thoại thất bại — kiểm tra cấu hình kênh ntfy/Telegram."
             ),

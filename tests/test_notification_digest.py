@@ -206,13 +206,39 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
         assert res1["skipped"] is False
         assert res1["channels"]["ntfy"]["ok"] is True
         assert res1["channels"]["telegram"]["ok"] is True
+        assert len(res1["top_links"]) >= 1
         assert m_post.call_count == 2
+
+        # Inspect ntfy call (friendly Markdown + Click + Actions URL buttons)
+        ntfy_call = m_post.call_args_list[0]
+        ntfy_headers = ntfy_call.kwargs["headers"]
+        ntfy_body = ntfy_call.kwargs["data"].decode("utf-8")
+        assert ntfy_headers.get("Markdown") == "yes"
+        assert ntfy_headers.get("Click", "").startswith("https://cafef.vn/")
+        assert "view, Doc tin MBB," in ntfy_headers.get("Actions", "")
+        assert "Thị trường đi ngang tích lũy" in ntfy_body
+        assert "Đọc bài gốc:" in ntfy_body
+        assert "https://cafef.vn/mbb-lai-vuot-ke-hoach.chn" in ntfy_body
+
+        # Inspect Telegram call (HTML formatting + clickable links + inline URL buttons)
+        tg_call = m_post.call_args_list[1]
+        tg_json = tg_call.kwargs["json"]
+        assert tg_json.get("parse_mode") == "HTML"
+        assert '<a href="https://cafef.vn/mbb-lai-vuot-ke-hoach.chn">' in tg_json.get("text", "")
+        kb = tg_json.get("reply_markup", {}).get("inline_keyboard", [])
+        assert len(kb) >= 1 and kb[0][0]["url"].startswith("https://cafef.vn/")
 
         # Duplicate digest_id skipped when force=False
         res2 = disp.send_digest(digest, force=False)
         assert res2["skipped"] is True
         assert res2["reason"] == "duplicate_digest"
         assert m_post.call_count == 2
+
+    # Preview returns friendly title, body, and top_links
+    pv = disp.preview_digest(digest)
+    assert "CafeF AI Digest" in pv["title"]
+    assert "https://cafef.vn/" in pv["body"]
+    assert len(pv["top_links"]) >= 1
 
 
 def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
@@ -258,6 +284,12 @@ def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
         r_cfg = requests.get(f"{base}/api/push/config")
         assert r_cfg.status_code == 200
         assert "telegram_configured" in r_cfg.json()
+
+        r_pv = requests.get(f"{base}/api/push/preview?days=3&mode=rule")
+        assert r_pv.status_code == 200
+        pv_data = r_pv.json()
+        assert "title" in pv_data and "body" in pv_data and "top_links" in pv_data
+        assert "Đọc bài gốc:" in pv_data["body"] or len(pv_data["top_links"]) == 0
 
         r_send = requests.post(f"{base}/api/push/send", json={"days": 3, "mode": "rule", "force": True})
         assert r_send.status_code == 400

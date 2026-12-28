@@ -22,6 +22,8 @@ const els = {
   autoPushCheck: document.getElementById("autoPushCheck"),
   savePushBtn: document.getElementById("savePushBtn"),
   closePushBtn: document.getElementById("closePushBtn"),
+  previewPushBtn: document.getElementById("previewPushBtn"),
+  pushPreviewBox: document.getElementById("pushPreviewBox"),
   sendMobileBtn: document.getElementById("sendMobileBtn"),
 };
 
@@ -185,6 +187,22 @@ function bindEvents() {
   });
 
   els.closePushBtn.addEventListener("click", () => els.pushDrawer.classList.add("hidden"));
+
+  els.previewPushBtn?.addEventListener("click", async () => {
+    if (!els.pushPreviewBox) return;
+    els.pushPreviewBox.classList.remove("hidden");
+    els.pushPreviewBox.textContent = "Đang tạo bản xem trước tin nhắn...";
+    const res = await sendMsg({ type: "PREVIEW_PUSH", days: state.days, mode: state.mode });
+    if (!res.ok) {
+      els.pushPreviewBox.textContent = `Không tải được xem trước: ${res.error}`;
+      return;
+    }
+    const pv = res.data || {};
+    const linksHtml = (pv.top_links || [])
+      .map((l) => `<div>🔗 <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.ticker)}: ${esc(l.title)}</a></div>`)
+      .join("");
+    els.pushPreviewBox.innerHTML = `<strong>${esc(pv.title || "")}</strong>\n${esc(pv.body || "")}${linksHtml ? `\n\n${linksHtml}` : ""}`;
+  });
 
   els.savePushBtn.addEventListener("click", async () => {
     const payload = {

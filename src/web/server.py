@@ -269,6 +269,36 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi đọc cấu hình đẩy thông báo: {exc}"})
             return
 
+        if path == "/api/push/preview":
+            mode = qs.get("mode", ["auto"])[0]
+            days_str = qs.get("days", ["3"])[0]
+            cap = qs.get("capital", ["500000000"])[0]
+            risk = qs.get("risk", ["balanced"])[0]
+            p0_flag = str(qs.get("p0", ["1"])[0]).lower() not in {"0", "false", "no"}
+            provider = qs.get("provider", ["gemini"])[0]
+            model = qs.get("model", ["gemini-3.1-flash-lite"])[0]
+            try:
+                days = int(days_str)
+            except ValueError:
+                days = 3
+            try:
+                self._send_json(
+                    HTTPStatus.OK,
+                    svc.get_push_preview(
+                        window_days=days,
+                        mode=mode,
+                        capital_vnd=cap,
+                        risk_profile=risk,
+                        p0_guard=p0_flag,
+                        provider=provider,
+                        model=model,
+                    ),
+                )
+            except Exception as exc:
+                logger.error(f"/api/push/preview error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi xem trước tin nhắn ĐT: {exc}"})
+            return
+
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Route not found: {path}"})
 
     def do_POST(self) -> None:
