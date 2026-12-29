@@ -19,7 +19,14 @@ from src.experiments.baselines import TECH_FEATURE_COLS, _build_model_registry, 
 from src.features.labels import build_forward_labels
 from src.live.data_updater import DEFAULT_BANK_TICKERS, sync_all_live_data
 from src.llm.client import LLMClient, LLMQuotaExhaustedError
+from src.models.ensemble_3class import (
+    CalibratedEnsemble3Class,
+    build_multimodal_feature_panel,
+    classify_conviction_tier,
+    walk_forward_predict,
+)
 from src.regime.detector import detect_market_regimes
+from src.reporting.bm02_alignment import _score_3class
 from src.reporting.llm_audit import REF_INPUT_USD_PER_1M, REF_OUTPUT_USD_PER_1M, VND_PER_USD
 from src.utils.config import load_config
 from src.utils.logger import setup_logger
@@ -98,8 +105,13 @@ def _format_live_rationale_vi(snap: MultiAgentSnapshot, rsi_val: float, mom5_pct
     return f"Quan sát nắm giữ cân bằng (Judge {js:+.3f}): {detail}."
 
 
-def _score_latest_day_with_ml(tech_df: pd.DataFrame, horizon_h: int = 5) -> pd.DataFrame:
-    """Train ML_Logistic & ML_MLP strictly on matured historical labels and score `latest_date`."""
+def _score_latest_day_with_ml(
+    tech_df: pd.DataFrame,
+    fundamental_df: Optional[pd.DataFrame] = None,
+    news_df: Optional[pd.DataFrame] = None,
+    horizon_h: int = 5,
+) -> pd.DataFrame:
+    """Train legacy ML baselines and Multi-Modal 3-Class Ensemble strictly on matured labels."""
     feat = prepare_track_a_features(tech_df)
     panel = build_forward_labels(feat, horizon_h=horizon_h)
     panel["date"] = pd.to_datetime(panel["date"]).dt.normalize()
@@ -129,7 +141,170 @@ def _score_latest_day_with_ml(tech_df: pd.DataFrame, horizon_h: int = 5) -> pd.D
         else:
             latest_panel[f"pred_{m_name}"] = 0.0
 
+    # Multi-Modal 3-Class Calibrated Ensemble (`DOWN / SIDEWAYS / UP`, ±1% band)
+    try:
+        mm_panel = build_multimodal_feature_panel(
+            tech_df,
+            fundamental_df=fundamental_df,
+            news_df=news_df,
+            horizon_h=horizon_h,
+            band=0.01,
+        )
+        mm_avail = pd.to_datetime(mm_panel["label_available_date"], errors="coerce").dt.normalize()
+        mm_matured = mm_panel[
+            mm_avail.notna() & (mm_avail <= latest_date) & mm_panel["fwd_ret_exec_5d"].notna()
+        ].copy()
+        mm_latest = mm_panel[mm_panel["date"] == latest_date].sort_values("ticker").copy()
+        ens = CalibratedEnsemble3Class(decay=0.25, seed=42)
+        ens.fit(mm_matured, ref_date=latest_date)
+        ens_pred = ens.predict_proba_df(mm_latest)
+        ens_pred["ticker"] = mm_latest["ticker"].to_numpy()
+        drop_old = [
+            c
+            for c in ("prob_down", "prob_sideways", "prob_up", "pred_ML_Ensemble3C", "pred_3c_label")
+            if c in latest_panel.columns
+        ]
+        if drop_old:
+            latest_panel = latest_panel.drop(columns=drop_old)
+        latest_panel = latest_panel.merge(ens_pred, on="ticker", how="left")
+    except Exception as exc:
+        logger.warning(f"3-class ensemble scoring fallback to uniform priors: {exc}")
+        latest_panel["prob_down"] = 1.0 / 3.0
+        latest_panel["prob_sideways"] = 1.0 / 3.0
+        latest_panel["prob_up"] = 1.0 / 3.0
+        latest_panel["pred_ML_Ensemble3C"] = 0.0
+        latest_panel["pred_3c_label"] = "SIDEWAYS"
+
     return latest_panel
+
+
+def compute_rolling_live_self_eval(
+    tech_df: pd.DataFrame,
+    fundamental_df: Optional[pd.DataFrame] = None,
+    news_df: Optional[pd.DataFrame] = None,
+    cache_path: Optional[Path] = None,
+    audit_csv_path: Optional[Path] = None,
+    lookback_sessions: int = 90,
+    horizon_h: int = 5,
+) -> Dict[str, Any]:
+    """Compute (or return cached) rolling OOS self-evaluation + frozen benchmark table."""
+    schema_version = 2
+    latest_date = (
+        pd.to_datetime(tech_df["date"]).max().strftime("%Y-%m-%d")
+        if (tech_df is not None and not tech_df.empty)
+        else ""
+    )
+
+    oos_benchmark: List[Dict[str, Any]] = []
+    aud_path = Path(audit_csv_path) if audit_csv_path else (TABLES_DIR / "accuracy_post_fix_audit.csv")
+    if aud_path.is_file():
+        try:
+            adf = pd.read_csv(aud_path)
+            oos_benchmark = json.loads(adf.to_json(orient="records"))
+        except Exception as exc:
+            logger.warning(f"Could not read OOS audit CSV {aud_path}: {exc}")
+
+    c_path = Path(cache_path) if cache_path else None
+    if c_path is not None and c_path.is_file() and latest_date:
+        try:
+            cached = json.loads(c_path.read_text(encoding="utf-8"))
+            if cached.get("schema_version") == schema_version and cached.get("as_of") == latest_date:
+                cached["oos_benchmark"] = oos_benchmark
+                return cached
+        except Exception:
+            pass
+
+    rolling_live: Dict[str, Any] = {
+        "lookback_sessions": int(lookback_sessions),
+        "n_samples": 0,
+        "date_from": "",
+        "date_to": "",
+        "accuracy_3class": None,
+        "macro_f1": None,
+        "buy_hit_rate": None,
+        "sell_hit_rate": None,
+        "mean_rank_ic": None,
+        "hc_buy_hit_rate": None,
+        "hc_signals": 0,
+    }
+    try:
+        from scipy.stats import spearmanr
+
+        mm_panel = build_multimodal_feature_panel(
+            tech_df,
+            fundamental_df=fundamental_df,
+            news_df=news_df,
+            horizon_h=horizon_h,
+            band=0.01,
+        )
+        matured = mm_panel[mm_panel["fwd_ret_exec_5d"].notna() & mm_panel["label_available_date"].notna()].copy()
+        mat_dates = sorted(matured["date"].unique())
+        recent_dates = mat_dates[-max(15, int(lookback_sessions)):]
+        eval_grid = recent_dates[::5]
+        if len(eval_grid) >= 2:
+            preds = walk_forward_predict(
+                mm_panel,
+                eval_dates=eval_grid,
+                refit_every_days=90,
+                decay=0.25,
+                seed=42,
+            )
+            if not preds.empty:
+                sc = _score_3class(preds["y_true_3c"], preds["pred_3c_label"])
+                ret = pd.to_numeric(preds["fwd_ret_exec_5d"], errors="coerce")
+                up_m = (preds["pred_3c_label"] == "UP") & ret.notna()
+                dn_m = (preds["pred_3c_label"] == "DOWN") & ret.notna()
+                buy_hit = round(float((ret[up_m] > 0).mean()), 4) if up_m.any() else None
+                sell_hit = round(float((ret[dn_m] < 0).mean()), 4) if dn_m.any() else None
+
+                tiers = [
+                    classify_conviction_tier(pu, ps, pdn, veto_severity="NONE")[0]
+                    for pu, ps, pdn in zip(preds["prob_up"], preds["prob_sideways"], preds["prob_down"])
+                ]
+                preds["_tier"] = tiers
+                hc_up = (preds["_tier"] == "HIGH") & up_m
+                hc_buy = round(float((ret[hc_up] > 0).mean()), 4) if hc_up.any() else None
+
+                ics: List[float] = []
+                for _, grp in preds.groupby("date"):
+                    s = pd.to_numeric(grp["pred_ML_Ensemble3C"], errors="coerce")
+                    y = pd.to_numeric(grp["fwd_ret_exec_5d"], errors="coerce")
+                    ok = s.notna() & y.notna()
+                    if ok.sum() >= 5 and s[ok].nunique() > 1 and y[ok].nunique() > 1:
+                        rho, _ = spearmanr(s[ok], y[ok])
+                        if np.isfinite(rho):
+                            ics.append(float(rho))
+
+                rolling_live = {
+                    "lookback_sessions": int(lookback_sessions),
+                    "n_samples": int(sc["n_samples"]),
+                    "date_from": pd.to_datetime(preds["date"].min()).strftime("%Y-%m-%d"),
+                    "date_to": pd.to_datetime(preds["date"].max()).strftime("%Y-%m-%d"),
+                    "accuracy_3class": sc["accuracy_3class"],
+                    "macro_f1": sc["macro_f1"],
+                    "buy_hit_rate": buy_hit,
+                    "sell_hit_rate": sell_hit,
+                    "mean_rank_ic": round(float(np.mean(ics)), 4) if ics else None,
+                    "hc_buy_hit_rate": hc_buy,
+                    "hc_signals": int((preds["_tier"] == "HIGH").sum()),
+                }
+    except Exception as exc:
+        logger.warning(f"Rolling live self-eval failed gracefully: {exc}")
+
+    payload = {
+        "schema_version": schema_version,
+        "as_of": latest_date,
+        "computed_at": pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").isoformat(),
+        "rolling_live": rolling_live,
+        "oos_benchmark": oos_benchmark,
+    }
+    if c_path is not None and latest_date:
+        try:
+            c_path.parent.mkdir(parents=True, exist_ok=True)
+            c_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as exc:
+            logger.warning(f"Could not cache live model eval to {c_path}: {exc}")
+    return payload
 
 
 def _load_self_learning_state(bot: SelfLearningHOSEBot, mem_path: Path) -> None:
@@ -512,7 +687,14 @@ def run_live_bot_cycle(
             "fundamentals": {},
         }
 
-    latest_panel = _score_latest_day_with_ml(tech_df)
+    latest_panel = _score_latest_day_with_ml(tech_df, fundamental_df=fund_df, news_df=news_df)
+    model_eval = compute_rolling_live_self_eval(
+        tech_df,
+        fundamental_df=fund_df,
+        news_df=news_df,
+        cache_path=o_dir / "live_model_eval.json",
+        audit_csv_path=TABLES_DIR / "accuracy_post_fix_audit.csv",
+    )
     client: Optional[LLMClient] = None
     if mode == "llm_compact":
         client = llm_client or LLMClient(
@@ -565,6 +747,7 @@ def run_live_bot_cycle(
         "snapshots": snaps,
         "token_usage": token_usage,
         "portfolio": port_info,
+        "model_eval": model_eval,
         "paths": paths,
     }
 

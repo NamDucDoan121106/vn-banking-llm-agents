@@ -165,6 +165,14 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/api/model-eval":
+            try:
+                self._send_json(HTTPStatus.OK, svc.get_model_eval())
+            except Exception as exc:
+                logger.error(f"/api/model-eval error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải đánh giá mô hình: {exc}"})
+            return
+
         if path == "/api/state":
             try:
                 cap = qs.get("capital", ["500000000"])[0]

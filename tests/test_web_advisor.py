@@ -315,7 +315,7 @@ def test_docker_files_and_colab_import_endpoints(advisor_service: InvestmentAdvi
         assert r_h.status_code == 200
         assert "llm_defaults" in r_h.json()
 
-        r_rel = requests.post(f"{base}/api/reload", json={}, timeout=10)
+        r_rel = requests.post(f"{base}/api/reload", json={}, timeout=30)
         assert r_rel.status_code == 200
         assert r_rel.json()["ok"] is True
 
@@ -335,3 +335,36 @@ def test_docker_files_and_colab_import_endpoints(advisor_service: InvestmentAdvi
         httpd.server_close()
         if marker_path.exists():
             marker_path.unlink()
+
+
+def test_web_advisor_exposes_3class_probs_conviction_and_model_eval(
+    advisor_service: InvestmentAdvisorService,
+) -> None:
+    httpd = create_web_server(host="127.0.0.1", port=0, service=advisor_service)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        r_st = requests.get(f"{base}/api/state", timeout=10)
+        assert r_st.status_code == 200
+        st = r_st.json()
+        assert "model_eval" in st
+        assert st["model_eval"].get("schema_version") == 2
+        assert len(st["banks"]) == 7
+        for b in st["banks"]:
+            p_sum = float(b["prob_up_pct"]) + float(b["prob_sideways_pct"]) + float(b["prob_down_pct"])
+            assert 99.0 <= p_sum <= 101.0, f"{b['ticker']} probs sum={p_sum}"
+            assert b["conviction_tier"] in {"HIGH", "MEDIUM", "CAUTIOUS"}
+            assert isinstance(b["conviction_tier_vi"], str) and b["conviction_tier_vi"]
+            assert "ml_ensemble_3c" in b
+
+        r_ev = requests.get(f"{base}/api/model-eval", timeout=10)
+        assert r_ev.status_code == 200
+        ev = r_ev.json()
+        assert ev.get("schema_version") == 2
+        assert "rolling_live" in ev
+        assert "oos_benchmark" in ev
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

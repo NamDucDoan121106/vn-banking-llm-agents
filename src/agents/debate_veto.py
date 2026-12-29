@@ -385,7 +385,24 @@ class DebateJudgeAgent:
         self._base_judge = JudgeAgent(mode="rule")
 
     @staticmethod
-    def _derive_action(score: float, regime_name: str) -> ActionLabel:
+    def _derive_action(
+        score: float,
+        regime_name: str,
+        ml_3c_probs: Optional[Dict[str, float]] = None,
+    ) -> ActionLabel:
+        if ml_3c_probs is not None:
+            pu = float(ml_3c_probs.get("UP", 0.0))
+            ps = float(ml_3c_probs.get("SIDEWAYS", 0.0))
+            pdn = float(ml_3c_probs.get("DOWN", 0.0))
+            if ps >= max(pu, pdn) + 0.03 and abs(score) < 0.25:
+                return "HOLD"
+            if (score >= 0.05 and regime_name != "BEAR_STRESS") or (
+                score >= 0.12 and regime_name == "BEAR_STRESS"
+            ):
+                return "BUY"
+            if score <= -0.05 or (regime_name == "BEAR_STRESS" and score < -0.01):
+                return "REDUCE"
+            return "HOLD"
         if score >= 0.08 and regime_name != "BEAR_STRESS":
             return "BUY"
         if score >= 0.15 and regime_name == "BEAR_STRESS":
@@ -403,6 +420,7 @@ class DebateJudgeAgent:
         ml_prior_score: Optional[float],
         bull_arg: DebateArgument,
         bear_arg: DebateArgument,
+        ml_3c_probs: Optional[Dict[str, float]] = None,
     ) -> JudgeDecision:
         base = self._base_judge.evaluate(
             technical=technical,
@@ -410,11 +428,17 @@ class DebateJudgeAgent:
             news=news,
             regime=regime,
             ml_prior_score=ml_prior_score,
+            ml_3c_probs=ml_3c_probs,
         )
         spread = float(bull_arg.conviction - bear_arg.conviction)
         debate_adj = float(np.clip(0.18 * spread, -0.18, 0.18))
         target_score = _clip_signed(base.target_score + debate_adj)
-        action = self._derive_action(target_score, regime.regime)
+        eff_probs = (
+            {"UP": base.prob_up, "SIDEWAYS": base.prob_sideways, "DOWN": base.prob_down}
+            if (base.prob_up is not None and base.prob_sideways is not None and base.prob_down is not None)
+            else None
+        )
+        action = self._derive_action(target_score, regime.regime, ml_3c_probs=eff_probs)
         conv = float(np.clip(abs(target_score) * 1.25 + (0.05 if abs(spread) >= 0.25 else 0.0), 0.10, 0.95))
 
         flags = list(base.risk_flags)
@@ -432,7 +456,11 @@ class DebateJudgeAgent:
             action=action,
             conviction=conv,
             target_score=target_score,
-            ml_prior_score=ml_prior_score,
+            ml_prior_score=base.ml_prior_score,
+            prob_up=base.prob_up,
+            prob_sideways=base.prob_sideways,
+            prob_down=base.prob_down,
+            conviction_tier=base.conviction_tier,
             rationale=rationale,
             risk_flags=flags,
         )
@@ -753,6 +781,7 @@ class DebateVetoOrchestrator:
         fund_by_t: Dict[str, FundamentalSignal] = {}
         news_by_t: Dict[str, NewsSentimentSignal] = {}
         prior_by_t: Dict[str, Optional[float]] = {}
+        probs_by_t: Dict[str, Optional[Dict[str, float]]] = {}
         rows_payload: List[Dict[str, Any]] = []
 
         for idx_r, row in enumerate(sorted_rows, start=1):
@@ -774,6 +803,19 @@ class DebateVetoOrchestrator:
                 else None
             )
             prior_by_t[t] = ml_val
+            if (
+                {"prob_up", "prob_sideways", "prob_down"}.issubset(row.index)
+                and pd.notna(row["prob_up"])
+                and pd.notna(row["prob_sideways"])
+                and pd.notna(row["prob_down"])
+            ):
+                probs_by_t[t] = {
+                    "UP": float(row["prob_up"]),
+                    "SIDEWAYS": float(row["prob_sideways"]),
+                    "DOWN": float(row["prob_down"]),
+                }
+            else:
+                probs_by_t[t] = None
             ml_scaled = float(np.tanh(ml_val / 0.12)) if ml_val is not None else None
             has_fund = f_sig.pit_status == "VERIFIED_PIT" and f_sig.confidence > 0
 
@@ -927,6 +969,7 @@ class DebateVetoOrchestrator:
                     flags.append("DEBATE_HIGH_DISAGREEMENT")
                 if base_regime.regime in {"BEAR_STRESS", "BULL_VOLATILE"}:
                     flags.append(f"REGIME_{base_regime.regime}")
+                p3 = probs_by_t.get(t)
                 prelim_by_t[t] = JudgeDecision(
                     ticker=t,
                     as_of=as_of_str,
@@ -934,6 +977,9 @@ class DebateVetoOrchestrator:
                     conviction=float(j_item.c),
                     target_score=float(j_item.js),
                     ml_prior_score=prior_by_t[t],
+                    prob_up=round(p3["UP"], 4) if p3 else None,
+                    prob_sideways=round(p3["SIDEWAYS"], 4) if p3 else None,
+                    prob_down=round(p3["DOWN"], 4) if p3 else None,
                     rationale=rat,
                     risk_flags=flags,
                 )
@@ -946,6 +992,7 @@ class DebateVetoOrchestrator:
                     ml_prior_score=prior_by_t[t],
                     bull_arg=final_bull,
                     bear_arg=final_bear,
+                    ml_3c_probs=probs_by_t.get(t),
                 )
 
         # Risk & Compliance Veto Gate
@@ -1046,10 +1093,29 @@ class DebateVetoOrchestrator:
                 if self.anonymize_tickers:
                     final_rat = _mask_real_tickers(final_rat)
 
+            eff_tier = p_dec.conviction_tier
+            if (
+                p_dec.prob_up is not None
+                and p_dec.prob_sideways is not None
+                and p_dec.prob_down is not None
+            ):
+                from src.models.ensemble_3class import classify_conviction_tier
+
+                tier_code, _ = classify_conviction_tier(
+                    p_dec.prob_up,
+                    p_dec.prob_sideways,
+                    p_dec.prob_down,
+                    veto_severity=v_dec.severity,
+                )
+                eff_tier = tier_code  # type: ignore[assignment]
+            elif v_dec.severity == "HARD_VETO":
+                eff_tier = "CAUTIOUS"
+
             final_judge = p_dec.model_copy(
                 update={
                     "action": v_dec.final_action,
                     "target_score": v_dec.final_score,
+                    "conviction_tier": eff_tier,
                     "rationale": final_rat,
                     "risk_flags": merged_flags,
                 }

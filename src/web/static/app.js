@@ -122,6 +122,11 @@ const els = {
   detailPriceStrip: document.getElementById("detailPriceStrip"),
   detailAgentTitle: document.getElementById("detailAgentTitle"),
   detailActionBadge: document.getElementById("detailActionBadge"),
+  detailConvictionPill: document.getElementById("detailConvictionPill"),
+  detailProbBar: document.getElementById("detailProbBar"),
+  modelEvalAsOf: document.getElementById("modelEvalAsOf"),
+  rollingEvalStrip: document.getElementById("rollingEvalStrip"),
+  oosEvalTableBody: document.getElementById("oosEvalTableBody"),
   askBankAiBtn: document.getElementById("askBankAiBtn"),
   detailProposalBox: document.getElementById("detailProposalBox"),
   agentBars: document.getElementById("agentBars"),
@@ -244,6 +249,72 @@ function vetoChip(dv) {
     return `<span class="veto-chip veto-chip-soft" title="Hệ số tỷ trọng sau kiểm soát rủi ro: ${mult.toFixed(2)}x">Hạ tỷ trọng (${mult.toFixed(2)}x)</span>`;
   }
   return "";
+}
+
+function convictionPill(tier, label) {
+  const key = tier === "HIGH" || tier === "CAUTIOUS" ? tier : "MEDIUM";
+  const text = label || (key === "HIGH" ? "Độ tin cậy cao" : (key === "CAUTIOUS" ? "Thận trọng" : "Trung bình"));
+  return `<span class="conv-pill conv-pill-${key}">${esc(text)}</span>`;
+}
+
+function renderModelEval(modelEval) {
+  if (!els.rollingEvalStrip || !els.oosEvalTableBody) return;
+  const ev = modelEval || {};
+  const roll = ev.rolling_live || {};
+  const bench = Array.isArray(ev.oos_benchmark) ? ev.oos_benchmark : [];
+
+  if (els.modelEvalAsOf) {
+    els.modelEvalAsOf.textContent = ev.as_of ? `Cập nhật: ${ev.as_of}` : "Chưa có";
+  }
+
+  const fmtRatioPct = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "—" : `${(Number(v) * 100).toFixed(1)}%`);
+  const fmtIc = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(4)}`);
+
+  const kpis = [
+    { label: `Trượt ${roll.lookback_sessions || 90} phiên (Accuracy 3 lớp)`, val: fmtRatioPct(roll.accuracy_3class), sub: `${roll.n_samples || 0} mẫu (${roll.date_from || "—"} → ${roll.date_to || "—"})` },
+    { label: "Macro-F1 trượt", val: roll.macro_f1 !== null && roll.macro_f1 !== undefined ? Number(roll.macro_f1).toFixed(3) : "—", sub: "Cân bằng 3 lớp Tăng/Ngang/Giảm" },
+    { label: "Tỷ lệ trúng Mua / Bán", val: `${fmtRatioPct(roll.buy_hit_rate)} / ${fmtRatioPct(roll.sell_hit_rate)}`, sub: `HC Mua: ${fmtRatioPct(roll.hc_buy_hit_rate)} (${roll.hc_signals || 0} tín hiệu)` },
+    { label: "RankIC trượt (Xếp hạng chéo)", val: fmtIc(roll.mean_rank_ic), sub: "Spearman (cao hơn = chọn mã tốt hơn)" },
+  ];
+  els.rollingEvalStrip.innerHTML = kpis.map((k) => `
+    <div class="eval-kpi">
+      <span>${esc(k.label)}</span>
+      <strong>${esc(k.val)}</strong>
+      <small>${esc(k.sub)}</small>
+    </div>
+  `).join("");
+
+  if (!bench.length) {
+    els.oosEvalTableBody.innerHTML = `<tr><td colspan="9" class="empty-cell">Chưa có bảng kiểm định Out-of-Sample.</td></tr>`;
+    return;
+  }
+
+  const modelLabels = {
+    ML_Logistic: "ML_Logistic (cũ)",
+    ML_MLP: "ML_MLP (cũ)",
+    ML_Ensemble3C_AllFeat: "Ensemble 3C (mới)",
+    M5_PostFix_Rule: "M5 Rule (cũ)",
+    M7_DebateR2_Veto_PostFix: "M7 Debate+Veto (cũ)",
+    M8_Ensemble3C_DebateR2_Veto: "M8 Ensemble3C+Debate (mới)",
+  };
+  els.oosEvalTableBody.innerHTML = bench.map((r) => {
+    const isNew = r.model === "ML_Ensemble3C_AllFeat" || r.model === "M8_Ensemble3C_DebateR2_Veto";
+    const icVal = r.mean_rank_ic;
+    const icCls = icVal !== null && icVal !== undefined && Number(icVal) > 0 ? "pos" : (icVal !== null && icVal !== undefined && Number(icVal) < 0 ? "neg" : "neu");
+    return `
+      <tr class="${isNew ? "eval-row-new" : ""}">
+        <td class="mono">${esc(r.window)}</td>
+        <td><strong>${esc(modelLabels[r.model] || r.model)}</strong></td>
+        <td class="num">${esc(r.n_samples)}</td>
+        <td class="num"><strong>${fmtRatioPct(r.accuracy_3class)}</strong></td>
+        <td class="num">${r.macro_f1 !== null && r.macro_f1 !== undefined ? Number(r.macro_f1).toFixed(3) : "—"}</td>
+        <td class="num">${fmtRatioPct(r.buy_hit_rate)}</td>
+        <td class="num">${fmtRatioPct(r.sell_hit_rate)}</td>
+        <td class="num">${fmtRatioPct(r.hc_buy_hit_rate)}</td>
+        <td class="num ${icCls}">${fmtIc(icVal)}</td>
+      </tr>
+    `;
+  }).join("");
 }
 
 function getLlmConfig() {
@@ -554,7 +625,7 @@ function renderBanksTable(d) {
         <td class="num ${m5Cls}">${fmtPct(b.momentum_5d, 2, true)}</td>
         <td class="num">${b.rsi_14 !== null ? Number(b.rsi_14).toFixed(1) : "N/A"}</td>
         <td class="num ${jCls}"><strong>${Number(b.judge_score).toFixed(3)}</strong></td>
-        <td>${actionBadge(b.action)}${vetoChip(b.debate_veto)}</td>
+        <td>${actionBadge(b.action)}${vetoChip(b.debate_veto)}${convictionPill(b.conviction_tier, b.conviction_tier_vi)}</td>
         <td class="num"><span class="mini-w-bar"><span class="mini-w-fill" style="width:${barW.toFixed(0)}%"></span></span><strong>${wPct.toFixed(1)}%</strong></td>
         <td class="num">${Number(b.target_shares).toLocaleString("en-US")}</td>
         <td class="num">${fmtVnd(b.est_order_vnd)}</td>
@@ -994,6 +1065,30 @@ function renderAgentDetails(bank, detail) {
   els.detailPriceBadge.textContent = `${fmtVnd(bank.close_vnd)} · RSI14 ${bank.rsi_14 !== null ? Number(bank.rsi_14).toFixed(1) : "N/A"}`;
   els.detailAgentTitle.textContent = `Phân tích chi tiết: ${labelTitle}`;
   els.detailActionBadge.innerHTML = `${actionBadge(bank.action)}${vetoChip(bank.debate_veto)}`;
+  if (els.detailConvictionPill) {
+    els.detailConvictionPill.innerHTML = convictionPill(bank.conviction_tier, bank.conviction_tier_vi);
+  }
+  if (els.detailProbBar) {
+    const pu = Math.max(0, Number(bank.prob_up_pct ?? 33.3));
+    const ps = Math.max(0, Number(bank.prob_sideways_pct ?? 33.3));
+    const pd = Math.max(0, Number(bank.prob_down_pct ?? 33.4));
+    els.detailProbBar.innerHTML = `
+      <div class="prob-3c-head">
+        <span><strong>Xác suất 5 phiên tới</strong> (Tổ hợp 3 lớp)</span>
+        <span class="mono">${esc(bank.conviction_tier_vi || "Trung bình")}</span>
+      </div>
+      <div class="prob-3c-track" role="img" aria-label="Xác suất Tăng ${pu.toFixed(1)}%, Đi ngang ${ps.toFixed(1)}%, Giảm ${pd.toFixed(1)}%">
+        <span class="prob-seg-up" style="width:${pu.toFixed(1)}%"></span>
+        <span class="prob-seg-sw" style="width:${ps.toFixed(1)}%"></span>
+        <span class="prob-seg-dn" style="width:${pd.toFixed(1)}%"></span>
+      </div>
+      <div class="prob-3c-legend mono">
+        <span class="pos">Tăng ${pu.toFixed(1)}%</span>
+        <span class="neu">Đi ngang ${ps.toFixed(1)}%</span>
+        <span class="neg">Giảm ${pd.toFixed(1)}%</span>
+      </div>
+    `;
+  }
 
   renderPriceLevelsStrip(bank);
   renderProposalBox(bank);
@@ -1002,6 +1097,7 @@ function renderAgentDetails(bank, detail) {
     { name: "Xu hướng giá (Kỹ thuật)", score: bank.tech_score },
     { name: "Sức khỏe BCTC", score: bank.fund_score },
     { name: "Tin tức & Sự kiện", score: bank.news_score },
+    { name: "Tổ hợp 3 lớp (Ensemble 3C)", score: bank.ml_ensemble_3c ?? 0 },
     { name: "Mô hình Logistic", score: bank.ml_logistic_prior },
     { name: "Mô hình MLP", score: bank.ml_mlp_prior },
     { name: "Điểm tổng hợp", score: bank.judge_score },
@@ -1146,6 +1242,7 @@ async function loadDashboard() {
     renderBanksTable(data);
     renderTickerQuickRail(data);
     renderBctcAndPlaybook(data);
+    renderModelEval(data.model_eval);
     await loadTickerDetail(state.selectedTicker);
   } catch (err) {
     showToast(`Lỗi tải dữ liệu hệ thống: ${err.message}`, true);
@@ -1552,6 +1649,7 @@ els.syncBtn.addEventListener("click", async () => {
     renderBanksTable(res.state);
     renderTickerQuickRail(res.state);
     renderBctcAndPlaybook(res.state);
+    renderModelEval(res.state?.model_eval);
     await loadTickerDetail(state.selectedTicker);
     await loadNewsFeed();
     await loadDigestPanel();

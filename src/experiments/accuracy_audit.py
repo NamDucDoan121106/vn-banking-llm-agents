@@ -23,6 +23,11 @@ from src.agents.debate_veto import DebateVetoOrchestrator
 from src.agents.orchestrator import MultiAgentOrchestrator
 from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
 from src.live.realtime_bot import _load_frozen_event_priors
+from src.models.ensemble_3class import (
+    build_multimodal_feature_panel,
+    classify_conviction_tier,
+    walk_forward_predict,
+)
 from src.regime.detector import detect_market_regimes
 from src.reporting.bm02_alignment import (
     _label_pred_action_3class,
@@ -31,7 +36,7 @@ from src.reporting.bm02_alignment import (
     _score_3class,
 )
 from src.utils.logger import setup_logger
-from src.utils.paths import RESEARCH_DATA_DIR, TABLES_DIR
+from src.utils.paths import DATA_DIR, RESEARCH_DATA_DIR, TABLES_DIR
 
 logger = setup_logger("accuracy_audit")
 
@@ -71,6 +76,15 @@ def _summarize_model(
 ) -> Dict[str, Any]:
     sc = _score_3class(df["y_true_3c"], df[pred_col])
     buy_hit, sell_hit = _compute_hit_rates(df["fwd_ret_exec_5d"], df[pred_col])
+    hc_buy_hit: Optional[float] = None
+    hc_sell_hit: Optional[float] = None
+    hc_signals = 0
+    if "conviction_tier" in df.columns:
+        hc_df = df[df["conviction_tier"] == "HIGH"]
+        hc_signals = int(len(hc_df))
+        if hc_signals > 0:
+            hc_buy_hit, hc_sell_hit = _compute_hit_rates(hc_df["fwd_ret_exec_5d"], hc_df[pred_col])
+
     n = max(1, int(sc["n_samples"]))
     p_up = round(float((df[pred_col] == "UP").mean()), 4)
     p_sw = round(float((df[pred_col] == "SIDEWAYS").mean()), 4)
@@ -88,6 +102,9 @@ def _summarize_model(
         "binary_up_accuracy": sc["binary_up_accuracy"],
         "buy_hit_rate": buy_hit,
         "sell_hit_rate": sell_hit,
+        "hc_buy_hit_rate": hc_buy_hit,
+        "hc_sell_hit_rate": hc_sell_hit,
+        "hc_signals": hc_signals,
         "pct_pred_up": p_up,
         "pct_pred_sideways": p_sw,
         "pct_pred_down": p_dn,
@@ -134,7 +151,20 @@ def run_post_fix_accuracy_audit(
     merged["y_true_3c"] = _label_true_3class(merged["fwd_ret_exec_5d"], band=0.01)
 
     mkt_cal = pd.DatetimeIndex(sorted(tech_df["date"].unique()))
+    live_fund_path = DATA_DIR / "live" / "live_fundamentals_pit.parquet"
+    if live_fund_path.is_file():
+        ens_fund_df = pd.read_parquet(live_fund_path)
+    else:
+        ens_fund_df, _ = build_track_b_pit_fundamental_tables(market_calendar=mkt_cal)
     fund_df, _ = build_track_b_pit_fundamental_tables(market_calendar=mkt_cal)
+
+    mm_panel = build_multimodal_feature_panel(
+        tech_df,
+        fundamental_df=ens_fund_df,
+        news_df=news_df,
+        horizon_h=5,
+        band=0.01,
+    )
 
     ev_priors = _load_frozen_event_priors(t_dir / "bm02_event_study_integration_ablation.csv")
     m5_orch = MultiAgentOrchestrator(
@@ -175,19 +205,47 @@ def run_post_fix_accuracy_audit(
             tmp["y_pred_3c"] = _label_pred_numeric_3class(tmp[pcol], thr=thr)
             summary_rows.append(_summarize_model(w_name, m_name, tmp, pcol, "y_pred_3c"))
 
-        # 2. M5 Post-Fix Rule + M7 Debate R2 + Risk Veto Post-Fix
+        # 1b. Strict PIT Walk-Forward Multi-Modal 3-Class Ensemble
+        ens_preds = walk_forward_predict(
+            mm_panel,
+            eval_dates=rebal_dates,
+            refit_every_days=45,
+            decay=0.25,
+            seed=42,
+        )
+        ens_preds["conviction_tier"] = [
+            classify_conviction_tier(pu, ps, pdn, veto_severity="NONE")[0]
+            for pu, ps, pdn in zip(ens_preds["prob_up"], ens_preds["prob_sideways"], ens_preds["prob_down"])
+        ]
+        summary_rows.append(
+            _summarize_model(
+                w_name,
+                "ML_Ensemble3C_AllFeat",
+                ens_preds,
+                "pred_ML_Ensemble3C",
+                "pred_3c_label",
+            )
+        )
+
+        # Merge ensemble probabilities onto rebalance grid for M8
+        ens_join = ens_preds[
+            ["date", "ticker", "prob_down", "prob_sideways", "prob_up", "pred_ML_Ensemble3C"]
+        ].copy()
+        grid_m8 = grid_df.drop(
+            columns=[c for c in ("prob_down", "prob_sideways", "prob_up", "pred_ML_Ensemble3C") if c in grid_df.columns]
+        ).merge(ens_join, on=["date", "ticker"], how="left")
+
+        # 2. M5 Post-Fix Rule + M7 Debate R2 + M8 Ensemble3C Debate R2 + Risk Veto
         m5_records: List[Dict[str, Any]] = []
         m7_records: List[Dict[str, Any]] = []
-        m5_ev_hits = 0
-        m5_dissent = 0
-        m5_warns = 0
-        m7_ev_hits = 0
-        m7_dissent = 0
-        m7_veto_viol = 0
-        m7_warns = 0
+        m8_records: List[Dict[str, Any]] = []
+        m5_ev_hits = m5_dissent = m5_warns = 0
+        m7_ev_hits = m7_dissent = m7_veto_viol = m7_warns = 0
+        m8_ev_hits = m8_dissent = m8_veto_viol = m8_warns = 0
 
         for d in rebal_dates:
             day_panel = grid_df[grid_df["date"] == d].copy()
+            day_panel_m8 = grid_m8[grid_m8["date"] == d].copy()
             tgt_map = dict(zip(day_panel["ticker"], day_panel["fwd_ret_exec_5d"]))
             true_map = dict(zip(day_panel["ticker"], day_panel["y_true_3c"]))
 
@@ -240,6 +298,35 @@ def run_post_fix_accuracy_audit(
                     "y_true_3c": true_map.get(tr.ticker),
                 })
 
+            _, traces_m8 = m7_orch.evaluate_day(
+                day_panel=day_panel_m8,
+                fundamental_df=ens_fund_df,
+                news_df=news_df,
+                ml_prior_col="pred_ML_Ensemble3C",
+            )
+            for tr in traces_m8:
+                fs = tr.final_snapshot
+                if "(EventStudy prior active)" in fs.news.rationale:
+                    m8_ev_hits += 1
+                if tr.dissent_summary.strip() or fs.dissent_summary.strip():
+                    m8_dissent += 1
+                if (
+                    tr.risk_veto.veto_triggered
+                    and tr.risk_veto.severity == "HARD_VETO"
+                    and tr.risk_veto.final_action == "BUY"
+                ):
+                    m8_veto_viol += 1
+                m8_warns += len(tr.consistency_warnings) + len(fs.consistency_warnings)
+                m8_records.append({
+                    "date": d,
+                    "ticker": tr.ticker,
+                    "score": fs.judge.target_score,
+                    "action": tr.risk_veto.final_action,
+                    "conviction_tier": fs.judge.conviction_tier,
+                    "fwd_ret_exec_5d": tgt_map.get(tr.ticker),
+                    "y_true_3c": true_map.get(tr.ticker),
+                })
+
         df_m5 = pd.DataFrame(m5_records)
         df_m5["y_pred_3c"] = _label_pred_action_3class(df_m5["action"])
         summary_rows.append(
@@ -268,6 +355,22 @@ def run_post_fix_accuracy_audit(
                 dissent_populated=m7_dissent,
                 hard_veto_violations=m7_veto_viol,
                 consistency_warnings_count=m7_warns,
+            )
+        )
+
+        df_m8 = pd.DataFrame(m8_records)
+        df_m8["y_pred_3c"] = _label_pred_action_3class(df_m8["action"])
+        summary_rows.append(
+            _summarize_model(
+                w_name,
+                "M8_Ensemble3C_DebateR2_Veto",
+                df_m8,
+                "score",
+                "y_pred_3c",
+                event_prior_hits=m8_ev_hits,
+                dissent_populated=m8_dissent,
+                hard_veto_violations=m8_veto_viol,
+                consistency_warnings_count=m8_warns,
             )
         )
 

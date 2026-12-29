@@ -113,6 +113,10 @@ class JudgeDecision(BaseModel):
     conviction: float = Field(..., ge=0.0, le=1.0)
     target_score: float = Field(..., ge=-1.0, le=1.0)
     ml_prior_score: Optional[float] = None
+    prob_up: Optional[float] = Field(None, ge=0.0, le=1.0)
+    prob_sideways: Optional[float] = Field(None, ge=0.0, le=1.0)
+    prob_down: Optional[float] = Field(None, ge=0.0, le=1.0)
+    conviction_tier: Literal["HIGH", "MEDIUM", "CAUTIOUS"] = "MEDIUM"
     rationale: str
     risk_flags: List[str] = Field(default_factory=list)
 

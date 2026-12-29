@@ -667,6 +667,7 @@ class SmartNotificationDigestBuilder:
         window_days: int,
         filtered_news: Sequence[Dict[str, Any]],
         filtered_events: Sequence[Dict[str, Any]],
+        banks: Optional[Sequence[Dict[str, Any]]] = None,
     ) -> str:
         sig_parts = [f"as_of={as_of}", f"w={window_days}"]
         for it in sorted(
@@ -679,6 +680,10 @@ class SmartNotificationDigestBuilder:
             key=lambda x: (str(x.get("ticker", "")), str(x.get("ex_date", "")), str(x.get("event_type", ""))),
         ):
             sig_parts.append(f"E:{ev.get('ticker','')}|{ev.get('ex_date','')}|{ev.get('event_type','')}")
+        for b in sorted(banks or [], key=lambda x: str(x.get("ticker", ""))):
+            tier = str(b.get("conviction_tier", "")).upper()
+            if tier == "HIGH":
+                sig_parts.append(f"HC:{b.get('ticker','')}|{b.get('action','')}|{tier}")
         return hashlib.sha256("\n".join(sig_parts).encode("utf-8")).hexdigest()[:16]
 
     def build_digest(
@@ -817,6 +822,11 @@ class SmartNotificationDigestBuilder:
                 "tech_score": bank.get("tech_score"),
                 "fund_score": bank.get("fund_score"),
                 "news_score": bank.get("news_score"),
+                "prob_up_pct": bank.get("prob_up_pct"),
+                "prob_sideways_pct": bank.get("prob_sideways_pct"),
+                "prob_down_pct": bank.get("prob_down_pct"),
+                "conviction_tier": bank.get("conviction_tier"),
+                "conviction_tier_vi": bank.get("conviction_tier_vi"),
                 "fundamental": bank.get("fundamental") or {},
                 "price_levels": _compute_price_levels(bank),
                 "ret_1d": bank.get("ret_1d"),
@@ -860,6 +870,11 @@ class SmartNotificationDigestBuilder:
                     "tech_score": b.get("tech_score"),
                     "fund_score": b.get("fund_score"),
                     "news_score": b.get("news_score"),
+                    "prob_up_pct": b.get("prob_up_pct"),
+                    "prob_sideways_pct": b.get("prob_sideways_pct"),
+                    "prob_down_pct": b.get("prob_down_pct"),
+                    "conviction_tier": b.get("conviction_tier"),
+                    "conviction_tier_vi": b.get("conviction_tier_vi"),
                     "fundamental": b.get("fundamental") or {},
                     "price_levels": _compute_price_levels(b),
                     "ret_1d": b.get("ret_1d"),
@@ -965,7 +980,7 @@ class SmartNotificationDigestBuilder:
             elif eff_mode == "llm":
                 mode_used = "rule_fallback"
 
-        digest_id = self._compute_digest_id(as_of, eff_window, recent_news, recent_events)
+        digest_id = self._compute_digest_id(as_of, eff_window, recent_news, recent_events, banks=banks)
         return {
             "digest_id": digest_id,
             "generated_at": datetime.now(VN_TZ).isoformat(),
@@ -1276,6 +1291,16 @@ class MobilePushDispatcher:
             proposal_txt = cls._card_proposal_body(st)
             links = _extract_stack_links(st, max_links=2)
 
+            pu_pct = _opt_float(st.get("prob_up_pct"))
+            ps_pct = _opt_float(st.get("prob_sideways_pct"))
+            pd_pct = _opt_float(st.get("prob_down_pct"))
+            tier_vi = str(st.get("conviction_tier_vi") or "").strip()
+            prob_line = ""
+            if pu_pct is not None and ps_pct is not None and pd_pct is not None:
+                prob_line = f"Tăng {pu_pct:.0f}% | Đi ngang {ps_pct:.0f}% | Giảm {pd_pct:.0f}%"
+                if tier_vi:
+                    prob_line += f" (Độ tin cậy: {tier_vi})"
+
             lines: List[str] = [
                 context_line,
                 "",
@@ -1283,6 +1308,8 @@ class MobilePushDispatcher:
                 "",
                 f"- Đề xuất đầu tư: {proposal_txt}",
             ]
+            if prob_line:
+                lines.append(f"- Xác suất 5 phiên: {prob_line}")
             if links:
                 lines.append("")
                 if len(links) == 1:
@@ -1303,6 +1330,7 @@ class MobilePushDispatcher:
                 "links": links,
                 "summary_text": full_news,
                 "proposal_text": proposal_txt,
+                "prob_line": prob_line,
                 "context_line": context_line,
             })
         return cards
@@ -1338,6 +1366,8 @@ class MobilePushDispatcher:
             "",
             f"- <b>Đề xuất đầu tư:</b> {html.escape(card['proposal_text'])}",
         ]
+        if card.get("prob_line"):
+            lines.append(f"- <b>Xác suất 5 phiên:</b> {html.escape(card['prob_line'])}")
         links = card.get("links") or []
         if links:
             lines.append("")
@@ -1395,6 +1425,8 @@ class MobilePushDispatcher:
             lines.append(f"<b>{html.escape(card['title'])}</b>")
             lines.append(f"- Ý chính tin tức: {html.escape(card['summary_text'])}")
             lines.append(f"- Đề xuất đầu tư: {html.escape(card['proposal_text'])}")
+            if card.get("prob_line"):
+                lines.append(f"- Xác suất 5 phiên: {html.escape(card['prob_line'])}")
             links = card.get("links") or []
             for lnk in links:
                 all_links.append(lnk)

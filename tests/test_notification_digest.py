@@ -312,6 +312,40 @@ def test_mobile_push_dispatcher_masking_delivery_and_dedup(tmp_path: Path) -> No
     assert trimmed.endswith("...")
 
 
+def test_mobile_cards_include_3class_probs_and_hc_flip_updates_digest_id() -> None:
+    builder = SmartNotificationDigestBuilder()
+    disp = MobilePushDispatcher()
+
+    st_a = _sample_state()
+    for b in st_a["banks"]:
+        b["prob_up_pct"] = 56.0
+        b["prob_sideways_pct"] = 24.0
+        b["prob_down_pct"] = 20.0
+        b["conviction_tier"] = "HIGH"
+        b["conviction_tier_vi"] = "Độ tin cậy cao"
+
+    news = _sample_news()
+    d1 = builder.build_digest(st_a, news, window_days=3, mode="rule")
+    cards = disp.format_mobile_cards(d1, max_cards=2)
+    assert len(cards) >= 1
+    assert "Xác suất 5 phiên: Tăng 56% | Đi ngang 24% | Giảm 20% (Độ tin cậy: Độ tin cậy cao)" in cards[0]["body"]
+    assert "🔴" not in cards[0]["body"]
+
+    # High-conviction action flip with identical news must produce a new digest_id
+    st_b = _sample_state()
+    for b in st_b["banks"]:
+        b["prob_up_pct"] = 20.0
+        b["prob_sideways_pct"] = 24.0
+        b["prob_down_pct"] = 56.0
+        b["conviction_tier"] = "HIGH"
+        b["conviction_tier_vi"] = "Độ tin cậy cao"
+        if b["ticker"] == "MBB":
+            b["action"] = "REDUCE"
+
+    d2 = builder.build_digest(st_b, news, window_days=3, mode="rule")
+    assert d1["digest_id"] != d2["digest_id"]
+
+
 def test_extension_manifest_and_api_routes(tmp_path: Path) -> None:
     ext_dir = Path("extension/cafef-apple-digest")
     manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))

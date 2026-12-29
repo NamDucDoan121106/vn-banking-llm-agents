@@ -642,6 +642,7 @@ class JudgeAgent:
         news: NewsSentimentSignal,
         regime: RegimeSignal,
         ml_prior_score: Optional[float] = None,
+        ml_3c_probs: Optional[Dict[str, float]] = None,
     ) -> JudgeDecision:
         if self.mode == "llm" and self.llm_client is not None:
             prompt = render_prompt(
@@ -660,26 +661,56 @@ class JudgeAgent:
                 system_prompt=self.SYSTEM_PROMPT,
             )
 
+        # Validate optional 3-class ensemble probability vector
+        p_up: Optional[float] = None
+        p_sw: Optional[float] = None
+        p_dn: Optional[float] = None
+        if isinstance(ml_3c_probs, dict):
+            raw_u = ml_3c_probs.get("UP")
+            raw_s = ml_3c_probs.get("SIDEWAYS")
+            raw_d = ml_3c_probs.get("DOWN")
+            try:
+                fu = float(raw_u) if raw_u is not None else float("nan")
+                fs = float(raw_s) if raw_s is not None else float("nan")
+                fd = float(raw_d) if raw_d is not None else float("nan")
+            except (TypeError, ValueError):
+                fu = fs = fd = float("nan")
+            if np.isfinite(fu) and np.isfinite(fs) and np.isfinite(fd) and fu >= 0.0 and fs >= 0.0 and fd >= 0.0:
+                psum = fu + fs + fd
+                if psum > 1e-9:
+                    p_up, p_sw, p_dn = fu / psum, fs / psum, fd / psum
+
+        has_3c = p_up is not None and p_sw is not None and p_dn is not None
+        has_ml = has_3c or (ml_prior_score is not None and np.isfinite(ml_prior_score))
+
         # Confidence-weighted combination across active signals (missing/unverified get weight 0)
         weighted_sum = 0.0
         total_w = 0.0
 
-        has_ml = ml_prior_score is not None and np.isfinite(ml_prior_score)
-        w_tech = (0.14 if has_ml else 0.55) * max(technical.confidence, 0.30)
+        w_tech = (0.12 if has_3c else (0.14 if has_ml else 0.55)) * max(technical.confidence, 0.30)
         weighted_sum += w_tech * technical.score
         total_w += w_tech
 
         if fundamental.pit_status == "VERIFIED_PIT" and fundamental.confidence > 0:
-            w_fund = 0.22 * fundamental.confidence
+            w_fund = (0.18 if has_3c else 0.22) * fundamental.confidence
             weighted_sum += w_fund * fundamental.score
             total_w += w_fund
 
-        if news.sentiment != "NO_NEWS" and news.confidence > 0 and abs(news.score) >= 0.30:
+        # Unmuted news gate: allow meaningful news & Event Study priors (>= 0.08) to contribute
+        if news.sentiment != "NO_NEWS" and news.confidence > 0 and abs(news.score) >= 0.08:
             w_news = 0.10 * news.confidence
             weighted_sum += w_news * news.score
             total_w += w_news
 
-        if has_ml:
+        if has_3c and p_up is not None and p_dn is not None:
+            ml_edge = p_up - p_dn
+            scaled_ml = float(np.tanh(ml_edge / 0.28))
+            w_ml = 0.72
+            weighted_sum += w_ml * scaled_ml
+            total_w += w_ml
+            if ml_prior_score is None or not np.isfinite(ml_prior_score):
+                ml_prior_score = float(ml_edge)
+        elif has_ml and ml_prior_score is not None:
             # Smooth linear-near-zero mapping of probability-centered ML prior into [-1, 1]
             scaled_ml = float(np.tanh(float(ml_prior_score) / 0.12))
             w_ml = 0.82
@@ -698,20 +729,42 @@ class JudgeAgent:
         if news.sentiment == "NEGATIVE":
             risk_flags.append("NEGATIVE_NEWS_SENTIMENT")
 
-        if target_score >= 0.08 and regime.regime != "BEAR_STRESS":
-            action = "BUY"
-        elif target_score >= 0.15 and regime.regime == "BEAR_STRESS":
-            action = "BUY"
-        elif target_score <= -0.08 or (regime.regime == "BEAR_STRESS" and target_score < 0.0):
-            action = "REDUCE"
+        conv_tier: Literal["HIGH", "MEDIUM", "CAUTIOUS"] = "MEDIUM"
+        if has_3c and p_up is not None and p_sw is not None and p_dn is not None:
+            from src.models.ensemble_3class import classify_conviction_tier
+
+            tier_code, _ = classify_conviction_tier(p_up, p_sw, p_dn, veto_severity="NONE")
+            conv_tier = tier_code  # type: ignore[assignment]
+            if p_sw >= max(p_up, p_dn) + 0.03 and abs(target_score) < 0.25:
+                action = "HOLD"
+            elif (target_score >= 0.05 and regime.regime != "BEAR_STRESS") or (
+                target_score >= 0.12 and regime.regime == "BEAR_STRESS"
+            ):
+                action = "BUY"
+            elif target_score <= -0.05 or (regime.regime == "BEAR_STRESS" and target_score < -0.01):
+                action = "REDUCE"
+            else:
+                action = "HOLD"
         else:
-            action = "HOLD"
+            if target_score >= 0.08 and regime.regime != "BEAR_STRESS":
+                action = "BUY"
+            elif target_score >= 0.15 and regime.regime == "BEAR_STRESS":
+                action = "BUY"
+            elif target_score <= -0.08 or (regime.regime == "BEAR_STRESS" and target_score < 0.0):
+                action = "REDUCE"
+            else:
+                action = "HOLD"
 
         conviction = float(np.clip(abs(target_score) * 1.25, 0.10, 0.95))
+        prob_txt = (
+            f", P3C=[U={p_up:.2f}/S={p_sw:.2f}/D={p_dn:.2f}]"
+            if (has_3c and p_up is not None and p_sw is not None and p_dn is not None)
+            else ""
+        )
         rationale = (
             f"Tổng hợp {technical.ticker} ({technical.as_of}): Tech={technical.score:+.2f}, "
             f"Fund={fundamental.score:+.2f} ({fundamental.pit_status}), "
-            f"News={news.score:+.2f}, Regime={regime.regime} -> {action} (score={target_score:+.2f})."
+            f"News={news.score:+.2f}, Regime={regime.regime}{prob_txt} -> {action} (score={target_score:+.2f})."
         )
         return JudgeDecision(
             ticker=technical.ticker,
@@ -720,6 +773,10 @@ class JudgeAgent:
             conviction=conviction,
             target_score=target_score,
             ml_prior_score=ml_prior_score,
+            prob_up=round(p_up, 4) if p_up is not None else None,
+            prob_sideways=round(p_sw, 4) if p_sw is not None else None,
+            prob_down=round(p_dn, 4) if p_dn is not None else None,
+            conviction_tier=conv_tier,
             rationale=rationale,
             risk_flags=risk_flags,
         )

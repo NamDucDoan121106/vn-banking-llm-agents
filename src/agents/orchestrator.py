@@ -124,12 +124,26 @@ class MultiAgentOrchestrator:
             if ml_prior_col and ml_prior_col in row.index and pd.notna(row[ml_prior_col]):
                 ml_prior = float(row[ml_prior_col])
 
+            ml_3c_probs: Optional[Dict[str, float]] = None
+            if (
+                {"prob_up", "prob_sideways", "prob_down"}.issubset(row.index)
+                and pd.notna(row["prob_up"])
+                and pd.notna(row["prob_sideways"])
+                and pd.notna(row["prob_down"])
+            ):
+                ml_3c_probs = {
+                    "UP": float(row["prob_up"]),
+                    "SIDEWAYS": float(row["prob_sideways"]),
+                    "DOWN": float(row["prob_down"]),
+                }
+
             judge_dec = self.judge_agent.evaluate(
                 technical=tech_sig,
                 fundamental=fund_sig,
                 news=news_sig,
                 regime=regime_sig,
                 ml_prior_score=ml_prior,
+                ml_3c_probs=ml_3c_probs,
             )
 
             return MultiAgentSnapshot(

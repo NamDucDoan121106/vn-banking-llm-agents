@@ -322,17 +322,20 @@
                   <h2 id="detailAgentTitle">Phân tích chi tiết mã đang chọn</h2>
                   <div class="detail-badge-row">
                     <span id="detailActionBadge">—</span>
+                    <span id="detailConvictionPill"></span>
                   </div>
                 </div>
                 <button id="askBankAiBtn" type="button" class="btn btn-secondary btn-sm">Hỏi AI về mã này</button>
               </div>
+
+              <div id="detailProbBar" class="prob-3c-box" aria-label="Xác suất 3 kịch bản 5 phiên tới"></div>
 
               <div id="detailProposalBox" class="proposal-highlight-box">
                 <p class="hint">Đang tải đề xuất và lập luận đầu tư...</p>
               </div>
 
               <div class="factor-section">
-                <h3>Phân rã 6 yếu tố đánh giá</h3>
+                <h3>Phân rã 7 yếu tố đánh giá</h3>
                 <div id="agentBars" class="agent-bars"></div>
               </div>
 
@@ -344,6 +347,37 @@
               </div>
             </article>
           </div>
+
+          <article class="card model-eval-card" id="modelEvalCard">
+            <div class="card-head compact">
+              <div>
+                <h2>Tự đánh giá mô hình trực tiếp (Out-of-Sample &amp; Trượt 90 phiên)</h2>
+                <span class="hint">Kiểm định minh bạch không rò rỉ dữ liệu tương lai — mọi tham số chốt trên Val 2025, giữ sạch Test 2026</span>
+              </div>
+              <span id="modelEvalAsOf" class="hint mono">—</span>
+            </div>
+            <div id="rollingEvalStrip" class="eval-kpi-row"></div>
+            <div class="table-wrap eval-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tập dữ liệu</th>
+                    <th>Mô hình</th>
+                    <th class="num">Mẫu</th>
+                    <th class="num">Accuracy 3 lớp</th>
+                    <th class="num">Macro-F1</th>
+                    <th class="num">Trúng Mua</th>
+                    <th class="num">Trúng Bán</th>
+                    <th class="num">HC Mua</th>
+                    <th class="num">RankIC</th>
+                  </tr>
+                </thead>
+                <tbody id="oosEvalTableBody">
+                  <tr><td colspan="9" class="empty-cell">Đang tải bảng đánh giá mô hình...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
         </section>
 
         <!-- Panel 2: Grouped News Digest & Mobile Push -->

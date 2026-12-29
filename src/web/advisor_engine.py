@@ -40,9 +40,11 @@ from src.live.realtime_bot import (
     _load_frozen_event_priors,
     _load_self_learning_state,
     _score_latest_day_with_ml,
+    compute_rolling_live_self_eval,
     run_live_bot_cycle,
 )
 from src.llm.client import LLMClient, LLMQuotaExhaustedError
+from src.models.ensemble_3class import classify_conviction_tier
 from src.regime.detector import compute_volatility_targeted_exposure
 from src.reporting.llm_audit import REF_INPUT_USD_PER_1M, REF_OUTPUT_USD_PER_1M, VND_PER_USD
 from src.utils.logger import setup_logger
@@ -373,6 +375,7 @@ class InvestmentAdvisorService:
         self.debate_traces: Dict[str, DebateVetoTrace] = {}
         self.playbook_rules: List[str] = []
         self.live_rationales: Dict[str, str] = {}
+        self.model_eval: Dict[str, Any] = {}
         self.as_of: str = ""
         self.digest_builder = SmartNotificationDigestBuilder()
         self.push_dispatcher = MobilePushDispatcher(config_dir=self.live_data_dir)
@@ -541,7 +544,11 @@ class InvestmentAdvisorService:
             if not self.news_df.empty:
                 self.news_df["pub_sort"] = pd.to_datetime(self.news_df["published_at"], utc=True, errors="coerce")
 
-            self.latest_panel = _score_latest_day_with_ml(self.tech_df)
+            self.latest_panel = _score_latest_day_with_ml(
+                self.tech_df,
+                fundamental_df=self.fund_df,
+                news_df=self.news_df,
+            )
             bot = SelfLearningHOSEBot(mode="online_hedge", llm_client=None, anonymize_tickers=True)
             _load_self_learning_state(bot, self.memory_path)
             ev_priors = _load_frozen_event_priors(self.tables_dir / "bm02_event_study_integration_ablation.csv")
@@ -564,9 +571,16 @@ class InvestmentAdvisorService:
                 day_panel=self.latest_panel,
                 fundamental_df=self.fund_df,
                 news_df=self.news_df,
-                ml_prior_col="pred_ML_Logistic",
+                ml_prior_col="pred_ML_Ensemble3C",
             )
             self.debate_traces = {tr.ticker: tr for tr in d_traces}
+            self.model_eval = compute_rolling_live_self_eval(
+                self.tech_df,
+                fundamental_df=self.fund_df,
+                news_df=self.news_df,
+                cache_path=self.live_out_dir / "live_model_eval.json",
+                audit_csv_path=self.tables_dir / "accuracy_post_fix_audit.csv",
+            )
             self.playbook_rules = list(bot.memory.playbook_rules)
             self.as_of = self.base_snapshots[0].as_of if self.base_snapshots else ""
             self.live_rationales = _extract_brief_rationales(
@@ -607,6 +621,11 @@ class InvestmentAdvisorService:
                 "total_assets_bil": json_safe(r.get("total_assets_bil")),
             }
         return out
+
+    def get_model_eval(self) -> Dict[str, Any]:
+        """Return cached rolling live self-evaluation and frozen OOS benchmark metrics."""
+        with self._lock:
+            return json_safe(dict(self.model_eval or {}))
 
     def get_dashboard_state(
         self,
@@ -719,6 +738,22 @@ class InvestmentAdvisorService:
                     "exposure_multiplier": round(float(tr.risk_veto.exposure_multiplier), 2),
                 }
 
+            veto_sev = tr.risk_veto.severity if (tr is not None and tr.risk_veto.veto_triggered) else "NONE"
+            j_final = tr.final_snapshot.judge if tr is not None else s.judge
+            raw_pu = j_final.prob_up if j_final.prob_up is not None else (row.get("prob_up") if row is not None else None)
+            raw_ps = j_final.prob_sideways if j_final.prob_sideways is not None else (row.get("prob_sideways") if row is not None else None)
+            raw_pd = j_final.prob_down if j_final.prob_down is not None else (row.get("prob_down") if row is not None else None)
+            try:
+                p_up = float(raw_pu) if (raw_pu is not None and pd.notna(raw_pu)) else (1.0 / 3.0)
+                p_sw = float(raw_ps) if (raw_ps is not None and pd.notna(raw_ps)) else (1.0 / 3.0)
+                p_dn = float(raw_pd) if (raw_pd is not None and pd.notna(raw_pd)) else (1.0 / 3.0)
+            except (TypeError, ValueError):
+                p_up, p_sw, p_dn = 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0
+            p_sum = p_up + p_sw + p_dn
+            if p_sum > 1e-9:
+                p_up, p_sw, p_dn = p_up / p_sum, p_sw / p_sum, p_dn / p_sum
+            tier_code, tier_vi = classify_conviction_tier(p_up, p_sw, p_dn, veto_severity=veto_sev)
+
             bank_item: Dict[str, Any] = {
                 "ticker": t,
                 "close_vnd": round(close_vnd, 0),
@@ -733,6 +768,12 @@ class InvestmentAdvisorService:
                 "volume": int(float(row["Volume"])) if row is not None and pd.notna(row["Volume"]) else 0,
                 "ml_logistic_prior": round(float(row.get("pred_ML_Logistic", 0.0)), 4) if row is not None else 0.0,
                 "ml_mlp_prior": round(float(row.get("pred_ML_MLP", 0.0)), 4) if row is not None else 0.0,
+                "ml_ensemble_3c": round(float(row.get("pred_ML_Ensemble3C", p_up - p_dn)), 4) if row is not None else round(p_up - p_dn, 4),
+                "prob_up_pct": round(p_up * 100.0, 1),
+                "prob_sideways_pct": round(p_sw * 100.0, 1),
+                "prob_down_pct": round(p_dn * 100.0, 1),
+                "conviction_tier": tier_code,
+                "conviction_tier_vi": tier_vi,
                 "tech_score": round(float(s.technical.score), 4),
                 "fund_score": round(float(s.fundamental.score), 4),
                 "fund_pit_status": s.fundamental.pit_status,
@@ -798,6 +839,7 @@ class InvestmentAdvisorService:
                 "recent_events": self.get_corporate_events(ticker="ALL", limit=12)["items"],
             },
             "playbook_rules": [_translate_playbook_rule(r) for r in rules],
+            "model_eval": self.get_model_eval(),
             "auto_sync": self.get_auto_sync_status(),
             "disclaimer": (
                 "Cảnh báo học thuật (BM02): Đề xuất đầu tư và phân bổ lô 100 hoàn toàn dựa trên dữ liệu "
