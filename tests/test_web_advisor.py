@@ -231,3 +231,107 @@ def test_corporate_events_chat_query(advisor_service: InvestmentAdvisorService) 
     assert "VCB" in r_vcb["reply"]
     assert ("Cổ tức" in r_vcb["reply"] or "sự kiện" in r_vcb["reply"])
     assert "Đề xuất cho vốn" not in r_vcb["reply"]
+
+
+def test_ollama_tunnel_route_and_veto_alignment(advisor_service: InvestmentAdvisorService) -> None:
+    from unittest.mock import patch
+    from src.web.advisor_engine import _resolve_llm_route
+
+    prov, model, url = _resolve_llm_route("gemini", "gemini-3.1-flash-lite", "https://abc.trycloudflare.com/")
+    assert prov == "ollama"
+    assert url == "https://abc.trycloudflare.com"
+
+    prov2, model2, url2 = _resolve_llm_route("ollama", "", "http://127.0.0.1:11434/")
+    assert prov2 == "ollama"
+    assert model2 == "qwen2.5:14b"
+    assert url2 == "http://127.0.0.1:11434"
+
+    st = advisor_service.get_dashboard_state(capital_vnd=500_000_000, risk_profile="balanced")
+    for b in st["banks"]:
+        dv = b.get("debate_veto") or {}
+        if dv.get("veto_triggered") and dv.get("veto_severity") == "HARD_VETO":
+            assert b["action"] != "BUY"
+            assert b["actual_weight_pct"] == pytest.approx(0.0)
+        if dv.get("veto_triggered") and dv.get("veto_severity") == "SOFT_HAIRCUT":
+            assert float(dv.get("exposure_multiplier", 1.0)) <= 1.0
+
+    with patch("src.web.advisor_engine.LLMClient") as m_cls:
+        inst = MagicMock()
+        inst.model_name = "qwen2.5:14b"
+        inst.generate.return_value = "Phân tích qua Ollama tunnel."
+        inst.get_usage_summary.return_value = {"est_total_tokens": 120, "est_input_tokens": 90, "est_output_tokens": 30}
+        m_cls.return_value = inst
+        res = advisor_service.chat(
+            "Tóm tắt VCB",
+            use_llm=True,
+            provider="ollama",
+            model="qwen2.5:14b",
+            ollama_url="https://demo.trycloudflare.com/",
+        )
+        assert res["mode"] == "llm"
+        assert m_cls.call_args.kwargs["provider"] == "ollama"
+        assert m_cls.call_args.kwargs["model_name"] == "qwen2.5:14b"
+        assert m_cls.call_args.kwargs["base_url"] == "https://demo.trycloudflare.com"
+
+
+def test_docker_files_and_colab_import_endpoints(advisor_service: InvestmentAdvisorService) -> None:
+    import io
+    import json
+    import zipfile
+
+    for p in ("Dockerfile", "docker-compose.yml", ".dockerignore", ".env.example"):
+        assert Path(p).is_file(), f"Missing {p}"
+
+    nb = json.loads(Path("notebooks/01_live_llm_colab_t4.ipynb").read_text(encoding="utf-8"))
+    assert nb["nbformat"] == 4 and len(nb["cells"]) >= 5
+
+    # Reject path traversal and sensitive push config inside zip
+    bad_buf = io.BytesIO()
+    with zipfile.ZipFile(bad_buf, "w") as zf:
+        zf.writestr("../evil.txt", "boom")
+    with pytest.raises(ValueError, match="không an toàn"):
+        advisor_service.import_colab_output_zip(bad_buf.getvalue())
+
+    sec_buf = io.BytesIO()
+    with zipfile.ZipFile(sec_buf, "w") as zf:
+        zf.writestr("data/live/mobile_push_config.json", "{}")
+    with pytest.raises(ValueError, match="nhạy cảm"):
+        advisor_service.import_colab_output_zip(sec_buf.getvalue())
+
+    # Valid whitelisted output import + /api/health llm_defaults + /api/reload
+    marker_rel = "outputs/quality/_colab_import_smoke_test.txt"
+    marker_path = Path(marker_rel)
+    ok_buf = io.BytesIO()
+    with zipfile.ZipFile(ok_buf, "w") as zf:
+        zf.writestr(marker_rel, "colab_ok")
+
+    httpd = create_web_server(host="127.0.0.1", port=0, service=advisor_service)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        r_h = requests.get(f"{base}/api/health", timeout=5)
+        assert r_h.status_code == 200
+        assert "llm_defaults" in r_h.json()
+
+        r_rel = requests.post(f"{base}/api/reload", json={}, timeout=10)
+        assert r_rel.status_code == 200
+        assert r_rel.json()["ok"] is True
+
+        r_imp = requests.post(
+            f"{base}/api/colab/import-output",
+            data=ok_buf.getvalue(),
+            headers={"Content-Type": "application/zip"},
+            timeout=15,
+        )
+        assert r_imp.status_code == 200
+        js = r_imp.json()
+        assert js["ok"] is True
+        assert js["extracted_count"] == 1
+        assert marker_path.read_text(encoding="utf-8") == "colab_ok"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        if marker_path.exists():
+            marker_path.unlink()

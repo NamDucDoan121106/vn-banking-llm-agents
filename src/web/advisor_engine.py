@@ -8,12 +8,15 @@ data-grounded AI investment chatbot (LLM with automatic 0-token fallback).
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import io
 import json
 import math
+import os
 from pathlib import Path
 import re
 import threading
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -43,9 +46,62 @@ from src.llm.client import LLMClient, LLMQuotaExhaustedError
 from src.regime.detector import compute_volatility_targeted_exposure
 from src.reporting.llm_audit import REF_INPUT_USD_PER_1M, REF_OUTPUT_USD_PER_1M, VND_PER_USD
 from src.utils.logger import setup_logger
-from src.utils.paths import DATA_DIR, OUTPUTS_DIR, PROCESSED_DATA_DIR, RESEARCH_DATA_DIR, TABLES_DIR
+from src.utils.paths import DATA_DIR, OUTPUTS_DIR, PROCESSED_DATA_DIR, RESEARCH_DATA_DIR, ROOT_DIR, TABLES_DIR
 
 logger = setup_logger("web_advisor_engine")
+
+def _normalize_ollama_url(url: Any) -> Optional[str]:
+    s = str(url or "").strip().rstrip("/")
+    if not s:
+        return None
+    if s.startswith(("https://", "http://")):
+        return s
+    return None
+
+
+def _get_llm_env_defaults() -> Dict[str, Any]:
+    prov = str(os.getenv("LLM_PROVIDER", "gemini") or "gemini").strip().lower()
+    if prov not in {"gemini", "ollama", "openai", "anthropic"}:
+        prov = "gemini"
+    raw_url = _normalize_ollama_url(os.getenv("OLLAMA_BASE_URL", ""))
+    raw_model = str(os.getenv("LLM_MODEL", "") or "").strip()
+    if not raw_model:
+        raw_model = "qwen2.5:14b" if prov == "ollama" else "gemini-3.1-flash-lite"
+    return {
+        "provider": prov,
+        "model": raw_model,
+        "ollama_url": raw_url or "",
+        "ollama_configured": bool(raw_url),
+    }
+
+
+def _resolve_llm_route(
+    provider: Optional[str],
+    model: Optional[str],
+    ollama_url: Any,
+) -> Tuple[str, str, Optional[str]]:
+    defaults = _get_llm_env_defaults()
+    req_prov = str(provider or "").strip().lower()
+    req_model = str(model or "").strip()
+    req_url = _normalize_ollama_url(ollama_url)
+
+    prov = req_prov or defaults["provider"]
+    if req_url:
+        clean_url: Optional[str] = req_url
+        if prov in {"gemini", "ollama"}:
+            prov = "ollama"
+    elif prov == "ollama":
+        clean_url = _normalize_ollama_url(defaults["ollama_url"])
+    else:
+        clean_url = None
+
+    mdl = req_model or (
+        defaults["model"]
+        if prov == defaults["provider"]
+        else ("qwen2.5:14b" if prov == "ollama" else "gemini-3.1-flash-lite")
+    )
+    return prov, mdl, clean_url
+
 
 RISK_PROFILES: Dict[str, Dict[str, Any]] = {
     "conservative": {
@@ -624,6 +680,15 @@ class InvestmentAdvisorService:
             row = panel_by_t.get(t)
             close_vnd = float(row["Close"]) * PRICE_SCALE_TO_VND if row is not None else 0.0
             w = float(weight_by_t.get(t, 0.0))
+            tr = debate_map.get(t)
+            effective_action = s.judge.action
+            if tr is not None and tr.risk_veto.veto_triggered:
+                if tr.risk_veto.severity == "HARD_VETO" and s.judge.action == "BUY":
+                    effective_action = tr.risk_veto.final_action
+                    w = 0.0
+                elif tr.risk_veto.severity == "SOFT_HAIRCUT" and w > 1e-9:
+                    w = w * float(tr.risk_veto.exposure_multiplier)
+
             raw_shares = (cap * w) / close_vnd if (close_vnd > 0 and w > 1e-9) else 0.0
             lot_shares = int(round_to_hose_lot(raw_shares)) if raw_shares >= 100 else 0
             est_val = float(lot_shares * close_vnd)
@@ -632,7 +697,6 @@ class InvestmentAdvisorService:
 
             f_info = fund_map.get(t, {})
             rat = _build_vietnamese_rationale(s, row, f_info)
-            tr = debate_map.get(t)
             dv_payload: Optional[Dict[str, Any]] = None
             if tr is not None and tr.bull_arguments and tr.bear_arguments:
                 b_last = tr.bull_arguments[-1]
@@ -674,7 +738,8 @@ class InvestmentAdvisorService:
                 "fund_pit_status": s.fundamental.pit_status,
                 "news_score": round(float(s.news.score), 4),
                 "judge_score": round(float(s.judge.target_score), 4),
-                "action": s.judge.action,
+                "action": effective_action,
+                "raw_action": s.judge.action,
                 "confidence": round(float(s.judge.conviction), 3),
                 "target_weight_pct": round(w * 100.0, 2),
                 "actual_weight_pct": round(actual_w_pct, 2),
@@ -683,6 +748,8 @@ class InvestmentAdvisorService:
                 "recent_news_14d": news_cnt_by_t.get(t, 0),
                 "fundamental": f_info,
                 "debate_veto": dv_payload,
+                "dissent_summary": (tr.dissent_summary if (tr is not None and tr.dissent_summary) else s.dissent_summary),
+                "consistency_warnings": list(s.consistency_warnings),
                 "rationale": rat,
             }
             bank_item["price_levels"] = _compute_price_levels(bank_item)
@@ -1176,6 +1243,7 @@ class InvestmentAdvisorService:
         use_llm: bool = True,
         provider: str = "gemini",
         model: str = "gemini-3.1-flash-lite",
+        ollama_url: Optional[str] = None,
         llm_client: Optional[LLMClient] = None,
     ) -> Dict[str, Any]:
         """Answer user investment questions grounded strictly in live crawled market/news/BCTC data."""
@@ -1190,9 +1258,11 @@ class InvestmentAdvisorService:
 
         if use_llm:
             try:
+                eff_prov, eff_model, eff_url = _resolve_llm_route(provider, model, ollama_url)
                 client = llm_client or LLMClient(
-                    provider=provider,
-                    model_name=model,
+                    provider=eff_prov,
+                    model_name=eff_model,
+                    base_url=eff_url,
                     temperature=0.2,
                     seed=42,
                     num_ctx=4096,
@@ -1276,9 +1346,11 @@ class InvestmentAdvisorService:
         p0_guard: bool = True,
         provider: str = "gemini",
         model: str = "gemini-3.1-flash-lite",
+        ollama_url: Optional[str] = None,
         llm_client: Optional[LLMClient] = None,
     ) -> Dict[str, Any]:
         """Build Apple-style grouped notification digest + grounded investment proposals."""
+        eff_prov, eff_model, eff_url = _resolve_llm_route(provider, model, ollama_url)
         state = self.get_dashboard_state(capital_vnd=capital_vnd, risk_profile=risk_profile, p0_guard=p0_guard)
         news_items = self.get_news_feed(ticker=ticker, limit=100).get("items", [])
         events_items = self.get_corporate_events(ticker=ticker, limit=80).get("items", [])
@@ -1291,8 +1363,9 @@ class InvestmentAdvisorService:
                 ticker=ticker,
                 mode=mode,
                 llm_client=llm_client,
-                provider=provider,
-                model=model,
+                provider=eff_prov,
+                model=eff_model,
+                base_url=eff_url,
             )
         )
 
@@ -1330,6 +1403,74 @@ class InvestmentAdvisorService:
         """Return masked mobile push configuration (Telegram & ntfy)."""
         return json_safe(self.push_dispatcher.get_public_config())
 
+    def get_llm_runtime_defaults(self) -> Dict[str, Any]:
+        """Return non-secret LLM runtime defaults configured via Docker / .env."""
+        return json_safe(_get_llm_env_defaults())
+
+    def import_colab_output_zip(self, zip_bytes: bytes) -> Dict[str, Any]:
+        """Safely extract whitelisted Colab outputs (.zip) into the workspace and reload state."""
+        max_bytes = 50 * 1024 * 1024
+        if not zip_bytes:
+            raise ValueError("File zip rỗng.")
+        if len(zip_bytes) > max_bytes:
+            raise ValueError("File zip vượt quá giới hạn 50 MB.")
+
+        allowed_prefixes = (
+            "outputs/tables/",
+            "outputs/figures/",
+            "outputs/live_bot/",
+            "outputs/logs/",
+            "outputs/quality/",
+            "data/live/",
+        )
+        allowed_exts = {".csv", ".json", ".jsonl", ".md", ".html", ".png", ".parquet", ".txt"}
+        blocked_files = {"data/live/mobile_push_config.json", "data/live/mobile_push_state.json"}
+        root_resolved = ROOT_DIR.resolve()
+        extracted: List[str] = []
+
+        with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                norm = str(info.filename).replace("\\", "/").lstrip()
+                while norm.startswith("./"):
+                    norm = norm[2:]
+                if (
+                    not norm
+                    or norm.startswith("/")
+                    or ".." in norm.split("/")
+                    or (len(norm) >= 2 and norm[1] == ":")
+                ):
+                    raise ValueError(f"Đường dẫn không an toàn trong zip: {info.filename}")
+                if norm in blocked_files:
+                    raise ValueError(f"Không cho phép ghi đè file cấu hình nhạy cảm: {norm}")
+                if not norm.startswith(allowed_prefixes):
+                    continue
+                if Path(norm).suffix.lower() not in allowed_exts:
+                    continue
+                target = (root_resolved / norm).resolve()
+                if not target.is_relative_to(root_resolved):
+                    raise ValueError(f"Đường dẫn vượt khỏi thư mục dự án: {info.filename}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src_f:
+                    target.write_bytes(src_f.read())
+                extracted.append(norm)
+
+        if not extracted:
+            raise ValueError(
+                "Không tìm thấy file output hợp lệ trong zip "
+                "(chỉ nhận outputs/tables|figures|live_bot|logs|quality/ và data/live/)."
+            )
+
+        self.reload_data()
+        return json_safe({
+            "ok": True,
+            "extracted_count": len(extracted),
+            "extracted_files": extracted[:20],
+            "as_of": self.as_of,
+            "message": f"Đã nhập {len(extracted)} file output từ Google Colab và tải lại Web.",
+        })
+
     def update_push_config(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         """Persist mobile push settings safely under data/live/."""
         return json_safe(self.push_dispatcher.update_config(payload))
@@ -1343,6 +1484,7 @@ class InvestmentAdvisorService:
         p0_guard: bool = True,
         provider: str = "gemini",
         model: str = "gemini-3.1-flash-lite",
+        ollama_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Preview exact friendly mobile notification text and clickable article links."""
         digest = self.get_notification_digest(
@@ -1353,6 +1495,7 @@ class InvestmentAdvisorService:
             p0_guard=p0_guard,
             provider=provider,
             model=model,
+            ollama_url=ollama_url,
         )
         return json_safe(self.push_dispatcher.preview_digest(digest))
 
@@ -1366,6 +1509,7 @@ class InvestmentAdvisorService:
         p0_guard: bool = True,
         provider: str = "gemini",
         model: str = "gemini-3.1-flash-lite",
+        ollama_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Generate compact digest and push to configured mobile channels (ntfy / Telegram)."""
         digest = self.get_notification_digest(
@@ -1376,6 +1520,7 @@ class InvestmentAdvisorService:
             p0_guard=p0_guard,
             provider=provider,
             model=model,
+            ollama_url=ollama_url,
         )
         res = self.push_dispatcher.send_digest(digest, force=force)
         return json_safe({

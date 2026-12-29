@@ -56,7 +56,12 @@ from src.llm.client import LLMClient
 
 
 def _clip_unit(val: float, lo: float = 0.0, hi: float = 1.0) -> float:
-    return float(np.clip(float(val), lo, hi)) if np.isfinite(val) else 0.5
+    f = float(val)
+    if not np.isfinite(f):
+        return 0.5
+    if 10.0 <= f <= 100.0:
+        f = f / 100.0
+    return float(np.clip(f, lo, hi))
 
 
 def _clip_signed(val: float, lo: float = -1.0, hi: float = 1.0) -> float:

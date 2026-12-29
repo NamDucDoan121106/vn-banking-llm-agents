@@ -253,3 +253,104 @@ def test_web_advisor_attaches_debate_veto() -> None:
         assert dv["veto_severity"] in {"NONE", "SOFT_HAIRCUT", "HARD_VETO"}
         assert isinstance(dv["bull_thesis"], str) and len(dv["bull_thesis"]) > 5
         assert isinstance(dv["bear_thesis"], str) and len(dv["bear_thesis"]) > 5
+        assert "raw_action" in b
+        if dv["veto_triggered"] and dv["veto_severity"] == "HARD_VETO":
+            assert b["action"] != "BUY"
+            assert b["actual_weight_pct"] == pytest.approx(0.0)
+
+
+def test_confidence_percentage_scaling_and_consistency_guard() -> None:
+    from src.agents.schemas import MultiAgentSnapshot
+    from src.agents.specialists import FundamentalAgent, NewsSentimentAgent
+
+    # Percentage-scale confidence rescaling
+    arg_pct = DebateArgument(side="BULL", round_num=1, ticker="VCB", conviction=78.0, thesis="ok")
+    assert arg_pct.conviction == pytest.approx(0.78)
+    arg_over = DebateArgument(side="BEAR", round_num=1, ticker="VCB", conviction=120.0, thesis="over")
+    assert arg_over.conviction == pytest.approx(1.0)
+    tech_pct = TechnicalSignal(ticker="VCB", as_of="2026-07-01", signal="BULLISH", score=0.4, confidence=82.0, rationale="ok")
+    assert tech_pct.confidence == pytest.approx(0.82)
+
+    # MultiAgentSnapshot consistency guard: auto dissent_summary + warning on contradictory "đồng thuận"
+    fund_bear = FundamentalSignal(ticker="VCB", as_of="2026-07-01", pit_status="VERIFIED_PIT", signal="BEARISH", score=-0.4, confidence=0.7, rationale="bad")
+    news_neu = NewsSentimentSignal(ticker="VCB", as_of="2026-07-01", n_articles=1, sentiment="NEUTRAL", score=0.0, confidence=0.5, rationale="neu")
+    reg = RegimeSignal(as_of="2026-07-01", regime="SIDEWAYS", score=0.0, max_equity_exposure=0.6, vni_momentum_20d=0.0, vni_volatility_20d_ann=0.16, rationale="sw")
+    judge_bad = JudgeDecision(ticker="VCB", as_of="2026-07-01", action="BUY", conviction=0.6, target_score=-0.12, rationale="Các chuyên gia đồng thuận mua mạnh.")
+    snap = MultiAgentSnapshot(
+        ticker="VCB",
+        as_of="2026-07-01",
+        technical=tech_pct,
+        fundamental=fund_bear,
+        news=news_neu,
+        regime=reg,
+        judge=judge_bad,
+        dissent_summary="Đồng thuận tích cực",
+    )
+    assert "Bất đồng chuyên gia:" in snap.dissent_summary
+    assert any("consensus" in w.lower() for w in snap.consistency_warnings)
+    assert any("sign mismatch" in w.lower() for w in snap.consistency_warnings)
+
+    # DebateVetoTrace rejects HARD_VETO leaving final_action as BUY
+    invalid_veto = RiskVetoDecision(
+        ticker="VCB",
+        as_of="2026-07-01",
+        approved=False,
+        veto_triggered=True,
+        severity="HARD_VETO",
+        original_action="BUY",
+        final_action="BUY",
+        original_score=0.2,
+        final_score=0.0,
+        exposure_multiplier=0.0,
+        triggered_rules=["RULE_TEST"],
+        rationale="test",
+    )
+    with pytest.raises(ValueError, match="HARD_VETO cannot leave final_action as BUY"):
+        DebateVetoTrace(
+            ticker="VCB",
+            as_of="2026-07-01",
+            n_rounds=1,
+            bull_arguments=[arg_pct],
+            bear_arguments=[arg_over],
+            debate_spread=-0.22,
+            debate_disagreement=0.55,
+            preliminary_judge=judge_bad,
+            risk_veto=invalid_veto,
+            final_snapshot=snap,
+        )
+
+    # FundamentalAgent uses full banking ratios (ROA, CIR, CreditYoY)
+    f_df = pd.DataFrame([{
+        "ticker": "VCB",
+        "fiscal_period": "2026-Q2",
+        "available_date": "2026-07-25",
+        "pit_eligible": True,
+        "roe_ttm": 0.19,
+        "roa_ttm": 0.021,
+        "nim_ttm": 0.036,
+        "cir_proxy": 0.31,
+        "ldr_proxy": 0.79,
+        "provision_to_loans": 0.008,
+        "profit_growth_yoy": 0.18,
+        "credit_growth_yoy": 0.16,
+    }])
+    f_sig = FundamentalAgent(mode="rule").evaluate("VCB", "2026-07-30", f_df)
+    assert any(m.startswith("ROA=") for m in f_sig.key_metrics)
+    assert any(m.startswith("CIR=") for m in f_sig.key_metrics)
+    assert any(m.startswith("CreditYoY=") for m in f_sig.key_metrics)
+    assert f_sig.score > 0.3
+
+    # NewsSentimentAgent bridges RULE_VN_LEXICON + normalized corporate event_type into event_study_priors
+    n_df = pd.DataFrame([{
+        "ticker": "MBB",
+        "effective_date": "2026-07-28",
+        "extraction_status": "RULE_VN_LEXICON",
+        "materiality": "high",
+        "event_type": "cash_dividend",
+        "sentiment": "positive",
+        "sentiment_score": 0.25,
+        "title": "MBB chốt quyền trả cổ tức tiền mặt",
+    }])
+    n_sig = NewsSentimentAgent(mode="rule", event_study_priors={"dividend_capital": 0.015}).evaluate("MBB", "2026-07-30", n_df)
+    assert "(EventStudy prior active)" in n_sig.rationale
+    assert n_sig.score > 0.0

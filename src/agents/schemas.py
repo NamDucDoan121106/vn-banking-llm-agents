@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, List, Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 def _clamp_signed(val: Any) -> Any:
@@ -15,7 +15,10 @@ def _clamp_signed(val: Any) -> Any:
 
 def _clamp_unit(val: Any) -> Any:
     try:
-        return float(max(0.0, min(1.0, float(val))))
+        f = float(val)
+        if 10.0 <= f <= 100.0:
+            f = f / 100.0
+        return float(max(0.0, min(1.0, f)))
     except (TypeError, ValueError):
         return val
 
@@ -133,6 +136,49 @@ class MultiAgentSnapshot(BaseModel):
     news: NewsSentimentSignal
     regime: RegimeSignal
     judge: JudgeDecision
+    dissent_summary: str = ""
+    consistency_warnings: List[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_consistency(self) -> "MultiAgentSnapshot":
+        parts: List[str] = [f"Technical={self.technical.signal}"]
+        labels: List[str] = [self.technical.signal]
+        if self.fundamental.pit_status == "VERIFIED_PIT":
+            parts.append(f"Fundamental={self.fundamental.signal}")
+            labels.append(self.fundamental.signal)
+        if self.news.n_articles > 0 and self.news.sentiment != "NO_NEWS":
+            news_map = {"POSITIVE": "BULLISH", "NEGATIVE": "BEARISH", "NEUTRAL": "NEUTRAL"}
+            n_lbl = news_map.get(self.news.sentiment, "NEUTRAL")
+            parts.append(f"News={self.news.sentiment}")
+            labels.append(n_lbl)
+
+        has_directional = any(l in {"BULLISH", "BEARISH"} for l in labels)
+        specialists_disagree = (
+            ("BULLISH" in labels and "BEARISH" in labels)
+            or (has_directional and len(set(labels)) >= 2)
+        )
+        consensus_terms = ("đồng thuận", "unanimous")
+        if specialists_disagree:
+            auto_dissent = f"Bất đồng chuyên gia: {', '.join(parts)}"
+            d_low = self.dissent_summary.lower()
+            r_low = self.judge.rationale.lower()
+            if any(t in d_low or t in r_low for t in consensus_terms):
+                msg = "Contradictory consensus claim while specialists disagree"
+                if msg not in self.consistency_warnings:
+                    self.consistency_warnings.append(msg)
+                if any(t in d_low for t in consensus_terms):
+                    self.dissent_summary = auto_dissent
+            if not self.dissent_summary.strip():
+                self.dissent_summary = auto_dissent
+
+        if (
+            (self.judge.action == "BUY" and self.judge.target_score < 0.0)
+            or (self.judge.action == "REDUCE" and self.judge.target_score > 0.05)
+        ):
+            msg = "Action/score sign mismatch"
+            if msg not in self.consistency_warnings:
+                self.consistency_warnings.append(msg)
+        return self
 
 
 class DaySpecialistBatch(BaseModel):
@@ -209,6 +255,8 @@ class DebateVetoTrace(BaseModel):
     preliminary_judge: JudgeDecision
     risk_veto: RiskVetoDecision
     final_snapshot: MultiAgentSnapshot
+    dissent_summary: str = ""
+    consistency_warnings: List[str] = Field(default_factory=list)
 
     @field_validator("debate_spread", mode="before")
     @classmethod
@@ -219,3 +267,27 @@ class DebateVetoTrace(BaseModel):
     @classmethod
     def _clamp_disagreement(cls, v: Any) -> Any:
         return _clamp_unit(v)
+
+    @model_validator(mode="after")
+    def _check_debate_veto_consistency(self) -> "DebateVetoTrace":
+        if (
+            self.risk_veto.veto_triggered
+            and self.risk_veto.severity == "HARD_VETO"
+            and self.risk_veto.final_action == "BUY"
+        ):
+            raise ValueError("HARD_VETO cannot leave final_action as BUY")
+
+        if self.bull_arguments and self.bear_arguments:
+            b_conv = float(self.bull_arguments[-1].conviction)
+            s_conv = float(self.bear_arguments[-1].conviction)
+            if self.debate_disagreement >= 0.45 or (b_conv >= 0.45 and s_conv >= 0.45):
+                auto_split = f"Tranh biện phân hóa: Phe Mua {b_conv:.0%} vs Phe Bán {s_conv:.0%}"
+                d_low = self.dissent_summary.lower()
+                if any(t in d_low for t in ("đồng thuận", "unanimous")):
+                    msg = "Contradictory consensus claim in debate trace"
+                    if msg not in self.consistency_warnings:
+                        self.consistency_warnings.append(msg)
+                    self.dissent_summary = auto_split
+                elif not self.dissent_summary.strip():
+                    self.dissent_summary = auto_split
+        return self

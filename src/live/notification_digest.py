@@ -692,6 +692,7 @@ class SmartNotificationDigestBuilder:
         llm_client: Optional[LLMClient] = None,
         provider: str = "gemini",
         model: str = "gemini-3.1-flash-lite",
+        base_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Build grouped Apple-style notification digest + grounded investment proposals."""
         eff_ticker = str(ticker or "ALL").strip().upper()
@@ -899,7 +900,13 @@ class SmartNotificationDigestBuilder:
             client = llm_client
             if client is None:
                 try:
-                    client = LLMClient(provider=provider, model_name=model, temperature=0.0, seed=42)
+                    client = LLMClient(
+                        provider=provider,
+                        model_name=model,
+                        base_url=base_url,
+                        temperature=0.0,
+                        seed=42,
+                    )
                 except Exception as exc:
                     logger.warning(f"Cannot initialize LLM client for digest ({exc}); falling back to 0-token rule.")
                     client = None
@@ -993,6 +1000,7 @@ class SmartNotificationDigestBuilder:
         llm_client: Optional[LLMClient] = None,
         provider: str = "gemini",
         model: str = "gemini-3.1-flash-lite",
+        base_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Summarize the currently open CafeF article and attach the detected bank's recommendation."""
         clean_title = str(title or "").strip()
@@ -1054,7 +1062,13 @@ class SmartNotificationDigestBuilder:
             client = llm_client
             if client is None:
                 try:
-                    client = LLMClient(provider=provider, model_name=model, temperature=0.0, seed=42)
+                    client = LLMClient(
+                        provider=provider,
+                        model_name=model,
+                        base_url=base_url,
+                        temperature=0.0,
+                        seed=42,
+                    )
                 except Exception:
                     client = None
             if client is not None and (llm_client is not None or bool(getattr(client, "api_key", None)) or getattr(client, "provider", "") == "ollama"):

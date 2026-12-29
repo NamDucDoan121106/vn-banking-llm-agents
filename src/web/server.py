@@ -7,10 +7,12 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 import webbrowser
+import zipfile
 
 from src.utils.logger import setup_logger
 from src.utils.paths import OUTPUTS_DIR
@@ -159,6 +161,7 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                 "data_source_mode": svc.data_source_mode,
                 "syncing": svc.is_syncing,
                 "auto_sync": svc.get_auto_sync_status(),
+                "llm_defaults": svc.get_llm_runtime_defaults(),
             })
             return
 
@@ -236,8 +239,9 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             cap = qs.get("capital", ["500000000"])[0]
             risk = qs.get("risk", ["balanced"])[0]
             p0_flag = str(qs.get("p0", ["1"])[0]).lower() not in {"0", "false", "no"}
-            provider = qs.get("provider", ["gemini"])[0]
-            model = qs.get("model", ["gemini-3.1-flash-lite"])[0]
+            provider = qs.get("provider", [""])[0] or None
+            model = qs.get("model", [""])[0] or None
+            ollama_url = qs.get("ollama_url", [""])[0] or None
             try:
                 days = int(days_str)
             except ValueError:
@@ -254,6 +258,7 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                         p0_guard=p0_flag,
                         provider=provider,
                         model=model,
+                        ollama_url=ollama_url,
                     ),
                 )
             except Exception as exc:
@@ -275,8 +280,9 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             cap = qs.get("capital", ["500000000"])[0]
             risk = qs.get("risk", ["balanced"])[0]
             p0_flag = str(qs.get("p0", ["1"])[0]).lower() not in {"0", "false", "no"}
-            provider = qs.get("provider", ["gemini"])[0]
-            model = qs.get("model", ["gemini-3.1-flash-lite"])[0]
+            provider = qs.get("provider", [""])[0] or None
+            model = qs.get("model", [""])[0] or None
+            ollama_url = qs.get("ollama_url", [""])[0] or None
             try:
                 days = int(days_str)
             except ValueError:
@@ -292,6 +298,7 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                         p0_guard=p0_flag,
                         provider=provider,
                         model=model,
+                        ollama_url=ollama_url,
                     ),
                 )
             except Exception as exc:
@@ -305,9 +312,45 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         svc: InvestmentAdvisorService = self.server.service  # type: ignore[attr-defined]
+
+        if path == "/api/colab/import-output":
+            raw_len = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_len)
+            except ValueError:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid Content-Length."})
+                return
+            max_bytes = 50 * 1024 * 1024
+            if length <= 0 or length > max_bytes:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "File zip phải > 0 byte và <= 50 MB."})
+                return
+            raw_zip = self.rfile.read(length)
+            try:
+                res = svc.import_colab_output_zip(raw_zip)
+                self._send_json(HTTPStatus.OK, res)
+            except (ValueError, zipfile.BadZipFile) as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            except Exception as exc:
+                logger.error(f"/api/colab/import-output error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi nhập output Colab: {exc}"})
+            return
+
         body = self._read_json_body()
         if body is None:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON request body."})
+            return
+
+        if path == "/api/reload":
+            try:
+                svc.reload_data()
+                self._send_json(HTTPStatus.OK, {
+                    "ok": True,
+                    "as_of": svc.as_of,
+                    "message": "Đã tải lại dữ liệu và kết quả mới nhất.",
+                })
+            except Exception as exc:
+                logger.error(f"/api/reload error: {exc}")
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Lỗi tải lại dữ liệu: {exc}"})
             return
 
         if path == "/api/chat":
@@ -317,8 +360,9 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                 return
             history = body.get("history") if isinstance(body.get("history"), list) else None
             use_llm = bool(body.get("use_llm", True))
-            provider = str(body.get("provider", "gemini"))
-            model = str(body.get("model", "gemini-3.1-flash-lite"))
+            provider = str(body.get("provider") or "").strip() or None
+            model = str(body.get("model") or "").strip() or None
+            ollama_url = body.get("ollama_url") or None
             cap = body.get("capital", 500_000_000.0)
             risk = str(body.get("risk", "balanced"))
             p0_guard = bool(body.get("p0_guard", True))
@@ -332,6 +376,7 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                     use_llm=use_llm,
                     provider=provider,
                     model=model,
+                    ollama_url=ollama_url,
                 )
                 self._send_json(HTTPStatus.OK, res)
             except ValueError as exc:
@@ -417,8 +462,9 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             cap = body.get("capital", 500_000_000.0)
             risk = str(body.get("risk", "balanced"))
             p0_guard = bool(body.get("p0_guard", True))
-            provider = str(body.get("provider", "gemini"))
-            model = str(body.get("model", "gemini-3.1-flash-lite"))
+            provider = str(body.get("provider") or "").strip() or None
+            model = str(body.get("model") or "").strip() or None
+            ollama_url = body.get("ollama_url") or None
             try:
                 res = svc.push_digest_to_mobile(
                     window_days=days,
@@ -429,6 +475,7 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
                     p0_guard=p0_guard,
                     provider=provider,
                     model=model,
+                    ollama_url=ollama_url,
                 )
                 self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
             except Exception as exc:
@@ -451,10 +498,15 @@ def create_web_server(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Grounded HOSE AI Investment Advisor Web App.")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8501)
+    parser.add_argument("--host", default=os.getenv("WEB_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("WEB_PORT", "8501")))
     parser.add_argument("--open-browser", action="store_true")
-    parser.add_argument("--auto-sync-minutes", type=int, default=30, help="Autonomous background sync interval (minutes)")
+    parser.add_argument(
+        "--auto-sync-minutes",
+        type=int,
+        default=int(os.getenv("AUTO_SYNC_MINUTES", "30")),
+        help="Autonomous background sync interval (minutes)",
+    )
     parser.add_argument("--no-auto-sync", action="store_true", help="Disable autonomous background sync thread")
     args = parser.parse_args()
 

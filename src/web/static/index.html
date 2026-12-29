@@ -115,6 +115,30 @@
         <button id="applyCfgBtn" type="button" class="btn btn-cta btn-block">Tính lại phân bổ</button>
       </section>
 
+      <!-- Optional AI Provider / Colab Ollama Tunnel -->
+      <details class="sidebar-ai-details">
+        <summary>Mô hình AI (Gemini / Colab)</summary>
+        <div class="sidebar-ai-body">
+          <div class="cfg-field">
+            <label for="aiProviderSelect">Nhà cung cấp</label>
+            <select id="aiProviderSelect">
+              <option value="gemini" selected>Gemini API</option>
+              <option value="ollama">Ollama / Colab Tunnel</option>
+            </select>
+          </div>
+          <div class="cfg-field">
+            <label for="aiModelInput">Tên model</label>
+            <input id="aiModelInput" type="text" value="gemini-3.1-flash-lite" placeholder="vd: qwen2.5:14b" />
+          </div>
+          <div class="cfg-field">
+            <label for="ollamaUrlInput">URL Ollama / Colab</label>
+            <input id="ollamaUrlInput" type="url" placeholder="https://xxxx.trycloudflare.com" />
+          </div>
+          <input id="colabZipInput" type="file" accept=".zip" class="sr-only" />
+          <button id="colabImportBtn" type="button" class="btn btn-secondary btn-block btn-sm">Nhập output Colab (.zip)</button>
+        </div>
+      </details>
+
       <!-- Sidebar Footer: Sync Status, Links, Theme Switch -->
       <div class="sidebar-footer">
         <div id="autoSyncPill" class="sync-pill" role="status" aria-live="polite" title="Bot tự động thu thập dữ liệu định kỳ không cần thao tác tay">

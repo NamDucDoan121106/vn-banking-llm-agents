@@ -201,17 +201,25 @@ class FundamentalAgent:
         latest = pit_ok.sort_values("available_date").iloc[-1]
 
         roe = _safe_float(latest.get("roe_ttm"), np.nan)
+        roa = _safe_float(latest.get("roa_ttm"), np.nan)
         nim = _safe_float(latest.get("nim_ttm"), np.nan)
         cir = _safe_float(latest.get("cir_proxy"), np.nan)
+        ldr = _safe_float(latest.get("ldr_proxy"), np.nan)
+        prov_loans = _safe_float(latest.get("provision_to_loans"), np.nan)
         profit_g = _safe_float(latest.get("profit_growth_yoy"), np.nan)
+        credit_g = _safe_float(latest.get("credit_growth_yoy"), np.nan)
 
         metrics = {
             "fiscal_period": str(latest.get("fiscal_period", "")),
             "available_date": latest["available_date"].strftime("%Y-%m-%d"),
             "roe_ttm": None if np.isnan(roe) else round(roe, 4),
+            "roa_ttm": None if np.isnan(roa) else round(roa, 4),
             "nim_ttm": None if np.isnan(nim) else round(nim, 4),
             "cir_proxy": None if np.isnan(cir) else round(cir, 4),
+            "ldr_proxy": None if np.isnan(ldr) else round(ldr, 4),
+            "provision_to_loans": None if np.isnan(prov_loans) else round(prov_loans, 4),
             "profit_growth_yoy": None if np.isnan(profit_g) else round(profit_g, 4),
+            "credit_growth_yoy": None if np.isnan(credit_g) else round(credit_g, 4),
         }
 
         if self.mode == "llm" and self.llm_client is not None:
@@ -236,19 +244,35 @@ class FundamentalAgent:
                 }
             )
 
-        score = 0.0
+        weighted_sum = 0.0
+        active_weight = 0.0
         parts = []
         if np.isfinite(roe):
-            score += 0.45 * np.tanh((roe - 0.16) / 0.06)
+            weighted_sum += 0.30 * float(np.tanh((roe - 0.16) / 0.06))
+            active_weight += 0.30
             parts.append(f"ROE={roe:.1%}")
-        if np.isfinite(nim):
-            score += 0.25 * np.tanh((nim - 0.032) / 0.01)
-            parts.append(f"NIM={nim:.2%}")
         if np.isfinite(profit_g):
-            score += 0.30 * np.tanh(profit_g / 0.25)
+            weighted_sum += 0.22 * float(np.tanh(profit_g / 0.25))
+            active_weight += 0.22
             parts.append(f"ProfitYoY={profit_g:+.1%}")
+        if np.isfinite(nim):
+            weighted_sum += 0.18 * float(np.tanh((nim - 0.032) / 0.01))
+            active_weight += 0.18
+            parts.append(f"NIM={nim:.2%}")
+        if np.isfinite(roa):
+            weighted_sum += 0.10 * float(np.tanh((roa - 0.015) / 0.008))
+            active_weight += 0.10
+            parts.append(f"ROA={roa:.2%}")
+        if np.isfinite(cir):
+            weighted_sum += 0.10 * float(np.tanh((0.38 - cir) / 0.12))
+            active_weight += 0.10
+            parts.append(f"CIR={cir:.1%}")
+        if np.isfinite(credit_g):
+            weighted_sum += 0.10 * float(np.tanh((credit_g - 0.12) / 0.12))
+            active_weight += 0.10
+            parts.append(f"CreditYoY={credit_g:+.1%}")
 
-        score = _clip_unit(score)
+        score = _clip_unit(weighted_sum / active_weight) if active_weight > 0.0 else 0.0
         label = "BULLISH" if score > 0.15 else ("BEARISH" if score < -0.15 else "NEUTRAL")
         return FundamentalSignal(
             ticker=ticker,
@@ -485,11 +509,12 @@ class NewsSentimentAgent:
             lines = []
             for _, art in sub.iterrows():
                 eff_s = art["_eff_date"].strftime("%Y-%m-%d")
-                if art.get("extraction_status") == "LLM_EXTRACTED":
+                if art.get("extraction_status") in {"LLM_EXTRACTED", "RULE_VN_LEXICON"}:
                     sc = _safe_float(art.get("sentiment_score"), 0.0)
+                    txt_s = str(art.get("summary_en") or art.get("title") or "")
                     lines.append(
                         f"- [{eff_s} | {art.get('materiality', 'low')} | {art.get('event_type', 'market_commentary')} | "
-                        f"{art.get('sentiment', 'neutral')} {sc:+.2f}] {art.get('summary_en', '')}"
+                        f"{art.get('sentiment', 'neutral')} {sc:+.2f}] {txt_s}"
                     )
                 else:
                     lines.append(f"- [{eff_s}] {art.get('title', '')} | {art.get('lead', '')}")
@@ -506,14 +531,21 @@ class NewsSentimentAgent:
                 system_prompt=self.SYSTEM_PROMPT,
             )
 
-        ext = sub[sub["extraction_status"] == "LLM_EXTRACTED"]
+        ext = sub[sub["extraction_status"].isin(["LLM_EXTRACTED", "RULE_VN_LEXICON"])]
         if not ext.empty:
             weights_map = {"high": 1.0, "medium": 0.6, "low": 0.25}
             w = ext["materiality"].map(weights_map).fillna(0.25).astype(float)
             s = pd.to_numeric(ext["sentiment_score"], errors="coerce").fillna(0.0).astype(float)
             ev_active = False
             if self.event_study_priors and "event_type" in ext.columns:
-                ev_raw = ext["event_type"].astype(str).map(self.event_study_priors)
+                ev_alias = {
+                    "cash_dividend": "dividend_capital",
+                    "stock_dividend": "dividend_capital",
+                    "issuance": "dividend_capital",
+                    "agm_egm": "governance_management",
+                }
+                norm_ev = ext["event_type"].astype(str).map(lambda x: x if x in self.event_study_priors else ev_alias.get(x, x))
+                ev_raw = norm_ev.map(self.event_study_priors)
                 ev_mask = ev_raw.notna()
                 if ev_mask.any():
                     ev_scaled = (ev_raw.fillna(0.0).astype(float) / 0.02).clip(-0.35, 0.35)

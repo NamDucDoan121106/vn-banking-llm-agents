@@ -234,6 +234,19 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_live_bot_task.ps1 -Ac
 powershell -ExecutionPolicy Bypass -File .\scripts\install_live_bot_task.ps1 -Action Install
 ```
 
+### 4.11. Chạy bằng Docker (`docker: env`) & Quy trình `Local -> Google Colab --(output)--> Web`
+```powershell
+# 1. Tạo file .env từ mẫu (tuỳ chỉnh LLM_PROVIDER / LLM_MODEL / OLLAMA_BASE_URL / GEMINI_API_KEY)
+Copy-Item .env.example .env
+
+# 2. Build & chạy Web App bằng Docker Compose (giữ bền dữ liệu ./data/live, ./outputs, ./.cache/llm)
+docker compose up -d --build
+# Mở http://127.0.0.1:8501/
+```
+**Kết nối Google Colab GPU (`notebooks/01_live_llm_colab_t4.ipynb`) về Web Docker:**
+- **Mode A (Live Tunnel):** Chạy Ô 1 → Ô 4 trên Colab GPU (`qwen2.5:7b` trên T4 hoặc `qwen2.5:14b` trên L4/A100), copy 3 dòng `LLM_PROVIDER=ollama`, `LLM_MODEL=...`, `OLLAMA_BASE_URL=https://xxxx.trycloudflare.com` vào `.env` rồi chạy `docker compose up -d` (hoặc dán thẳng vào mục **Mô hình AI** ở thanh bên Web).
+- **Mode B (Batch Output Zip):** Đặt `RUN_BATCH = True` ở Ô 5 trên Colab để tải `colab_outputs.zip`, sau đó bấm **Nhập output Colab (.zip)** ngay ở thanh bên Web (hoặc giải nén vào `./outputs/` rồi gọi `POST /api/reload`).
+
 ---
 
 ## 5. Bản đồ Tài liệu Dự án

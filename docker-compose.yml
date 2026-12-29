@@ -1,0 +1,23 @@
+services:
+  web:
+    build: .
+    container_name: hose-banking-ai-advisor
+    ports:
+      - "${WEB_PORT:-8501}:8501"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      WEB_HOST: "0.0.0.0"
+      WEB_PORT: "8501"
+      AUTO_SYNC_MINUTES: "${AUTO_SYNC_MINUTES:-30}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-gemini}"
+      LLM_MODEL: "${LLM_MODEL:-gemini-3.1-flash-lite}"
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-}"
+    volumes:
+      - ./data/live:/app/data/live
+      - ./outputs:/app/outputs
+      - ./.cache/llm:/app/.cache/llm
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

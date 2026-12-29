@@ -66,6 +66,7 @@ const VETO_VI = {
 };
 
 const THEME_STORAGE_KEY = "hose_ai_theme";
+const LLM_CFG_STORAGE_KEY = "hose_ai_llm_cfg";
 
 const els = {
   sidebarDrawer: document.getElementById("sidebarDrawer"),
@@ -80,6 +81,11 @@ const els = {
   riskSelect: document.getElementById("riskSelect"),
   p0GuardToggle: document.getElementById("p0GuardToggle"),
   applyCfgBtn: document.getElementById("applyCfgBtn"),
+  aiProviderSelect: document.getElementById("aiProviderSelect"),
+  aiModelInput: document.getElementById("aiModelInput"),
+  ollamaUrlInput: document.getElementById("ollamaUrlInput"),
+  colabZipInput: document.getElementById("colabZipInput"),
+  colabImportBtn: document.getElementById("colabImportBtn"),
   themeToggleBtn: document.getElementById("themeToggleBtn"),
   themeToggleLabel: document.getElementById("themeToggleLabel"),
   themeIconMoon: document.getElementById("themeIconMoon"),
@@ -226,6 +232,61 @@ function showToast(text, isError = false) {
 function actionBadge(act) {
   const key = act === "BUY" || act === "REDUCE" ? act : "HOLD";
   return `<span class="badge badge-${key}">${ACTION_ICONS[key]}<span>${esc(ACTION_VI[key])}</span></span>`;
+}
+
+function vetoChip(dv) {
+  if (!dv || !dv.veto_triggered) return "";
+  if (dv.veto_severity === "HARD_VETO") {
+    return `<span class="veto-chip veto-chip-hard" title="Bị bộ lọc rủi ro chặn mở vị thế Mua mới">Chặn Mua (Veto)</span>`;
+  }
+  if (dv.veto_severity === "SOFT_HAIRCUT") {
+    const mult = Number(dv.exposure_multiplier ?? 1);
+    return `<span class="veto-chip veto-chip-soft" title="Hệ số tỷ trọng sau kiểm soát rủi ro: ${mult.toFixed(2)}x">Hạ tỷ trọng (${mult.toFixed(2)}x)</span>`;
+  }
+  return "";
+}
+
+function getLlmConfig() {
+  const provider = (els.aiProviderSelect?.value || "gemini").trim().toLowerCase();
+  const model = (els.aiModelInput?.value || (provider === "ollama" ? "qwen2.5:14b" : "gemini-3.1-flash-lite")).trim();
+  const ollamaUrl = (els.ollamaUrlInput?.value || "").trim();
+  return { provider, model, ollama_url: ollamaUrl };
+}
+
+function saveLlmConfig() {
+  try {
+    window.localStorage.setItem(LLM_CFG_STORAGE_KEY, JSON.stringify(getLlmConfig()));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function hasSavedLlmConfig() {
+  try {
+    return Boolean(window.localStorage.getItem(LLM_CFG_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function applyLlmDefaults(defaults) {
+  if (!defaults || hasSavedLlmConfig()) return;
+  if (defaults.provider && els.aiProviderSelect) els.aiProviderSelect.value = defaults.provider;
+  if (defaults.model && els.aiModelInput) els.aiModelInput.value = defaults.model;
+  if (typeof defaults.ollama_url === "string" && els.ollamaUrlInput) els.ollamaUrlInput.value = defaults.ollama_url;
+}
+
+function initLlmConfig() {
+  try {
+    const raw = window.localStorage.getItem(LLM_CFG_STORAGE_KEY);
+    if (!raw) return;
+    const cfg = JSON.parse(raw);
+    if (cfg.provider && els.aiProviderSelect) els.aiProviderSelect.value = cfg.provider;
+    if (cfg.model && els.aiModelInput) els.aiModelInput.value = cfg.model;
+    if (typeof cfg.ollama_url === "string" && els.ollamaUrlInput) els.ollamaUrlInput.value = cfg.ollama_url;
+  } catch {
+    // Ignore malformed saved state
+  }
 }
 
 function bankFullName(ticker) {
@@ -493,7 +554,7 @@ function renderBanksTable(d) {
         <td class="num ${m5Cls}">${fmtPct(b.momentum_5d, 2, true)}</td>
         <td class="num">${b.rsi_14 !== null ? Number(b.rsi_14).toFixed(1) : "N/A"}</td>
         <td class="num ${jCls}"><strong>${Number(b.judge_score).toFixed(3)}</strong></td>
-        <td>${actionBadge(b.action)}</td>
+        <td>${actionBadge(b.action)}${vetoChip(b.debate_veto)}</td>
         <td class="num"><span class="mini-w-bar"><span class="mini-w-fill" style="width:${barW.toFixed(0)}%"></span></span><strong>${wPct.toFixed(1)}%</strong></td>
         <td class="num">${Number(b.target_shares).toLocaleString("en-US")}</td>
         <td class="num">${fmtVnd(b.est_order_vnd)}</td>
@@ -932,7 +993,7 @@ function renderAgentDetails(bank, detail) {
   els.detailChartTitle.textContent = `${labelTitle} (${detail.days} phiên)`;
   els.detailPriceBadge.textContent = `${fmtVnd(bank.close_vnd)} · RSI14 ${bank.rsi_14 !== null ? Number(bank.rsi_14).toFixed(1) : "N/A"}`;
   els.detailAgentTitle.textContent = `Phân tích chi tiết: ${labelTitle}`;
-  els.detailActionBadge.innerHTML = actionBadge(bank.action);
+  els.detailActionBadge.innerHTML = `${actionBadge(bank.action)}${vetoChip(bank.debate_veto)}`;
 
   renderPriceLevelsStrip(bank);
   renderProposalBox(bank);
@@ -972,8 +1033,12 @@ function renderAgentDetails(bank, detail) {
         ? "veto-hard"
         : (dv.veto_severity === "SOFT_HAIRCUT" ? "veto-haircut" : "veto-ok");
       const vetoTitle = VETO_VI[dv.veto_severity] || VETO_VI.NONE;
+      const dissentHtml = bank.dissent_summary
+        ? `<p class="dissent-note">${esc(bank.dissent_summary)}</p>`
+        : "";
       els.detailDebateVeto.innerHTML = `
         <h3>Tranh biện phe Mua vs phe Bán (${dv.n_rounds || 2} vòng)</h3>
+        ${dissentHtml}
         <div class="debate-cols">
           <div class="debate-card debate-bull">
             <div class="debate-card-head"><span class="pos">Phe Mua</span><span class="mono">${bullPct}%</span></div>
@@ -1154,6 +1219,7 @@ async function sendChat(questionText) {
         risk: els.riskSelect.value || "balanced",
         p0_guard: Boolean(els.p0GuardToggle?.checked),
         use_llm: els.useLlmToggle.checked,
+        ...getLlmConfig(),
       }),
     });
     loader.remove();
@@ -1243,6 +1309,7 @@ async function pollBackgroundSync() {
   try {
     const h = await fetchJson("/api/health");
     updateAutoSyncPill(h.auto_sync, h.synced_at);
+    applyLlmDefaults(h.llm_defaults);
     if (h.synced_at && state.lastSyncedAt && h.synced_at !== state.lastSyncedAt) {
       state.lastSyncedAt = h.synced_at;
       await loadDashboard();
@@ -1274,7 +1341,9 @@ async function loadDigestPanel() {
   const risk = els.riskSelect?.value || "balanced";
   const p0 = els.p0GuardToggle?.checked ? 1 : 0;
   try {
-    const d = await fetchJson(`/api/digest?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
+    const llmCfg = getLlmConfig();
+    const qsUrl = `/api/digest?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}&provider=${encodeURIComponent(llmCfg.provider)}&model=${encodeURIComponent(llmCfg.model)}&ollama_url=${encodeURIComponent(llmCfg.ollama_url)}`;
+    const d = await fetchJson(qsUrl);
     const modeTag = d.mode_used === "llm" ? `Phân tích sâu AI (${d.tokens_used || 0} tok)` : "Tóm tắt nhanh (0 token)";
     const totalN = Number(d.total_notifications || 0);
     if (els.digestTabCount) {
@@ -1524,7 +1593,8 @@ els.webPreviewPushBtn?.addEventListener("click", async () => {
     const cap = Number(els.capitalInput?.value || 500000000);
     const risk = els.riskSelect?.value || "balanced";
     const p0 = els.p0GuardToggle?.checked ? 1 : 0;
-    const pv = await fetchJson(`/api/push/preview?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}`);
+    const llmCfg = getLlmConfig();
+    const pv = await fetchJson(`/api/push/preview?days=${days}&mode=${encodeURIComponent(mode)}&capital=${encodeURIComponent(cap)}&risk=${encodeURIComponent(risk)}&p0=${p0}&provider=${encodeURIComponent(llmCfg.provider)}&model=${encodeURIComponent(llmCfg.model)}&ollama_url=${encodeURIComponent(llmCfg.ollama_url)}`);
     const cards = pv.cards || [];
     if (cards.length) {
       els.webPushPreviewBox.innerHTML = `
@@ -1590,6 +1660,7 @@ els.digestSendMobileBtn?.addEventListener("click", async () => {
         capital: Number(els.capitalInput?.value || 500000000),
         risk: els.riskSelect?.value || "balanced",
         p0_guard: Boolean(els.p0GuardToggle?.checked),
+        ...getLlmConfig(),
       }),
     });
     showToast(res.message || "Đã gửi các thẻ phân tích về điện thoại.");
@@ -1632,8 +1703,50 @@ document.querySelectorAll(".chip-btn").forEach((chip) => {
   chip.addEventListener("click", () => sendChat(chip.dataset.prompt));
 });
 
+els.aiProviderSelect?.addEventListener("change", () => {
+  if (els.aiModelInput) {
+    if (els.aiProviderSelect.value === "ollama" && els.aiModelInput.value === "gemini-3.1-flash-lite") {
+      els.aiModelInput.value = "qwen2.5:14b";
+    } else if (els.aiProviderSelect.value === "gemini" && els.aiModelInput.value.startsWith("qwen")) {
+      els.aiModelInput.value = "gemini-3.1-flash-lite";
+    }
+  }
+  saveLlmConfig();
+});
+els.aiModelInput?.addEventListener("change", saveLlmConfig);
+els.ollamaUrlInput?.addEventListener("change", saveLlmConfig);
+
+els.colabImportBtn?.addEventListener("click", () => {
+  els.colabZipInput?.click();
+});
+
+els.colabZipInput?.addEventListener("change", async () => {
+  const file = els.colabZipInput?.files?.[0];
+  if (!file) return;
+  els.colabImportBtn.disabled = true;
+  try {
+    const res = await fetch("/api/colab/import-output", {
+      method: "POST",
+      headers: { "Content-Type": "application/zip" },
+      body: file,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    await loadDashboard();
+    await loadNewsFeed();
+    await loadDigestPanel();
+    showToast(data.message || `Đã nhập ${data.extracted_count} file output từ Colab.`);
+  } catch (err) {
+    showToast(`Nhập output Colab thất bại: ${err.message}`, true);
+  } finally {
+    els.colabImportBtn.disabled = false;
+    els.colabZipInput.value = "";
+  }
+});
+
 /* Initial Boot */
 initTheme();
+initLlmConfig();
 setupTabs();
 loadDashboard();
 loadDigestPanel();
@@ -1641,4 +1754,5 @@ loadWebPushConfig();
 loadNewsFeed();
 loadBctcHistory();
 loadCorporateEvents();
+pollBackgroundSync();
 window.setInterval(pollBackgroundSync, 20000);
