@@ -145,6 +145,20 @@ class AdvisorRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/reports/workflow":
+            self._serve_file(
+                OUTPUTS_DIR / "archify" / "workflow_overview.html",
+                allowed_root=OUTPUTS_DIR / "archify",
+            )
+            return
+
+        if path == "/reports/architecture":
+            self._serve_file(
+                OUTPUTS_DIR / "archify" / "architecture_overview.html",
+                allowed_root=OUTPUTS_DIR / "archify",
+            )
+            return
+
         if path.startswith("/static/"):
             rel = path[len("/static/"):]
             if not rel or ".." in rel or "\\" in rel:

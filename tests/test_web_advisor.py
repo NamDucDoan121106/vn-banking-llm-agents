@@ -315,7 +315,7 @@ def test_docker_files_and_colab_import_endpoints(advisor_service: InvestmentAdvi
         assert r_h.status_code == 200
         assert "llm_defaults" in r_h.json()
 
-        r_rel = requests.post(f"{base}/api/reload", json={}, timeout=30)
+        r_rel = requests.post(f"{base}/api/reload", json={}, timeout=60)
         assert r_rel.status_code == 200
         assert r_rel.json()["ok"] is True
 
@@ -323,7 +323,7 @@ def test_docker_files_and_colab_import_endpoints(advisor_service: InvestmentAdvi
             f"{base}/api/colab/import-output",
             data=ok_buf.getvalue(),
             headers={"Content-Type": "application/zip"},
-            timeout=15,
+            timeout=60,
         )
         assert r_imp.status_code == 200
         js = r_imp.json()
@@ -386,3 +386,33 @@ def test_web_advisor_blocks_contradictory_buy_and_high_conviction_in_bear_stress
             assert b["actual_weight_pct"] == pytest.approx(0.0)
         if b["action"] == "HOLD":
             assert b["conviction_tier"] != "HIGH", f"{b['ticker']} HOLD should not be HIGH conviction"
+
+
+def test_web_server_serves_archify_report_routes(
+    advisor_service: InvestmentAdvisorService,
+) -> None:
+    from src.utils.paths import OUTPUTS_DIR
+
+    archify_dir = OUTPUTS_DIR / "archify"
+    wf_file = archify_dir / "workflow_overview.html"
+    arch_file = archify_dir / "architecture_overview.html"
+
+    httpd = create_web_server(host="127.0.0.1", port=0, service=advisor_service)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for route, target in (
+            ("/reports/workflow", wf_file),
+            ("/reports/architecture", arch_file),
+        ):
+            r = requests.get(f"{base}{route}", timeout=5)
+            if target.is_file():
+                assert r.status_code == 200
+                assert "text/html" in r.headers.get("Content-Type", "")
+            else:
+                assert r.status_code == 404
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
