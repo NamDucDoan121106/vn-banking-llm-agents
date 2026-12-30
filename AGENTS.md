@@ -4,7 +4,7 @@ These rules are automatically loaded on every session in `C:\Users\USER\Download
 They encode real bugs, regressions, and boundaries discovered during development so they are never repeated.
 
 ## Latest Checkpoint
-- See [`docs/CHECKPOINT_2026-12-30.md`](docs/CHECKPOINT_2026-12-30.md) for current `142 passed` test baseline, live Docker `as_of=2026-12-30` status, regime-calibrated M8 OOS metrics (`Val_2025` & held-out `Test_2026`), and next-day resume commands.
+- See [`docs/CHECKPOINT_2026-12-30.md`](docs/CHECKPOINT_2026-12-30.md) for current `150 passed, 0 warnings` test baseline, Archify `0 errors / 0 cycles`, live Docker `as_of=2026-12-30` status, regime-calibrated M8 OOS metrics (`Val_2025` & held-out `Test_2026`), and next-day resume commands.
 
 ---
 

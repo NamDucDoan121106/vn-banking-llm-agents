@@ -14,7 +14,8 @@ from sklearn.metrics import accuracy_score, f1_score
 from src.agents.orchestrator import MultiAgentOrchestrator, allocate_weights_with_hysteresis
 from src.backtest.engine import BacktestConfig, run_backtest
 from src.eventstudy.car import run_market_model_event_study
-from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
+from src.features.fundamental_pit import build_track_b_pit_fundamental_tables
+from src.features.labels import _label_true_3class
 from src.regime.detector import detect_market_regimes
 from src.utils.config import load_config
 from src.utils.logger import setup_logger
@@ -23,14 +24,6 @@ from src.utils.paths import RESEARCH_DATA_DIR, TABLES_DIR
 logger = setup_logger("bm02_alignment")
 
 CLASS_ORDER = ["DOWN", "SIDEWAYS", "UP"]
-
-
-def _label_true_3class(rets: pd.Series, band: float = 0.01) -> pd.Series:
-    arr = pd.to_numeric(rets, errors="coerce")
-    return pd.Series(
-        np.where(arr > band, "UP", np.where(arr < -band, "DOWN", "SIDEWAYS")),
-        index=rets.index,
-    )
 
 
 def _label_pred_numeric_3class(preds: pd.Series, thr: float) -> pd.Series:

@@ -9,7 +9,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from src.data.news import (
+from src.data.news_common import (
     BaseNewsSource,
     clean_text,
     generate_article_id,

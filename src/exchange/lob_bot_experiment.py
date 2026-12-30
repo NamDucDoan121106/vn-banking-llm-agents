@@ -335,7 +335,7 @@ def run_lob_bot_experiment(
 
     mlp_pipe = Pipeline([
         ("scaler", StandardScaler()),
-        ("clf", MLPClassifier(hidden_layer_sizes=(32, 16), alpha=1.0, max_iter=200, random_state=seed)),
+        ("clf", MLPClassifier(hidden_layer_sizes=(32, 16), alpha=1.0, max_iter=600, early_stopping=True, n_iter_no_change=15, random_state=seed)),
     ])
     mlp_pipe.fit(X_train, y_train)
     probs_mlp = mlp_pipe.predict_proba(X_test)[:, 1]

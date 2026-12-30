@@ -11,12 +11,13 @@
 ---
 
 ## 1. Verified System State
-- **Pytest baseline:** `142 passed, 1 warning` (`.\.venv\Scripts\python.exe -m pytest -q`)
+- **Pytest baseline:** `150 passed, 0 failed, 0 warnings` (`.\.venv\Scripts\python.exe -m pytest -q`)
+- **Archify Code Analysis (`--language py`, 74 files):** **`errors = 0`, `cycles = 0`** (all package & file-level import cycles eliminated; guarded by `tests/test_architecture_invariants.py`)
+- **Frontend syntax:** `Get-Content -Raw -Encoding UTF8 src\web\static\app.js | node --check --input-type=module` → `0` errors
 - **Live Docker container:** `hose-banking-ai-advisor` (`28102026-web`) — **`Up (healthy)`** at `http://127.0.0.1:8501/`
-  - `GET /api/health` → `status: ok`, `as_of: 2026-12-30`, `auto_sync.enabled: true`, `last_sync_at: 2026-12-30T20:18:01+07:00`
-  - `POST /api/sync` → `HTTP 200 ok` (CafeF, Vietstock, VnExpress & BCTC PIT)
+  - `GET /api/health` → `status: ok`, `as_of: 2026-12-30`, `auto_sync.enabled: true`
   - `GET /api/model-eval` → `schema_version: 2`, `as_of: 2026-12-30`, `12` OOS benchmark rows + live rolling 90-session eval (`outputs/live_bot/live_model_eval.json`)
-  - `GET /api/state` → 7/7 HOSE banks with calibrated 3-class probabilities summing to `100.0%`
+  - `GET /api/state` → `BEAR_STRESS`, `invested_pct: 0.0%`, 7/7 HOSE banks with consistent actions & probabilities summing to `100.0%`, **`0` contradictions** (`VPB`/`TCB` downgraded to `HOLD / 0.0% / MEDIUM`, `VCB`/`BID` `REDUCE / 0.0% / HIGH`)
 
 ---
 
@@ -43,20 +44,21 @@ All calibration parameters (`base_bias=-0.08`, `bear_shift=-0.08`, `action_thres
 ---
 
 ## 3. Key Files Created / Updated Today
-- `src/models/ensemble_3class.py` & `src/models/__init__.py` — added & exported `calibrate_regime_3class_decision`
+- `src/models/ensemble_3class.py` & `src/models/__init__.py` — added & exported `calibrate_regime_3class_decision`; added optional `action` alignment to `classify_conviction_tier`
 - `src/agents/debate_veto.py` — wired `calibrate_regime_3class_decision` into `DebateVetoOrchestrator.evaluate_day` (3-class path only; legacy M5/M7 untouched)
-- `tests/test_ensemble_3class.py`, `tests/test_judge_3class_fusion.py`, `tests/test_accuracy_benchmark.py`
+- **Zero-cycle architecture refactors:** `src/utils/env_runtime.py`, `src/features/track_a_features.py`, `src/features/fundamental_pit.py`, `src/features/labels.py`, `src/data/news_common.py`, `src/eventstudy/priors.py` (with full backwards-compatible re-exports in `vnstock_adapter.py`, `baselines.py`, `track_b_fundamental.py`, `bm02_alignment.py`, `news.py`, `realtime_bot.py`)
+- `src/web/advisor_engine.py` — `BEAR_STRESS` + M8 `REDUCE` (`prob_down >= 55%`) forces `w = 0.0` and blocks contradictory `BUY`; passes `action` to `classify_conviction_tier`
+- `src/exchange/lob_bot_experiment.py` — resolved `MLPClassifier` `ConvergenceWarning` (`max_iter=600, early_stopping=True`)
+- `tests/test_architecture_invariants.py`, `tests/test_ensemble_3class.py`, `tests/test_judge_3class_fusion.py`, `tests/test_accuracy_benchmark.py`, `tests/test_web_advisor.py`
 - `outputs/tables/accuracy_post_fix_audit.csv`, `outputs/live_bot/live_model_eval.json`
 - `docs/superpowers/specs/2026-12-30-regime-calibration-design.md`, `docs/superpowers/plans/2026-12-30-regime-calibration.md`
 
 ---
 
 ## 4. Suggested Next Steps for Tomorrow
-1. **Align Web UI action source vs `M8` `BEAR_STRESS` probability display (HIGH UX value):**
-   - Observed live on `2026-12-30`: `advisor_engine.py` currently reads `action` & `judge_score` from `OnlineHedge` (`s.judge`) while displaying `conviction_tier` & calibrated `prob_up/prob_sideways/prob_down` from `M8` (`tr.final_snapshot.judge`). As a result, `VPB` and `TCB` displayed `BUY` next to `prob_down = 58–60%` and `Độ tin cậy cao` (meaning high downside conviction!).
-   - Fix: either align `conviction_tier` direction to the displayed `action` (or let users toggle `OnlineHedge` vs `M8 Calibrated`) so `BUY` never sits next to a bearish `Độ tin cậy cao` pill.
-2. **Optional live Colab GPU LLM test:** Test `notebooks/01_live_llm_colab_t4.ipynb` with `qwen2.5:14b` via Cloudflare tunnel pasted into the Web UI `OLLAMA_BASE_URL` setting.
-3. **NCKH Report / Thesis tables:** Export the complete Before-vs-After progression (`M5 → M7 → M8 raw → M8 regime-calibrated`) directly from `outputs/tables/accuracy_post_fix_audit.csv`.
+1. **Optional live Colab GPU LLM test:** Test `notebooks/01_live_llm_colab_t4.ipynb` with `qwen2.5:14b` via Cloudflare tunnel pasted into the Web UI `OLLAMA_BASE_URL` setting.
+2. **NCKH Report / Thesis tables:** Export the complete Before-vs-After progression (`M5 → M7 → M8 raw → M8 regime-calibrated`) directly from `outputs/tables/accuracy_post_fix_audit.csv`.
+3. **Optional maintainability refactor:** Split `sync_live_fundamentals` (`src/live/data_updater.py`, cyclomatic complexity 80) if further collector changes are planned.
 
 ---
 

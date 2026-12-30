@@ -23,10 +23,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.experiments.baselines import TECH_FEATURE_COLS, prepare_track_a_features
-from src.features.labels import build_forward_labels
+from src.features.labels import build_forward_labels, label_true_3class as _label_true_3class
+from src.features.track_a_features import TECH_FEATURE_COLS, prepare_track_a_features
 from src.regime.detector import detect_market_regimes
-from src.reporting.bm02_alignment import _label_true_3class
 
 CLASS_LABELS: Tuple[str, str, str] = ("DOWN", "SIDEWAYS", "UP")
 LABEL_TO_INT: Dict[str, int] = {"DOWN": 0, "SIDEWAYS": 1, "UP": 2}
@@ -84,8 +83,9 @@ def classify_conviction_tier(
     p_sideways: float,
     p_down: float,
     veto_severity: str = "NONE",
+    action: Optional[str] = None,
 ) -> Tuple[str, str]:
-    """Map 3-class probabilities and Risk Veto severity into a human-friendly conviction tier."""
+    """Map 3-class probabilities, Risk Veto severity, and optional action into a conviction tier."""
     sev = str(veto_severity or "NONE").strip().upper()
     if sev == "HARD_VETO":
         return "CAUTIOUS", "Thận trọng (Veto)"
@@ -95,6 +95,15 @@ def classify_conviction_tier(
     pdn = float(p_down) if np.isfinite(p_down) else 1.0 / 3.0
     max_dir = max(pu, pdn)
     edge = abs(pu - pdn)
+
+    if action is not None:
+        act = str(action).strip().upper()
+        if (act == "BUY" and pdn > pu + 0.05) or (act == "REDUCE" and pu > pdn + 0.05):
+            return "CAUTIOUS", "Thận trọng (Tín hiệu trái chiều)"
+        if act == "HOLD":
+            if ps >= max_dir + 0.08:
+                return "CAUTIOUS", "Thận trọng (Đi ngang)"
+            return "MEDIUM", "Trung bình"
 
     if sev == "NONE" and max_dir >= 0.46 and edge >= 0.14 and max_dir >= ps:
         return "HIGH", "Độ tin cậy cao"

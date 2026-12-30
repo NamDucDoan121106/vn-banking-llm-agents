@@ -260,3 +260,26 @@ def test_calibrate_regime_3class_decision_debias_and_bear_stress() -> None:
     )
     assert c_dom_sw["score"] == pytest.approx(0.12, abs=1e-6)
     assert c_dom_sw["action"] == "HOLD"
+
+
+def test_classify_conviction_tier_action_alignment() -> None:
+    assert classify_conviction_tier(0.28, 0.14, 0.58, veto_severity="NONE", action="BUY") == (
+        "CAUTIOUS",
+        "Thận trọng (Tín hiệu trái chiều)",
+    )
+    assert classify_conviction_tier(0.58, 0.14, 0.28, veto_severity="NONE", action="REDUCE") == (
+        "CAUTIOUS",
+        "Thận trọng (Tín hiệu trái chiều)",
+    )
+    assert classify_conviction_tier(0.25, 0.17, 0.58, veto_severity="NONE", action="HOLD") == (
+        "MEDIUM",
+        "Trung bình",
+    )
+    assert classify_conviction_tier(0.58, 0.17, 0.25, veto_severity="NONE", action="BUY") == (
+        "HIGH",
+        "Độ tin cậy cao",
+    )
+    assert classify_conviction_tier(0.22, 0.18, 0.60, veto_severity="NONE", action="REDUCE") == (
+        "HIGH",
+        "Độ tin cậy cao",
+    )

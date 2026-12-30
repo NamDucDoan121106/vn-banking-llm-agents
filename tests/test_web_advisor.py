@@ -368,3 +368,21 @@ def test_web_advisor_exposes_3class_probs_conviction_and_model_eval(
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_web_advisor_blocks_contradictory_buy_and_high_conviction_in_bear_stress(
+    advisor_service: InvestmentAdvisorService,
+) -> None:
+    st = advisor_service.get_dashboard_state()
+    for b in st["banks"]:
+        if b["action"] == "BUY" and float(b["prob_down_pct"]) > float(b["prob_up_pct"]) + 5.0:
+            assert b["conviction_tier"] == "CAUTIOUS", f"{b['ticker']} BUY vs prob_down={b['prob_down_pct']}"
+        if (
+            st["regime"]["name"] == "BEAR_STRESS"
+            and (b.get("debate_veto") or {}).get("final_action") == "REDUCE"
+            and float(b["prob_down_pct"]) >= 55.0
+        ):
+            assert b["action"] != "BUY", f"{b['ticker']} should not BUY into BEAR_STRESS prob_down>=55%"
+            assert b["actual_weight_pct"] == pytest.approx(0.0)
+        if b["action"] == "HOLD":
+            assert b["conviction_tier"] != "HIGH", f"{b['ticker']} HOLD should not be HIGH conviction"

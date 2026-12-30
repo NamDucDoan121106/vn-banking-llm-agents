@@ -22,7 +22,7 @@ from scipy.stats import spearmanr
 from src.agents.debate_veto import DebateVetoOrchestrator
 from src.agents.orchestrator import MultiAgentOrchestrator
 from src.experiments.track_b_fundamental import build_track_b_pit_fundamental_tables
-from src.live.realtime_bot import _load_frozen_event_priors
+from src.eventstudy.priors import load_frozen_event_priors as _load_frozen_event_priors
 from src.models.ensemble_3class import (
     build_multimodal_feature_panel,
     classify_conviction_tier,

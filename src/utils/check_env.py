@@ -13,7 +13,7 @@ import sys
 import requests
 from dotenv import load_dotenv
 
-from src.data.vnstock_adapter import detect_vnstock_runtime, is_placeholder_secret
+from src.utils.env_runtime import detect_vnstock_runtime, is_placeholder_secret
 from src.utils.config import load_config
 from src.utils.paths import ROOT_DIR
 

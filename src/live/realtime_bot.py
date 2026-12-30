@@ -14,6 +14,7 @@ import pandas as pd
 from src.agents.orchestrator import allocate_weights_with_hysteresis
 from src.agents.schemas import MultiAgentSnapshot
 from src.agents.self_learning_bot import SelfLearningHOSEBot
+from src.eventstudy.priors import _load_frozen_event_priors
 from src.exchange.order_book import round_to_hose_lot
 from src.experiments.baselines import TECH_FEATURE_COLS, _build_model_registry, prepare_track_a_features
 from src.features.labels import build_forward_labels
@@ -320,19 +321,6 @@ def _load_self_learning_state(bot: SelfLearningHOSEBot, mem_path: Path) -> None:
             bot.memory.playbook_rules = [str(r) for r in raw["playbook_rules"][:4]]
     except Exception as exc:
         logger.warning(f"Could not restore self-learning memory from {mem_path}: {exc}")
-
-
-def _load_frozen_event_priors(ablation_csv: Path) -> Dict[str, float]:
-    if not ablation_csv.is_file():
-        return {}
-    try:
-        df = pd.read_csv(ablation_csv)
-        sub = df[df["variant"] == "Test2026_WithCausalEventStudyPrior"]
-        if not sub.empty and pd.notna(sub["event_priors_json"].iloc[0]):
-            return {k: float(v) for k, v in json.loads(str(sub["event_priors_json"].iloc[0])).items()}
-    except Exception:
-        pass
-    return {}
 
 
 def _build_recommended_orders(

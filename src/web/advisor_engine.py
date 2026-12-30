@@ -700,6 +700,21 @@ class InvestmentAdvisorService:
             close_vnd = float(row["Close"]) * PRICE_SCALE_TO_VND if row is not None else 0.0
             w = float(weight_by_t.get(t, 0.0))
             tr = debate_map.get(t)
+            veto_sev = tr.risk_veto.severity if (tr is not None and tr.risk_veto.veto_triggered) else "NONE"
+            j_final = tr.final_snapshot.judge if tr is not None else s.judge
+            raw_pu = j_final.prob_up if j_final.prob_up is not None else (row.get("prob_up") if row is not None else None)
+            raw_ps = j_final.prob_sideways if j_final.prob_sideways is not None else (row.get("prob_sideways") if row is not None else None)
+            raw_pd = j_final.prob_down if j_final.prob_down is not None else (row.get("prob_down") if row is not None else None)
+            try:
+                p_up = float(raw_pu) if (raw_pu is not None and pd.notna(raw_pu)) else (1.0 / 3.0)
+                p_sw = float(raw_ps) if (raw_ps is not None and pd.notna(raw_ps)) else (1.0 / 3.0)
+                p_dn = float(raw_pd) if (raw_pd is not None and pd.notna(raw_pd)) else (1.0 / 3.0)
+            except (TypeError, ValueError):
+                p_up, p_sw, p_dn = 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0
+            p_sum = p_up + p_sw + p_dn
+            if p_sum > 1e-9:
+                p_up, p_sw, p_dn = p_up / p_sum, p_sw / p_sum, p_dn / p_sum
+
             effective_action = s.judge.action
             if tr is not None and tr.risk_veto.veto_triggered:
                 if tr.risk_veto.severity == "HARD_VETO" and s.judge.action == "BUY":
@@ -707,6 +722,17 @@ class InvestmentAdvisorService:
                     w = 0.0
                 elif tr.risk_veto.severity == "SOFT_HAIRCUT" and w > 1e-9:
                     w = w * float(tr.risk_veto.exposure_multiplier)
+
+            # Prevent allocating fresh weight when BEAR_STRESS + M8 calibrated REDUCE + downside >= 55%
+            if (
+                base_regime.regime == "BEAR_STRESS"
+                and tr is not None
+                and tr.final_snapshot.judge.action == "REDUCE"
+                and p_dn >= 0.55
+            ):
+                if effective_action == "BUY":
+                    effective_action = "HOLD"
+                w = 0.0
 
             raw_shares = (cap * w) / close_vnd if (close_vnd > 0 and w > 1e-9) else 0.0
             lot_shares = int(round_to_hose_lot(raw_shares)) if raw_shares >= 100 else 0
@@ -738,21 +764,13 @@ class InvestmentAdvisorService:
                     "exposure_multiplier": round(float(tr.risk_veto.exposure_multiplier), 2),
                 }
 
-            veto_sev = tr.risk_veto.severity if (tr is not None and tr.risk_veto.veto_triggered) else "NONE"
-            j_final = tr.final_snapshot.judge if tr is not None else s.judge
-            raw_pu = j_final.prob_up if j_final.prob_up is not None else (row.get("prob_up") if row is not None else None)
-            raw_ps = j_final.prob_sideways if j_final.prob_sideways is not None else (row.get("prob_sideways") if row is not None else None)
-            raw_pd = j_final.prob_down if j_final.prob_down is not None else (row.get("prob_down") if row is not None else None)
-            try:
-                p_up = float(raw_pu) if (raw_pu is not None and pd.notna(raw_pu)) else (1.0 / 3.0)
-                p_sw = float(raw_ps) if (raw_ps is not None and pd.notna(raw_ps)) else (1.0 / 3.0)
-                p_dn = float(raw_pd) if (raw_pd is not None and pd.notna(raw_pd)) else (1.0 / 3.0)
-            except (TypeError, ValueError):
-                p_up, p_sw, p_dn = 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0
-            p_sum = p_up + p_sw + p_dn
-            if p_sum > 1e-9:
-                p_up, p_sw, p_dn = p_up / p_sum, p_sw / p_sum, p_dn / p_sum
-            tier_code, tier_vi = classify_conviction_tier(p_up, p_sw, p_dn, veto_severity=veto_sev)
+            tier_code, tier_vi = classify_conviction_tier(
+                p_up,
+                p_sw,
+                p_dn,
+                veto_severity=veto_sev,
+                action=effective_action,
+            )
 
             bank_item: Dict[str, Any] = {
                 "ticker": t,

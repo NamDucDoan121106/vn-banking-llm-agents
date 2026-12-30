@@ -149,3 +149,15 @@ def assert_labels_no_overlap(
             f"have {label_avail_col} >= test_start ({test_start.strftime('%Y-%m-%d')}); "
             f"max={max_avail}"
         )
+
+
+def label_true_3class(rets: pd.Series, band: float = 0.01) -> pd.Series:
+    """Classify realized forward returns into DOWN / SIDEWAYS / UP using symmetric ±band."""
+    arr = pd.to_numeric(rets, errors="coerce")
+    return pd.Series(
+        np.where(arr > band, "UP", np.where(arr < -band, "DOWN", "SIDEWAYS")),
+        index=rets.index,
+    )
+
+
+_label_true_3class = label_true_3class
