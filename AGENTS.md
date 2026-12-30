@@ -4,7 +4,7 @@ These rules are automatically loaded on every session in `C:\Users\USER\Download
 They encode real bugs, regressions, and boundaries discovered during development so they are never repeated.
 
 ## Latest Checkpoint
-- See [`docs/CHECKPOINT_2026-12-30.md`](docs/CHECKPOINT_2026-12-30.md) for current `150 passed, 0 warnings` test baseline, Archify `0 errors / 0 cycles`, live Docker `as_of=2026-12-30` status, regime-calibrated M8 OOS metrics (`Val_2025` & held-out `Test_2026`), and next-day resume commands.
+- See [`docs/CHECKPOINT_2026-12-30.md`](docs/CHECKPOINT_2026-12-30.md) for current `151 passed, 0 warnings` test baseline, Archify `0 errors / 0 cycles`, live Docker `as_of=2026-12-30` status, live Archify report routes (`/reports/workflow`, `/reports/architecture`), regime-calibrated M8 OOS metrics (`Val_2025` & held-out `Test_2026`), and next-day resume commands.
 
 ---
 
@@ -12,7 +12,7 @@ They encode real bugs, regressions, and boundaries discovered during development
 - **Target repo ONLY:** `https://github.com/NamDucDoan121106/vn-banking-llm-agents.git` (branch `main`). Do NOT apply fixes from unrelated repos (such as `PhamMinh-777/TradingAgents-`) unless the user explicitly switches repos.
 - **Frozen research data:** NEVER modify files under `data/research/`.
 - **Secrets:** NEVER commit `.env` or `data/live/mobile_push_config.json`.
-- **No noisy runtime commits:** When committing code changes, stage explicit files — do NOT blindly `git add .` runtime drift like `data/processed/corporate_events.parquet` or `outputs/live_bot/live_run_history.jsonl` unless intentionally updating them.
+- **No noisy runtime commits:** When committing code changes, stage explicit files — do NOT blindly `git add .` runtime drift like `data/processed/corporate_events.parquet`, `outputs/live_bot/*`, `.archify/`, or `outputs/archify/` unless intentionally updating them.
 - **Zero leakage / no p-hacking:** All feature engineering, model weights, decay factors, and decision thresholds MUST be tuned strictly on `Train (2020–2024)` / `Val_2025 (2025-01-01..2025-12-31)`. Keep `Test_2026 (2026-01-01..2026-09-30)` strictly held-out and report honest OOS numbers (never inflate stock accuracy).
 
 ---
@@ -26,6 +26,8 @@ They encode real bugs, regressions, and boundaries discovered during development
   - Keep news gate at `abs(news.score) >= 0.08` (NEVER revert to `>= 0.30`, which silently mutes live news & Event Study priors).
   - Keep SIDEWAYS hold guard at `abs(score) < 0.25` (NOT `0.12`, because `tanh(0.05/0.28) * 0.72/0.78 = 0.163` overrides a dominant `55% SIDEWAYS` vector when specialists are neutral).
 - **Hard Veto & Consistency Guard invariants:** `HARD_VETO` must NEVER keep `action="BUY"`, must force `actual_weight_pct = 0.0`, and must set `conviction_tier = "CAUTIOUS"`. `dissent_summary` must be populated whenever specialists disagree (`0` warnings / `0` violations on `Val_2025` & `Test_2026`).
+- **`BEAR_STRESS` + `REDUCE` UI contradiction & conviction alignment guard:** Always pass `action=...` to `classify_conviction_tier(...)` so `HOLD` is never `HIGH` and `BUY` against `prob_down > prob_up + 5%` downgrades to `CAUTIOUS`. In `advisor_engine.py`, when `regime == "BEAR_STRESS"`, `debate_veto.final_action == "REDUCE"`, and `prob_down >= 55%`, force `w = 0.0` and downgrade `BUY -> HOLD`.
+- **Zero-cycle architecture invariant:** Keep `0 errors / 0 cycles` across `src/` (enforced by `tests/test_architecture_invariants.py`). Never import upward from `src/models`, `src/agents`, or `src/live` into `src/experiments` or `src/reporting` — put shared helpers in leaf modules (`src/utils/env_runtime.py`, `src/features/track_a_features.py`, `src/features/fundamental_pit.py`, `src/features/labels.py`, `src/eventstudy/priors.py`, `src/data/news_common.py`).
 - **M8 regime-aware calibration (`calibrate_regime_3class_decision`):** Apply frozen `Val_2025` parameters (`base_bias=-0.08`, `bear_shift=-0.08`, `action_threshold=0.06`, `bear_prob_logit_shift=-0.22`) ONLY on the 3-class path in `DebateVetoOrchestrator` (leaving legacy `M5`/`M7` untouched). Never tune these on `Test_2026`. Constant regime offsets strictly preserve cross-sectional `RankIC`.
 - **Exact Pydantic literals (do not guess names):**
   - `FundamentalSignal.pit_status`: `'VERIFIED_PIT'` or `'NO_VERIFIED_FUNDAMENTAL'` (NOT `'UNVERIFIED_EXCLUDED'`).
@@ -41,10 +43,13 @@ They encode real bugs, regressions, and boundaries discovered during development
   - Live bot test is `tests/test_live_realtime_bot.py` (NOT `test_live_bot.py`).
   - Baselines live at `src/experiments/baselines.py` (NOT `src/models/baselines.py` or `src/experiments/track_a_baselines.py`).
   - There is NO `tests/test_agents_llm.py`.
+  - Mobile digest/push lives at `src/live/notification_digest.py` (NOT `mobile_push.py`).
+  - Chrome extension lives under `extension/cafef-apple-digest/` (NOT `extension/content.js`).
 - **Never insert new test functions inside existing test bodies:** When appending a test in `edit_file`, anchor on the very last line of the target test function so assertions are never orphaned (`NameError` regression seen in `test_notification_digest.py`).
 - **Validate `app.js` syntax inside Windows sandbox:** `node --check src/web/static/app.js` fails with `ERR_INVALID_PACKAGE_CONFIG` walking up to `C:\Users\USER\package.json`. Use:
   `Get-Content -Raw -Encoding UTF8 src\web\static\app.js | node --check --input-type=module`
-- **`/api/reload` test timeout:** Keep `timeout=30` (not `10`) for `POST /api/reload` in `tests/test_web_advisor.py` because `reload_data()` refits the ensemble.
+- **`/api/reload` & `/api/colab/import-output` test timeouts:** Keep `timeout=60` (NOT `15` or `30`) on BOTH `POST /api/reload` and `POST /api/colab/import-output` in `tests/test_web_advisor.py`, because both call `reload_data()` (refits the 4-model ensemble) and hit `ReadTimeout` / `WinError 10053` under CPU load when Docker is running.
+- **Zero sklearn warnings in pytest:** Keep `MLPClassifier(..., max_iter=600, early_stopping=True)` in `src/exchange/lob_bot_experiment.py` to prevent `ConvergenceWarning`.
 
 ---
 
@@ -60,3 +65,14 @@ They encode real bugs, regressions, and boundaries discovered during development
   - ZERO emojis in Web UI and Mobile Push output.
   - Do NOT use `"tấn công"` or `"phòng thủ"` in market regime headers.
   - Trim `ntfy` message bodies safely at line boundaries to `<= 3500` UTF-8 bytes (under ntfy's 4096-byte JSON limit).
+
+---
+
+## 5. Archify Diagrams & Git Sandbox Rules (Windows)
+- **Archify CLI on Windows sandbox:** `archify finalize` and `code-analysis prepare` fail with `EPERM: operation not permitted, link` inside Standard Sandbox — retry with `BypassSandbox: true` using the identical `toolSummary`.
+- **Workflow v2 authoring guards (`schema_version: 2`, `diagram_type: "workflow"`):**
+  - Omit `layout` and `subtitle`; keep `meta.title <= 40` units; place `EX` lane LAST with `variant: "exception"` and reserve `type: "security"` strictly for `EX`.
+  - Use ONLY valid `nodeIcon` enum values (`sync`, `database`, `brain`, `bot`, `lock`, `chart`, `globe`, `clock`, `stop`, `failure` — NOT `cpu`, `layers`, `shield`, `sliders`, `alert`, `zap`).
+  - Keep Vietnamese `sublabel` concise (~22 chars) and compact grid to `<= 5` columns (`col 0..4`) so implicit canvas stays `<= 1705px` (avoids `workflow/node-sublabel-overflow` and `workflow/sublabel-readability`).
+  - Never cite `cards`; never put backtick-quoted identifiers in `detail` prose unless verbatim on the cited lines; pin `meta.repository.revision` to the exact 40-char `git rev-parse HEAD` SHA.
+- **Git inside Windows sandbox:** `.git/index.lock` fails with `Permission denied` inside Standard Sandbox — run `git add`/`commit`/`push` with `BypassSandbox: true`, and if `git push` returns `fetch first`, merge `origin/main` cleanly before pushing.
