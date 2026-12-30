@@ -94,12 +94,6 @@ Nguồn: [`outputs/paper_trading/account_comparison_500m_vnd.csv`](outputs/paper
 2. **Bảo chứng PIT & An toàn chống rò rỉ:** 0 rò rỉ dữ liệu giá/BCTC/tin tức/nhãn; 0/420 rò rỉ tên mã thật khi bật `anonymize=True`; 127/127 unit tests vượt qua.
 3. **Chi phí cực thấp & khả năng chịu tải thật:** `M6` chỉ tốn ~`287 VND` cho 60 chu kỳ lịch sử (`~4.6 VND/ngày` ở chế độ live); `OnlineHedge` chạy hoàn toàn 0 token nhưng cho Sharpe `+0.641` trên cửa sổ 60 kỳ và `+34.55%` trên toàn kỳ OOS.
 
-### Hạn chế thực nghiệm cần nêu thẳng khi bảo vệ NCKH
-1. **Chênh lệch Sharpe toàn kỳ chưa có ý nghĩa thống kê ở mức 5%:** `M5_rule` vs `VN-Index` trên 1.172 phiên có `Delta Sharpe = +0.311` (`boot p = 0.2473`, `NW p = 0.6073`) do mẫu 5 năm ngắn và 7 cổ phiếu ngân hàng có tương quan nội ngành rất cao.
-2. **LLM thuần (không có ML Prior) chưa thể tự đứng độc lập:** `M4_MultiAgent_llm` thua lỗ (`-0.72%` đến `-6.22%`). LLM hiện đóng vai trò tốt nhất là **lớp tổng hợp đa phương thức, giải trình quyết định và điều chỉnh thứ bậc quanh ML Prior**, không phải bộ dự báo thay thế hoàn toàn mô hình định lượng.
-3. **Dữ liệu BCTC chỉ phủ 8 quý (`2024-Q4..2026-Q3`):** Chỉ 31/56 quý có ngày công bố IR sơ cấp; chưa đủ chuỗi lịch sử 2020–2024 để huấn luyện ML cơ bản dài hạn.
-4. **Sụt giảm nhẹ trên `Test_2026` & chi phí quay vòng của `M6`:** Trên `Test_2026` (ngành ngân hàng đi ngang `-1.50%`), `M5_rule` giữ được `+0.01%` nhưng `M6_LLM_Compact` giảm `-3.08%` và phát sinh `205` giao dịch (chi phí phí/thuế kéo lợi nhuận ròng trên tài khoản 500M VND từ tiềm năng gộp xuống `+2.16%`).
-5. **Chỉ phục vụ tham khảo học thuật:** Mọi bot giấy và bot thời gian thực (`realtime_bot.py`) chỉ ghi nhận giả lập/khuyến nghị tham khảo, **không nối trực tiếp vào API đặt lệnh tiền thật**.
 
 ---
 
