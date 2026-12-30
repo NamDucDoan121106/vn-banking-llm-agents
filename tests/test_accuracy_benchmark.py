@@ -52,6 +52,10 @@ def test_post_fix_accuracy_and_quality_gates() -> None:
     val_m8_acc = float(val_sub[val_sub["model"] == "M8_Ensemble3C_DebateR2_Veto"]["accuracy_3class"].iloc[0])
     assert val_ens_acc > val_lr_acc and val_ens_acc > val_m5_acc
     assert val_m8_acc > val_lr_acc and val_m8_acc > val_m5_acc
+    val_m8_row = val_sub[val_sub["model"] == "M8_Ensemble3C_DebateR2_Veto"].iloc[0]
+    assert float(val_m8_row["accuracy_3class"]) >= 0.41, f"Val_2025 M8 Acc3 regressed: {val_m8_row['accuracy_3class']}"
+    assert float(val_m8_row["macro_f1"]) >= 0.40, f"Val_2025 M8 Macro-F1 regressed: {val_m8_row['macro_f1']}"
+    assert float(val_m8_row["mean_rank_ic"]) >= 0.14, f"Val_2025 M8 RankIC regressed: {val_m8_row['mean_rank_ic']}"
 
     # Cross-sectional ranking (RankIC) must stay positive on BOTH Val_2025 and held-out Test_2026 for M8
     for window in ("Val_2025", "Test_2026"):

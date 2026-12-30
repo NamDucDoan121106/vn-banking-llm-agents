@@ -1093,28 +1093,46 @@ class DebateVetoOrchestrator:
                 if self.anonymize_tickers:
                     final_rat = _mask_real_tickers(final_rat)
 
+            eff_action = v_dec.final_action
+            eff_score = v_dec.final_score
+            eff_pu = p_dec.prob_up
+            eff_ps = p_dec.prob_sideways
+            eff_pd = p_dec.prob_down
             eff_tier = p_dec.conviction_tier
             if (
                 p_dec.prob_up is not None
                 and p_dec.prob_sideways is not None
                 and p_dec.prob_down is not None
             ):
-                from src.models.ensemble_3class import classify_conviction_tier
+                from src.models.ensemble_3class import calibrate_regime_3class_decision
 
-                tier_code, _ = classify_conviction_tier(
-                    p_dec.prob_up,
-                    p_dec.prob_sideways,
-                    p_dec.prob_down,
+                cal = calibrate_regime_3class_decision(
+                    score=v_dec.final_score,
+                    p_up=p_dec.prob_up,
+                    p_sideways=p_dec.prob_sideways,
+                    p_down=p_dec.prob_down,
+                    regime=base_regime.regime,
                     veto_severity=v_dec.severity,
                 )
-                eff_tier = tier_code  # type: ignore[assignment]
+                eff_action = cal["action"]
+                eff_score = cal["score"]
+                eff_pu = cal["prob_up"]
+                eff_ps = cal["prob_sideways"]
+                eff_pd = cal["prob_down"]
+                eff_tier = cal["conviction_tier"]
+                v_dec = v_dec.model_copy(
+                    update={"final_action": eff_action, "final_score": eff_score}
+                )
             elif v_dec.severity == "HARD_VETO":
                 eff_tier = "CAUTIOUS"
 
             final_judge = p_dec.model_copy(
                 update={
-                    "action": v_dec.final_action,
-                    "target_score": v_dec.final_score,
+                    "action": eff_action,
+                    "target_score": eff_score,
+                    "prob_up": eff_pu,
+                    "prob_sideways": eff_ps,
+                    "prob_down": eff_pd,
                     "conviction_tier": eff_tier,
                     "rationale": final_rat,
                     "risk_flags": merged_flags,

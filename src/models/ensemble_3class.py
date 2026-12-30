@@ -103,6 +103,84 @@ def classify_conviction_tier(
     return "MEDIUM", "Trung bình"
 
 
+def calibrate_regime_3class_decision(
+    score: float,
+    p_up: float,
+    p_sideways: float,
+    p_down: float,
+    regime: str,
+    veto_severity: str = "NONE",
+    base_bias: float = -0.08,
+    bear_shift: float = -0.08,
+    action_threshold: float = 0.06,
+    bear_prob_logit_shift: float = -0.22,
+) -> Dict[str, Any]:
+    """Debias structural bullish drift and calibrate 3-class probs/actions in BEAR_STRESS.
+
+    Parameters are frozen from Val_2025 validation (zero Test_2026 tuning).
+    Adding a constant regime offset strictly preserves cross-sectional RankIC.
+    """
+    reg = str(regime or "SIDEWAYS").strip().upper()
+    sev = str(veto_severity or "NONE").strip().upper()
+
+    try:
+        pu = float(p_up)
+        ps = float(p_sideways)
+        pdn = float(p_down)
+    except (TypeError, ValueError):
+        pu = ps = pdn = 1.0 / 3.0
+    if not (np.isfinite(pu) and np.isfinite(ps) and np.isfinite(pdn)) or min(pu, ps, pdn) < 0.0:
+        pu = ps = pdn = 1.0 / 3.0
+    psum = pu + ps + pdn
+    if psum <= 1e-9:
+        pu = ps = pdn = 1.0 / 3.0
+    else:
+        pu, ps, pdn = pu / psum, ps / psum, pdn / psum
+
+    # Align displayed probabilities with BEAR_STRESS downside shift via softmax logit shift
+    if reg == "BEAR_STRESS" and bear_prob_logit_shift != 0.0:
+        logits = np.log(np.clip([pdn, ps, pu], 1e-6, 1.0)) + np.array(
+            [-float(bear_prob_logit_shift), 0.0, float(bear_prob_logit_shift)],
+            dtype=float,
+        )
+        logits -= np.max(logits)
+        exp_l = np.exp(logits)
+        probs_cal = exp_l / exp_l.sum()
+        pdn, ps, pu = float(probs_cal[0]), float(probs_cal[1]), float(probs_cal[2])
+
+    raw_s = float(score) if np.isfinite(score) else 0.0
+    cal_score = float(
+        np.clip(
+            raw_s + float(base_bias) + (float(bear_shift) if reg == "BEAR_STRESS" else 0.0),
+            -1.0,
+            1.0,
+        )
+    )
+    thr = float(action_threshold)
+
+    if sev == "HARD_VETO":
+        action = "REDUCE" if cal_score <= -thr else "HOLD"
+    elif ps >= max(pu, pdn) + 0.03 and abs(cal_score) < 0.25:
+        action = "HOLD"
+    elif cal_score >= thr:
+        action = "BUY"
+    elif cal_score <= -thr:
+        action = "REDUCE"
+    else:
+        action = "HOLD"
+
+    tier_code, tier_vi = classify_conviction_tier(pu, ps, pdn, veto_severity=sev)
+    return {
+        "score": round(cal_score, 6),
+        "action": action,
+        "prob_up": round(pu, 4),
+        "prob_sideways": round(ps, 4),
+        "prob_down": round(pdn, 4),
+        "conviction_tier": tier_code,
+        "conviction_tier_vi": tier_vi,
+    }
+
+
 def build_multimodal_feature_panel(
     tech_df: pd.DataFrame,
     fundamental_df: Optional[pd.DataFrame] = None,

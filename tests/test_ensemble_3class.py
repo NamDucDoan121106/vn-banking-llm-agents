@@ -181,3 +181,82 @@ def test_walk_forward_predict_strict_pit_labels() -> None:
     assert set(out["date"]).issubset(set(eval_dates))
     assert np.allclose((out["prob_down"] + out["prob_sideways"] + out["prob_up"]).to_numpy(), 1.0, atol=1e-5)
     assert len(ALL_MULTIMODAL_FEATURE_COLS) == 58
+
+
+def test_calibrate_regime_3class_decision_debias_and_bear_stress() -> None:
+    from src.models.ensemble_3class import calibrate_regime_3class_decision
+
+    # 1. Structural debias shifts neutral-positive drift into HOLD in SIDEWAYS
+    c_sw = calibrate_regime_3class_decision(
+        score=0.05,
+        p_up=0.42,
+        p_sideways=0.28,
+        p_down=0.30,
+        regime="SIDEWAYS",
+        veto_severity="NONE",
+    )
+    assert c_sw["score"] == pytest.approx(-0.03, abs=1e-6)
+    assert c_sw["action"] == "HOLD"
+    assert c_sw["prob_up"] == pytest.approx(0.42, abs=1e-4)
+    assert c_sw["prob_up"] + c_sw["prob_sideways"] + c_sw["prob_down"] == pytest.approx(1.0, abs=1e-3)
+
+    # 2. BEAR_STRESS applies base_bias + bear_shift (-0.16) and logit-shifts prob_up down / prob_down up
+    c_bear = calibrate_regime_3class_decision(
+        score=0.05,
+        p_up=0.42,
+        p_sideways=0.28,
+        p_down=0.30,
+        regime="BEAR_STRESS",
+        veto_severity="NONE",
+    )
+    assert c_bear["score"] == pytest.approx(-0.11, abs=1e-6)
+    assert c_bear["action"] == "REDUCE"
+    assert c_bear["prob_up"] < 0.42
+    assert c_bear["prob_down"] > 0.30
+    assert c_bear["prob_up"] + c_bear["prob_sideways"] + c_bear["prob_down"] == pytest.approx(1.0, abs=1e-3)
+
+    # 3. HARD_VETO never outputs BUY even for high score; weak HARD_VETO in BEAR_STRESS maps to REDUCE
+    c_veto_hi = calibrate_regime_3class_decision(
+        score=0.80,
+        p_up=0.60,
+        p_sideways=0.20,
+        p_down=0.20,
+        regime="BEAR_STRESS",
+        veto_severity="HARD_VETO",
+    )
+    assert c_veto_hi["action"] == "HOLD"
+    assert c_veto_hi["conviction_tier"] == "CAUTIOUS"
+
+    c_veto_wk = calibrate_regime_3class_decision(
+        score=0.05,
+        p_up=0.35,
+        p_sideways=0.25,
+        p_down=0.40,
+        regime="BEAR_STRESS",
+        veto_severity="HARD_VETO",
+    )
+    assert c_veto_wk["score"] == pytest.approx(-0.11, abs=1e-6)
+    assert c_veto_wk["action"] == "REDUCE"
+    assert c_veto_wk["conviction_tier"] == "CAUTIOUS"
+
+    # 4. Cross-sectional rank invariance within the same regime
+    raw_scores = [0.35, 0.12, -0.05, 0.28]
+    cal_scores = [
+        calibrate_regime_3class_decision(
+            score=s, p_up=0.4, p_sideways=0.2, p_down=0.4, regime="BEAR_STRESS"
+        )["score"]
+        for s in raw_scores
+    ]
+    assert np.argsort(raw_scores).tolist() == np.argsort(cal_scores).tolist()
+
+    # 5. SIDEWAYS dominance guard (abs(cal_score) < 0.25 -> HOLD)
+    c_dom_sw = calibrate_regime_3class_decision(
+        score=0.20,
+        p_up=0.25,
+        p_sideways=0.55,
+        p_down=0.20,
+        regime="BULL_CALM",
+        veto_severity="NONE",
+    )
+    assert c_dom_sw["score"] == pytest.approx(0.12, abs=1e-6)
+    assert c_dom_sw["action"] == "HOLD"

@@ -4,7 +4,7 @@ These rules are automatically loaded on every session in `C:\Users\USER\Download
 They encode real bugs, regressions, and boundaries discovered during development so they are never repeated.
 
 ## Latest Checkpoint
-- See [`docs/CHECKPOINT_2026-12-29.md`](docs/CHECKPOINT_2026-12-29.md) for current commit (`ed6a644`), `141 passed` test baseline, live Docker status, exact OOS metrics (`Val_2025` & held-out `Test_2026`), and next-day resume commands.
+- See [`docs/CHECKPOINT_2026-12-30.md`](docs/CHECKPOINT_2026-12-30.md) for current `142 passed` test baseline, live Docker `as_of=2026-12-30` status, regime-calibrated M8 OOS metrics (`Val_2025` & held-out `Test_2026`), and next-day resume commands.
 
 ---
 
@@ -26,6 +26,7 @@ They encode real bugs, regressions, and boundaries discovered during development
   - Keep news gate at `abs(news.score) >= 0.08` (NEVER revert to `>= 0.30`, which silently mutes live news & Event Study priors).
   - Keep SIDEWAYS hold guard at `abs(score) < 0.25` (NOT `0.12`, because `tanh(0.05/0.28) * 0.72/0.78 = 0.163` overrides a dominant `55% SIDEWAYS` vector when specialists are neutral).
 - **Hard Veto & Consistency Guard invariants:** `HARD_VETO` must NEVER keep `action="BUY"`, must force `actual_weight_pct = 0.0`, and must set `conviction_tier = "CAUTIOUS"`. `dissent_summary` must be populated whenever specialists disagree (`0` warnings / `0` violations on `Val_2025` & `Test_2026`).
+- **M8 regime-aware calibration (`calibrate_regime_3class_decision`):** Apply frozen `Val_2025` parameters (`base_bias=-0.08`, `bear_shift=-0.08`, `action_threshold=0.06`, `bear_prob_logit_shift=-0.22`) ONLY on the 3-class path in `DebateVetoOrchestrator` (leaving legacy `M5`/`M7` untouched). Never tune these on `Test_2026`. Constant regime offsets strictly preserve cross-sectional `RankIC`.
 - **Exact Pydantic literals (do not guess names):**
   - `FundamentalSignal.pit_status`: `'VERIFIED_PIT'` or `'NO_VERIFIED_FUNDAMENTAL'` (NOT `'UNVERIFIED_EXCLUDED'`).
   - `RegimeSignal.regime`: `'BULL_CALM'`, `'BULL_VOLATILE'`, `'SIDEWAYS'`, or `'BEAR_STRESS'` (NOT `'SIDEWAYS_NORMAL'`).

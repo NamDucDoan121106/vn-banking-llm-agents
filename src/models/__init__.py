@@ -8,6 +8,7 @@ from src.models.ensemble_3class import (
     LABEL_TO_INT,
     CalibratedEnsemble3Class,
     build_multimodal_feature_panel,
+    calibrate_regime_3class_decision,
     classify_conviction_tier,
     walk_forward_predict,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "LABEL_TO_INT",
     "CalibratedEnsemble3Class",
     "build_multimodal_feature_panel",
+    "calibrate_regime_3class_decision",
     "classify_conviction_tier",
     "walk_forward_predict",
 ]

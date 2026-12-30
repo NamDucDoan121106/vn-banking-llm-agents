@@ -140,8 +140,14 @@ def test_orchestrator_and_debate_veto_forward_3c_probs_and_veto_tier() -> None:
 
     d_orch = DebateVetoOrchestrator(mode="rule", n_rounds=2, enable_veto=True, anonymize_tickers=True)
     d_snaps, d_traces = d_orch.evaluate_day(row, ml_prior_col="pred_ML_Ensemble3C")
-    assert d_snaps[0].judge.prob_up == 0.60
+    dj = d_snaps[0].judge
+    assert dj.prob_up is not None and dj.prob_sideways is not None and dj.prob_down is not None
+    assert 0.0 < dj.prob_up < 0.60
+    assert dj.prob_down > 0.15
+    assert dj.prob_up + dj.prob_sideways + dj.prob_down == 1.0 or abs((dj.prob_up + dj.prob_sideways + dj.prob_down) - 1.0) <= 1e-3
     assert d_traces[0].risk_veto.veto_triggered
     if d_traces[0].risk_veto.severity == "HARD_VETO":
-        assert d_snaps[0].judge.conviction_tier == "CAUTIOUS"
-        assert d_snaps[0].judge.action != "BUY"
+        assert dj.conviction_tier == "CAUTIOUS"
+        assert dj.action != "BUY"
+    assert d_snaps[0].consistency_warnings == []
+    assert d_traces[0].consistency_warnings == []
